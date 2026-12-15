@@ -600,6 +600,14 @@ pub struct Window {
 }
 
 impl Window {
+    /// Tell the input mapper that guest coordinates are already expressed in
+    /// the rotated interface space (iOS 8+ behavior). The ARM64 session sizes
+    /// its framebuffer to the logical landscape/portrait size, so applying the
+    /// legacy portrait rotation again would move every touch 90 degrees.
+    pub fn set_ios8_coords(&mut self, enabled: bool) {
+        self.ios8_coords = enabled;
+    }
+
     /// Disable synthetic controller input while preserving SDL polling and
     /// lifecycle events.
     pub fn set_native_controller_input(&mut self, enabled: bool) {
@@ -1225,6 +1233,14 @@ impl Window {
                 } => {
                     let coords = transform_input_coords(self, (x as f32, y as f32), false);
                     log_dbg!("MouseButtonDown x {}, y {}, coords {:?}", x, y, coords);
+                    if std::env::var("POMEHLE_ARM64_WINDOW_TRACE").as_deref() == Ok("1") {
+                        eprintln!(
+                            "[sdl-mouse] down x={x} y={y} viewport={:?} window_pos={:?} drawable={:?}",
+                            self.input_viewport(),
+                            self.window.position(),
+                            self.window.drawable_size()
+                        );
+                    }
                     Event::TouchesDown(HashMap::from([(FingerId::Mouse, coords)]))
                 }
                 E::MouseMotion {
@@ -1710,7 +1726,8 @@ impl Window {
                     Event::TextInput(TextInputEvent::Backspace)
                 }
                 E::KeyDown {
-                    keycode: Some(sdl2::keyboard::Keycode::Return),
+                    keycode:
+                        Some(sdl2::keyboard::Keycode::Return | sdl2::keyboard::Keycode::KpEnter),
                     ..
                 } => {
                     log_dbg!("SDL TextInput Return");
@@ -2254,6 +2271,58 @@ impl Window {
                 )
         };
         gl_ins
+    }
+
+    /// Present an ARM64 software-rendered RGBA frame in the experimental
+    /// window. The pixel rows are top-to-bottom, matching Image.
+    pub fn present_arm64_frame(&mut self, width: usize, height: usize, pixels: &[u8]) {
+        if width == 0 || height == 0 || pixels.len() < width * height * 4 {
+            return;
+        }
+        // The ARM64 session already sizes its guest framebuffer to the
+        // window's logical orientation, so only flip rows here. The 32-bit
+        // path still needs `rotation_matrix()` because its guest framebuffer
+        // stays in the device's native portrait orientation.
+        let matrix = Matrix::y_flip();
+        let (vx, vy, vw, vh) = self.viewport();
+        let viewport = (vx, vy + self.viewport_y_offset() as i32, vw, vh);
+        unsafe {
+            let Some(gl_ins) = self.internal_gl_ins.as_mut() else {
+                return;
+            };
+            let mut gl_ctx = gl_ins.make_current_unchecked_for_window(
+                &mut |gl_ctx| make_current_or_warn(&self.window, gl_ctx),
+                &mut |s| cached_gl_proc_address(&self.video_ctx, &self.gl_proc_addresses, s),
+            );
+            use crate::gles::gles11_raw as gles11;
+            let mut texture = 0;
+            gl_ctx.GenTextures(1, &mut texture);
+            gl_ctx.BindTexture(gles11::TEXTURE_2D, texture);
+            gl_ctx.TexImage2D(
+                gles11::TEXTURE_2D,
+                0,
+                gles11::RGBA as _,
+                width as _,
+                height as _,
+                0,
+                gles11::RGBA,
+                gles11::UNSIGNED_BYTE,
+                pixels.as_ptr() as *const _,
+            );
+            gl_ctx.TexParameteri(
+                gles11::TEXTURE_2D,
+                gles11::TEXTURE_MIN_FILTER,
+                gles11::LINEAR as _,
+            );
+            gl_ctx.TexParameteri(
+                gles11::TEXTURE_2D,
+                gles11::TEXTURE_MAG_FILTER,
+                gles11::LINEAR as _,
+            );
+            present_frame(gl_ctx.as_mut(), viewport, matrix, None, true);
+            gl_ctx.DeleteTextures(1, &texture);
+        }
+        self.window.gl_swap_window();
     }
 
     fn display_splash(&mut self) {

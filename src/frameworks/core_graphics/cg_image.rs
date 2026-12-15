@@ -198,7 +198,8 @@ fn CGImageCreate(
         _ => unimplemented!("{byte_order}"),
     }
 
-    let image = Image::from_pixel_vec(pixels, (width, height));
+    let image = Image::from_pixel_vec(pixels, (width, height))
+        .with_alpha(alpha_info != kCGImageAlphaNoneSkipFirst);
     from_image_with_options(env, image, should_interpolate, intent)
 }
 
@@ -253,13 +254,14 @@ fn CGImageCreateWithJPEGDataProvider(
 }
 
 fn CGImageGetAlphaInfo(env: &mut Environment, image: CGImageRef) -> CGImageAlphaInfo {
-    // our Image type always returns premultiplied RGBA
-    // (the premultiplied part must match what the real UIImage does, but
-    // considering CgBI's design, maybe the order doesn't?)
-    if env.objc.borrow::<CGImageHostObject>(image).mask.is_some() {
+    let host = env.objc.borrow::<CGImageHostObject>(image);
+    if host.mask.is_some() {
         kCGImageAlphaNone
-    } else {
+    } else if host.image.has_alpha() {
         kCGImageAlphaPremultipliedLast
+    } else {
+        // Decoded pixels use RGBX storage even if the source has no alpha.
+        kCGImageAlphaNoneSkipLast
     }
 }
 
@@ -368,7 +370,12 @@ fn CGImageCreateWithImageInRect(
     }
     // Note: instead of keeping reference to the orig image,
     // we're creating a copy here
-    let new_img = Image::from_pixel_vec(new_pixels, (w, h));
+    let new_img = Image::from_pixel_vec(new_pixels, (w, h)).with_alpha(
+        env.objc
+            .borrow::<CGImageHostObject>(image)
+            .image
+            .has_alpha(),
+    );
     let source = env.objc.borrow::<CGImageHostObject>(image);
     let (interpolate, intent) = (source.should_interpolate, source.rendering_intent);
     let cropped_mask = source.mask.as_ref().map(|mask| {
@@ -417,7 +424,7 @@ fn CGImageGetBitmapInfo(env: &mut Environment, image: CGImageRef) -> CGBitmapInf
     if image.is_null() || env.objc.borrow::<CGImageHostObject>(image).mask.is_some() {
         0
     } else {
-        kCGImageAlphaPremultipliedLast | kCGImageByteOrder32Big
+        CGImageGetAlphaInfo(env, image) | kCGImageByteOrder32Big
     }
 }
 fn CGImageGetDecode(env: &mut Environment, image: CGImageRef) -> ConstPtr<CGFloat> {
@@ -585,7 +592,11 @@ fn CGImageCreateFlippedVertically(env: &mut Environment, image: CGImageRef) -> C
     for row in (0..height as usize).rev() {
         pixels.extend_from_slice(&source.image.pixels()[row * stride..(row + 1) * stride]);
     }
-    let (interpolate, intent) = (source.should_interpolate, source.rendering_intent);
+    let (interpolate, intent, has_alpha) = (
+        source.should_interpolate,
+        source.rendering_intent,
+        source.image.has_alpha(),
+    );
     let mask = source.mask.as_ref().map(|mask| {
         let stride = mask.bytes_per_row as usize;
         let mut samples = Vec::with_capacity(mask.samples.len());
@@ -599,7 +610,7 @@ fn CGImageCreateFlippedVertically(env: &mut Environment, image: CGImageRef) -> C
     });
     let result = from_image_with_options(
         env,
-        Image::from_pixel_vec(pixels, (width, height)),
+        Image::from_pixel_vec(pixels, (width, height)).with_alpha(has_alpha),
         interpolate,
         intent,
     );
@@ -636,7 +647,11 @@ pub(crate) fn CGImageCreateScaled(
             pixels.extend_from_slice(&source.image.pixels()[offset..offset + 4]);
         }
     }
-    let (interpolate, intent) = (source.should_interpolate, source.rendering_intent);
+    let (interpolate, intent, has_alpha) = (
+        source.should_interpolate,
+        source.rendering_intent,
+        source.image.has_alpha(),
+    );
     let mask = source.mask.as_ref().map(|mask| {
         let stride = (u64::from(width) * u64::from(mask.bits)).div_ceil(8) as u32;
         let mut samples = vec![0u8; (stride * height) as usize];
@@ -662,7 +677,7 @@ pub(crate) fn CGImageCreateScaled(
     });
     let result = from_image_with_options(
         env,
-        Image::from_pixel_vec(pixels, (width, height)),
+        Image::from_pixel_vec(pixels, (width, height)).with_alpha(has_alpha),
         interpolate,
         intent,
     );
@@ -737,7 +752,13 @@ fn CGImageCreateWithBitmapData(
             pixels.extend_from_slice(&[r, g, b, a]);
         }
     }
-    from_image(env, Image::from_pixel_vec(pixels, (width, height)))
+    from_image(
+        env,
+        Image::from_pixel_vec(pixels, (width, height)).with_alpha(!matches!(
+            alpha,
+            kCGImageAlphaNone | kCGImageAlphaNoneSkipFirst | kCGImageAlphaNoneSkipLast
+        )),
+    )
 }
 
 /// Invert-mask stub — just copy.

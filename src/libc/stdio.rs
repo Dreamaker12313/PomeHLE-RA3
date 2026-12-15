@@ -382,34 +382,9 @@ fn fwrite(
 
     let total_size = item_size.checked_mul(n_items).unwrap();
 
-    // TODO: Refactor, use traits instead of this hack
-    match fd {
-        STDOUT_FILENO => {
-            let buffer_slice = env.mem.bytes_at(buffer.cast(), total_size);
-            match std::io::stdout().write(buffer_slice) {
-                Ok(bytes_written) => (bytes_written / (item_size as usize)) as GuestUSize,
-                Err(_err) => 0,
-            }
-        }
-        STDERR_FILENO => {
-            let buffer_slice = env.mem.bytes_at(buffer.cast(), total_size);
-            match std::io::stderr().write(buffer_slice) {
-                Ok(bytes_written) => (bytes_written / (item_size as usize)) as GuestUSize,
-                Err(_err) => 0,
-            }
-        }
-        _ => {
-            // The comment about the item_size/n_items split in fread() applies
-            // here too.
-            match posix_io::write(env, fd, buffer, total_size) {
-                // TODO: ferror() support.
-                -1 => 0,
-                bytes_written => {
-                    let bytes_written: GuestUSize = bytes_written.try_into().unwrap();
-                    bytes_written / item_size
-                }
-            }
-        }
+    match posix_io::write(env, fd, buffer, total_size) {
+        -1 => 0,
+        written => GuestUSize::try_from(written).unwrap() / item_size,
     }
 }
 

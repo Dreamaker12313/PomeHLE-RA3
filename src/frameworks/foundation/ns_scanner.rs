@@ -148,22 +148,49 @@ pub const CLASSES: ClassExports = objc_classes! {
     msg![env; this scanUpToCharactersFromSet:inv_cset intoString:str]
 }
 
-- (bool)scanHexInt:(MutPtr<u32>)result {
-    assert!(!result.is_null());
-    skip_characters(env, this);
+- (bool)scanFloat:(MutPtr<f32>)result {
+    if let Some(number) = scan_decimal_number(env, this) {
+        let value: f32 = number.parse().unwrap();
+        if !result.is_null() { env.mem.write(result, value); }
+        true
+    } else {
+        false
+    }
+}
 
-    let NSScannerHostObject { to_be_skipped: _set, string, len, pos } = env.objc.borrow::<NSScannerHostObject>(this).clone();
-    assert!(pos < len);
-    let susbstring: id = msg![env; string substringFromIndex:pos];
-    let tmp = to_rust_string(env, susbstring);
-    assert!(!tmp.starts_with("0x") && !tmp.starts_with("0X"));
-    assert!(!tmp.chars().next().unwrap().is_ascii_hexdigit()); // TODO
-    env.mem.write(result, 0);
+- (bool)scanDouble:(MutPtr<f64>)result {
+    if let Some(number) = scan_decimal_number(env, this) {
+        let value: f64 = number.parse().unwrap();
+        if !result.is_null() { env.mem.write(result, value); }
+        true
+    } else {
+        false
+    }
+}
+
+- (bool)scanHexInt:(MutPtr<u32>)result {
+    let original_pos = env.objc.borrow::<NSScannerHostObject>(this).pos;
+    skip_characters(env, this);
+    let NSScannerHostObject { string, len, pos, .. } = env.objc.borrow::<NSScannerHostObject>(this).clone();
+    if pos < len {
+        let substring: id = msg![env; string substringFromIndex:pos];
+        if let Some((value, consumed)) = scan_hex_u32(&to_rust_string(env, substring)) {
+            env.objc.borrow_mut::<NSScannerHostObject>(this).pos = pos + consumed as NSUInteger;
+            if !result.is_null() {
+                env.mem.write(result, value);
+            }
+            return true;
+        }
+    }
+    // NSScanner leaves the location and output untouched when scanning fails,
+    // including when the input contained only skipped characters.
+    env.objc.borrow_mut::<NSScannerHostObject>(this).pos = original_pos;
     false
 }
 
 - (bool)scanUpToString:(id)stop_string // NSString *
             intoString:(MutPtr<id>)result { // NSString **
+    let original_pos = env.objc.borrow::<NSScannerHostObject>(this).pos;
     skip_characters(env, this);
 
     let NSScannerHostObject { to_be_skipped, string, len, pos } = std::mem::take(env.objc.borrow_mut::<NSScannerHostObject>(this));
@@ -172,15 +199,11 @@ pub const CLASSES: ClassExports = objc_classes! {
     // TODO: avoid string copying
     let left: id = msg![env; string substringFromIndex:pos];
     let range: NSRange = msg![env; left rangeOfString:stop_string];
-    if range.location == 0 {
-        *env.objc.borrow_mut::<NSScannerHostObject>(this) = NSScannerHostObject { to_be_skipped, string, len, pos };
+    let Some(scan_len) = scan_up_to_length(len, pos, range.location) else {
+        // Failed scans leave both the output and the original scan location
+        // untouched, even when leading whitespace was skipped.
+        *env.objc.borrow_mut::<NSScannerHostObject>(this) = NSScannerHostObject { to_be_skipped, string, len, pos: original_pos };
         return false;
-    }
-
-    let scan_len = if range.location == NSNotFound as NSUInteger {
-        len - pos
-    } else {
-        range.location
     };
     assert!(pos + scan_len <= len);
     *env.objc.borrow_mut::<NSScannerHostObject>(this) = NSScannerHostObject { to_be_skipped, string, len, pos: pos + scan_len };
@@ -263,6 +286,216 @@ pub const CLASSES: ClassExports = objc_classes! {
 @end
 
 };
+
+/// Parse a decimal prefix into ASCII for Rust's float parser.  NSScanner
+/// accepts Unicode BMP decimal digits and counts its position in UTF-16 code
+/// units, but only ASCII signs, dot and exponent separators with its default
+/// locale. Incomplete exponents do not consume the 'e'.
+fn decimal_prefix(input: &str) -> Option<(String, NSUInteger)> {
+    use std::sync::LazyLock;
+    static ND: LazyLock<regex::Regex> = LazyLock::new(|| regex::Regex::new(r"^\p{Nd}$").unwrap());
+    fn digit(c: char, nd: &regex::Regex) -> Option<char> {
+        if c.is_ascii_digit() {
+            return Some(c);
+        }
+        if c.len_utf16() != 1 {
+            return None;
+        }
+        let is_nd =
+            |v: u32| char::from_u32(v).is_some_and(|x| nd.is_match(x.encode_utf8(&mut [0; 4])));
+        let mut v = c as u32;
+        if !is_nd(v) {
+            return None;
+        }
+        let mut offset = 0u32;
+        while v > 0 && is_nd(v - 1) {
+            v -= 1;
+            offset += 1;
+        }
+        char::from_digit(offset % 10, 10)
+    }
+    let mut chars = input.chars().peekable();
+    let mut out = String::new();
+    let mut units: NSUInteger = 0;
+    if let Some(&c @ ('+' | '-')) = chars.peek() {
+        out.push(c);
+        chars.next();
+        units += 1;
+    }
+    let mut count = 0;
+    while let Some(&c) = chars.peek() {
+        let Some(d) = digit(c, &ND) else {
+            break;
+        };
+        out.push(d);
+        chars.next();
+        units += 1;
+        count += 1;
+    }
+    if chars.peek() == Some(&'.') {
+        out.push('.');
+        chars.next();
+        units += 1;
+        while let Some(&c) = chars.peek() {
+            let Some(d) = digit(c, &ND) else {
+                break;
+            };
+            out.push(d);
+            chars.next();
+            units += 1;
+            count += 1;
+        }
+    }
+    if count == 0 {
+        return None;
+    }
+    if matches!(chars.peek(), Some('e' | 'E')) {
+        let mut trial = chars.clone();
+        trial.next();
+        let mut exponent = String::from("e");
+        let mut exponent_units: NSUInteger = 1;
+        if let Some(&c @ ('+' | '-')) = trial.peek() {
+            exponent.push(c);
+            trial.next();
+            exponent_units += 1;
+        }
+        let mut exponent_digits = 0;
+        while let Some(&c) = trial.peek() {
+            let Some(d) = digit(c, &ND) else {
+                break;
+            };
+            exponent.push(d);
+            trial.next();
+            exponent_units += 1;
+            exponent_digits += 1;
+        }
+        if exponent_digits > 0 {
+            out.push_str(&exponent);
+            units += exponent_units;
+        }
+    }
+    Some((out, units))
+}
+
+fn scan_decimal_number(env: &mut Environment, scanner: id) -> Option<String> {
+    let original_pos = env.objc.borrow::<NSScannerHostObject>(scanner).pos;
+    skip_characters(env, scanner);
+    let NSScannerHostObject {
+        string, len, pos, ..
+    } = env.objc.borrow::<NSScannerHostObject>(scanner).clone();
+    if pos < len {
+        let substring: id = msg![env; string substringFromIndex:pos];
+        if let Some((number, consumed)) = decimal_prefix(&to_rust_string(env, substring)) {
+            env.objc.borrow_mut::<NSScannerHostObject>(scanner).pos = pos + consumed;
+            return Some(number);
+        }
+    }
+    env.objc.borrow_mut::<NSScannerHostObject>(scanner).pos = original_pos;
+    None
+}
+
+#[cfg(test)]
+#[test]
+fn scan_decimal_prefix_matches_foundation() {
+    assert_eq!(crate::mem::guest_size_of::<f32>(), 4);
+    assert_eq!(crate::mem::guest_size_of::<f64>(), 8);
+    for (input, expected) in [
+        ("12.34xy", Some(("12.34", 5))),
+        ("-1.25e+2xx", Some(("-1.25e+2", 8))),
+        ("+.5", Some(("+.5", 3))),
+        ("1e-", Some(("1", 1))),
+        ("0x1.8p2", Some(("0", 1))),
+        ("nan", None),
+        ("inf", None),
+        ("-.", None),
+        ("1e4000", Some(("1e4000", 6))),
+        ("１２.٣", Some(("12.3", 4))),
+        ("12e３", Some(("12e3", 4))),
+        ("𝟙𝟚", None),
+    ] {
+        assert_eq!(
+            decimal_prefix(input),
+            expected.map(|(s, n)| (s.to_string(), n)),
+            "{input:?}"
+        );
+    }
+    let (value, _) = decimal_prefix("1e4000").unwrap();
+    assert!(value.parse::<f32>().unwrap().is_infinite());
+    assert!(value.parse::<f64>().unwrap().is_infinite());
+}
+
+/// Number of UTF-16 code units before the delimiter, if a scan succeeds.
+/// A scan of zero units (including at EOF) must fail rather than report
+/// success without advancing, which can leave caller loops running forever.
+fn scan_up_to_length(len: NSUInteger, pos: NSUInteger, location: NSUInteger) -> Option<NSUInteger> {
+    let remaining = len.checked_sub(pos)?;
+    let count = if location == NSNotFound as NSUInteger {
+        remaining
+    } else {
+        location
+    };
+    (count != 0 && count <= remaining).then_some(count)
+}
+
+#[cfg(test)]
+#[test]
+fn scan_up_to_requires_progress() {
+    assert_eq!(scan_up_to_length(0, 0, NSNotFound as NSUInteger), None);
+    assert_eq!(scan_up_to_length(3, 3, NSNotFound as NSUInteger), None);
+    assert_eq!(scan_up_to_length(5, 2, 0), None);
+    assert_eq!(scan_up_to_length(5, 2, 2), Some(2));
+    assert_eq!(scan_up_to_length(5, 2, NSNotFound as NSUInteger), Some(3));
+    assert_eq!(scan_up_to_length(5, 2, 4), None);
+}
+
+/// Scan the longest ASCII hexadecimal prefix, saturating at UInt32.max as
+/// Foundation does. A 0x prefix is consumed only when a hex digit follows it.
+fn scan_hex_u32(input: &str) -> Option<(u32, usize)> {
+    let bytes = input.as_bytes();
+    let is_hex = |byte: u8| byte.is_ascii_hexdigit();
+    let mut end = if bytes.len() >= 3
+        && bytes[0] == b'0'
+        && matches!(bytes[1], b'x' | b'X')
+        && is_hex(bytes[2])
+    {
+        2
+    } else {
+        0
+    };
+    let digits_start = end;
+    let mut value = 0u32;
+    while let Some(&byte) = bytes.get(end).filter(|&&byte| is_hex(byte)) {
+        let digit = (byte as char).to_digit(16).unwrap();
+        value = value.saturating_mul(16).saturating_add(digit);
+        end += 1;
+    }
+    (end > digits_start).then_some((value, end))
+}
+
+#[cfg(test)]
+mod hex_tests {
+    use super::scan_hex_u32;
+
+    #[test]
+    fn scans_prefix_and_saturates_like_foundation() {
+        for (text, expected) in [
+            ("0x1Aq", Some((0x1a, 4))),
+            ("0XfF", Some((0xff, 4))),
+            ("abc!", Some((0xabc, 3))),
+            ("0x", Some((0, 1))),
+            ("0xg", Some((0, 1))),
+            ("ffffffff", Some((u32::MAX, 8))),
+            ("100000000", Some((u32::MAX, 9))),
+            ("fffffffffffffffff", Some((u32::MAX, 17))),
+            ("-F", None),
+            ("+F", None),
+            ("xyz", None),
+            ("", None),
+        ] {
+            assert_eq!(scan_hex_u32(text), expected, "{text:?}");
+        }
+    }
+}
 
 // Helper functions, skips characters from `charactersToBeSkipped` set
 fn skip_characters(env: &mut Environment, scanner: id) {

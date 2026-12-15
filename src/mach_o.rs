@@ -19,6 +19,7 @@
 //! - The [source code of the mach_object crate](https://docs.rs/mach_object/latest/src/mach_object/commands.rs.html) has useful comments that don't show up in the generated documentation, e.g. around `DySymTab`.
 
 use crate::abi::GuestFunction;
+use crate::arch::GuestArch;
 use crate::fs::{Fs, GuestPath};
 use crate::mem::{GuestUSize, Mem, Ptr};
 use mach_object::{
@@ -46,6 +47,10 @@ fn is_legacy_gnu_ctor_or_dtor_safe_to_wrap(name: &str) -> bool {
         name,
         "__ZNSsC1ERKSs"
             | "__ZNSsC2ERKSs"
+            | "__ZNSsC1EPKcRKSaIcE"
+            | "__ZNSsC2EPKcRKSaIcE"
+            | "__ZNSt19basic_ostringstreamIcSt11char_traitsIcESaIcEED1Ev"
+            | "__ZNSt19basic_ostringstreamIcSt11char_traitsIcESaIcEED2Ev"
             | "__ZNSt18basic_stringstreamIcSt11char_traitsIcESaIcEEC1ESt13_Ios_Openmode"
             | "__ZNSt18basic_stringstreamIcSt11char_traitsIcESaIcEEC2ESt13_Ios_Openmode"
             | "__ZNSt18basic_stringstreamIcSt11char_traitsIcESaIcEEC1ERKSsSt13_Ios_Openmode"
@@ -264,6 +269,18 @@ fn cpu_subtype_to_str(ty: cpu_subtype_t) -> &'static str {
     }
 }
 
+/// ARM64 subtype acceptance. `arm64e` is rejected deliberately: it uses
+/// pointer authentication instructions the AArch64 JIT does not implement, so
+/// selecting it would only swap a clear loader error for an undefined
+/// instruction later.
+fn arm64_subtype_priority(subtype: cpu_subtype_t) -> Option<u8> {
+    match subtype {
+        mach_object::CPU_SUBTYPE_ARM64_V8 => Some(2),
+        mach_object::CPU_SUBTYPE_ARM64_ALL => Some(1),
+        _ => None,
+    }
+}
+
 // Same ARM32 preference as HyperHLE-Reborn ff8eb827. Capability bits
 // are requirements, not flags that may be discarded to force a match.
 fn arm_subtype_priority(subtype: cpu_subtype_t) -> Option<u8> {
@@ -297,10 +314,42 @@ fn validate_segment_ranges(commands: &[MachCommand], file_len: usize) -> Result<
     Ok(())
 }
 
+/// 64-bit counterpart of [`validate_segment_ranges`]. Same rule: every
+/// `LC_SEGMENT_64` file range must lie inside the slice before anything is
+/// mapped into guest memory.
+pub(crate) fn validate_segment_ranges64(
+    commands: &[MachCommand],
+    file_len: usize,
+) -> Result<(), &'static str> {
+    for MachCommand(command, _) in commands {
+        if let LoadCommand::Segment64 {
+            fileoff,
+            filesize,
+            vmsize,
+            ..
+        } = command
+        {
+            validate_segment_file_range(
+                *fileoff as u64,
+                *filesize as u64,
+                *vmsize as u64,
+                file_len,
+            )?;
+        }
+    }
+    Ok(())
+}
+
 /// Inspect the FAT directory without recursively parsing unrelated slices.
 /// mach_object eagerly parses all slices, so one malformed or unsupported
-/// image would otherwise prevent a valid ARM32 fallback from being selected.
-fn select_fat_slice(bytes: &[u8]) -> Result<Option<&[u8]>, &'static str> {
+/// image would otherwise prevent a valid fallback slice from being selected.
+///
+/// `arch` decides which slice family may be chosen. The ARM32 behaviour is
+/// unchanged: an ARM32 request never returns an ARM64 slice, and vice versa.
+pub(crate) fn select_fat_slice_for_arch(
+    bytes: &[u8],
+    arch: GuestArch,
+) -> Result<Option<&[u8]>, &'static str> {
     let (big_endian, wide) = match bytes.get(..4) {
         Some([0xca, 0xfe, 0xba, 0xbe]) => (true, false),
         Some([0xbe, 0xba, 0xfe, 0xca]) => (false, false),
@@ -327,10 +376,14 @@ fn select_fat_slice(bytes: &[u8]) -> Result<Option<&[u8]>, &'static str> {
     for entry in bytes[8..directory_end].chunks_exact(entry_size) {
         let cpu = word(&entry[..4]);
         let subtype = word(&entry[4..8]) as cpu_subtype_t;
-        if cpu != mach_object::CPU_TYPE_ARM as u32 {
+        if cpu != arch.macho_cputype() as u32 {
             continue;
         }
-        let Some(rank) = arm_subtype_priority(subtype) else {
+        let rank = match arch {
+            GuestArch::Arm32 => arm_subtype_priority(subtype),
+            GuestArch::Arm64 => arm64_subtype_priority(subtype),
+        };
+        let Some(rank) = rank else {
             continue;
         };
         let (offset, size) = if wide {
@@ -358,21 +411,35 @@ fn select_fat_slice(bytes: &[u8]) -> Result<Option<&[u8]>, &'static str> {
         let Some(slice) = bytes.get(range) else {
             continue;
         };
-        // Only a little-endian 32-bit thin Mach-O can be a candidate.
-        // In particular do not let the parser recurse into a nested FAT
-        // container before we get a chance to reject it.
-        if slice.get(..4) != Some(0xfeedfaceu32.to_le_bytes().as_slice()) {
+        // Only a little-endian thin Mach-O of the requested width can be a
+        // candidate. In particular do not let the parser recurse into a
+        // nested FAT container before we get a chance to reject it.
+        let magic = match arch {
+            GuestArch::Arm32 => 0xfeedfaceu32,
+            GuestArch::Arm64 => 0xfeedfacfu32,
+        };
+        if slice.get(..4) != Some(magic.to_le_bytes().as_slice()) {
             continue;
         }
         let Ok(OFile::MachFile { header, commands }) = OFile::parse(&mut Cursor::new(slice)) else {
             continue;
         };
-        if header.cputype != mach_object::CPU_TYPE_ARM
+        let width_ok = match arch {
+            GuestArch::Arm32 => !header.is_64bit(),
+            GuestArch::Arm64 => header.is_64bit(),
+        };
+        if header.cputype != arch.macho_cputype()
             || header.cpusubtype != subtype
             || header.is_bigend()
-            || header.is_64bit()
-            || validate_segment_ranges(&commands, slice.len()).is_err()
+            || !width_ok
         {
+            continue;
+        }
+        let ranges_ok = match arch {
+            GuestArch::Arm32 => validate_segment_ranges(&commands, slice.len()).is_ok(),
+            GuestArch::Arm64 => validate_segment_ranges64(&commands, slice.len()).is_ok(),
+        };
+        if !ranges_ok {
             continue;
         }
         if priority.is_none_or(|previous| rank > previous) {
@@ -380,7 +447,25 @@ fn select_fat_slice(bytes: &[u8]) -> Result<Option<&[u8]>, &'static str> {
             priority = Some(rank);
         }
     }
-    best.map(Some).ok_or("FAT binary has no usable ARM32 slice")
+    best.map(Some).ok_or(match arch {
+        GuestArch::Arm32 => "FAT binary has no usable ARM32 slice",
+        GuestArch::Arm64 => "FAT binary has no usable ARM64 slice",
+    })
+}
+
+/// Existing 32-bit entry point, kept so no caller's selection changes.
+fn select_fat_slice(bytes: &[u8]) -> Result<Option<&[u8]>, &'static str> {
+    select_fat_slice_for_arch(bytes, GuestArch::Arm32)
+}
+
+/// Identify a thin Mach-O's architecture without selecting a FAT slice.
+#[allow(dead_code)]
+pub(crate) fn detect_thin_arch(bytes: &[u8]) -> Option<GuestArch> {
+    match bytes.get(..4) {
+        Some(magic) if magic == 0xfeedfaceu32.to_le_bytes() => Some(GuestArch::Arm32),
+        Some(magic) if magic == 0xfeedfacfu32.to_le_bytes() => Some(GuestArch::Arm64),
+        _ => None,
+    }
 }
 
 // Adapted from HyperHLE-Reborn ff8eb827, src/mach_o.rs.
@@ -498,6 +583,122 @@ mod segment_tests {
         }
     }
 
+    /// Minimal little-endian 64-bit thin Mach-O with one `LC_SEGMENT_64`
+    /// whose vmaddr is above 4 GiB, matching real iOS 11 arm64 images.
+    fn thin64(subtype: u32, file_size: u32) -> Vec<u8> {
+        let mut bytes = Vec::new();
+        // mach_header_64
+        for word in [0xfeedfacfu32, 0x0100_000c, subtype, 2, 1, 72, 0, 0] {
+            bytes.extend_from_slice(&word.to_le_bytes());
+        }
+        // LC_SEGMENT_64
+        for word in [0x19u32, 72] {
+            bytes.extend_from_slice(&word.to_le_bytes());
+        }
+        let mut name = [0; 16];
+        name[..6].copy_from_slice(b"__TEXT");
+        bytes.extend_from_slice(&name);
+        bytes.extend_from_slice(&0x1_0000_0000u64.to_le_bytes()); // vmaddr
+        bytes.extend_from_slice(&0x2000u64.to_le_bytes()); // vmsize
+        bytes.extend_from_slice(&0u64.to_le_bytes()); // fileoff
+        bytes.extend_from_slice(&(file_size as u64).to_le_bytes()); // filesize
+        for word in [7u32, 5, 0, 0] {
+            bytes.extend_from_slice(&word.to_le_bytes());
+        }
+        bytes
+    }
+
+    fn fat_mixed(slices: &[(u32, u32, Vec<u8>)], wide: bool, little: bool) -> Vec<u8> {
+        let word = |v: u32| {
+            if little {
+                v.to_le_bytes()
+            } else {
+                v.to_be_bytes()
+            }
+        };
+        let long = |v: u64| {
+            if little {
+                v.to_le_bytes()
+            } else {
+                v.to_be_bytes()
+            }
+        };
+        let mut bytes = Vec::new();
+        bytes.extend_from_slice(&word(if wide { 0xcafebabf } else { 0xcafebabe }));
+        bytes.extend_from_slice(&word(slices.len() as u32));
+        let mut offset = 8 + slices.len() * if wide { 32 } else { 20 };
+        for (cpu, subtype, slice) in slices {
+            bytes.extend_from_slice(&word(*cpu));
+            bytes.extend_from_slice(&word(*subtype));
+            if wide {
+                bytes.extend_from_slice(&long(offset as u64));
+                bytes.extend_from_slice(&long(slice.len() as u64));
+            } else {
+                bytes.extend_from_slice(&word(offset as u32));
+                bytes.extend_from_slice(&word(slice.len() as u32));
+            }
+            bytes.extend_from_slice(&word(0));
+            if wide {
+                bytes.extend_from_slice(&word(0));
+            }
+            offset += slice.len();
+        }
+        for (_, _, slice) in slices {
+            bytes.extend_from_slice(slice);
+        }
+        bytes
+    }
+
+    #[test]
+    fn arm64_selection_is_separate_from_the_arm32_default() {
+        let armv7 = thin(9, 84);
+        let arm64 = thin64(0, 104);
+        for wide in [false, true] {
+            let bytes = fat_mixed(
+                &[(12, 9, armv7.clone()), (0x0100_000c, 0, arm64.clone())],
+                wide,
+                false,
+            );
+            // The existing 32-bit path must keep choosing the ARMv7 slice.
+            assert_eq!(select_fat_slice(&bytes).unwrap(), Some(armv7.as_slice()));
+            // The experimental path must choose the ARM64 slice, even though
+            // the ARMv7 slice comes first in the file.
+            assert_eq!(
+                select_fat_slice_for_arch(&bytes, GuestArch::Arm64).unwrap(),
+                Some(arm64.as_slice())
+            );
+        }
+    }
+
+    #[test]
+    fn arm64_selection_rejects_arm64e_and_wrong_width() {
+        // arm64e (subtype 2) is rejected rather than silently selected.
+        let bytes = fat_mixed(&[(0x0100_000c, 2, thin64(2, 104))], false, false);
+        assert_eq!(
+            select_fat_slice_for_arch(&bytes, GuestArch::Arm64),
+            Err("FAT binary has no usable ARM64 slice")
+        );
+        // A 32-bit thin image placed under an ARM64 FAT entry is rejected.
+        let bytes = fat_mixed(&[(0x0100_000c, 0, thin(9, 84))], false, false);
+        assert_eq!(
+            select_fat_slice_for_arch(&bytes, GuestArch::Arm64),
+            Err("FAT binary has no usable ARM64 slice")
+        );
+        // A FAT with only arm64 has no ARM32 slice for the default path.
+        let bytes = fat_mixed(&[(0x0100_000c, 0, thin64(0, 104))], false, false);
+        assert_eq!(
+            select_fat_slice(&bytes),
+            Err("FAT binary has no usable ARM32 slice")
+        );
+    }
+
+    #[test]
+    fn thin_arch_detection_uses_magic_not_host_width() {
+        assert_eq!(detect_thin_arch(&thin(9, 84)), Some(GuestArch::Arm32));
+        assert_eq!(detect_thin_arch(&thin64(0, 104)), Some(GuestArch::Arm64));
+        assert_eq!(detect_thin_arch(b"not a mach-o"), None);
+    }
+
     #[test]
     fn unsupported_subtypes_and_capabilities_are_rejected() {
         for subtype in [5, 7, 8, 12, 13, 0x80000009, u32::MAX] {
@@ -564,6 +765,10 @@ mod segment_tests {
             "__ZNSsC1ERKSs",
             "__ZNSt18basic_stringstreamIcSt11char_traitsIcESaIcEEC1ESt13_Ios_Openmode",
             "__ZNSsC2ERKSs",
+            "__ZNSsC1EPKcRKSaIcE",
+            "__ZNSsC2EPKcRKSaIcE",
+            "__ZNSt19basic_ostringstreamIcSt11char_traitsIcESaIcEED1Ev",
+            "__ZNSt19basic_ostringstreamIcSt11char_traitsIcESaIcEED2Ev",
         ] {
             assert!(
                 is_legacy_gnu_ctor_or_dtor_safe_to_wrap(name),

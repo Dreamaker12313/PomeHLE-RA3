@@ -10,7 +10,9 @@
 
 mod path_algorithms;
 
-use super::ns_keyed_archiver::set_value_to_encode_for_current_key;
+use super::ns_keyed_archiver::{
+    get_value_to_encode_for_current_key, set_value_to_encode_for_current_key,
+};
 use super::{ns_array, ns_keyed_unarchiver};
 use super::{
     unichar, NSComparisonResult, NSInteger, NSNotFound, NSOrderedAscending, NSOrderedDescending,
@@ -34,7 +36,6 @@ use encoding_rs::{EUC_KR, GB18030, GBK, MACINTOSH, SHIFT_JIS, WINDOWS_1252};
 use std::borrow::Cow;
 use std::collections::HashMap;
 use std::io::Write;
-use std::iter::Peekable;
 use std::string::FromUtf16Error;
 
 pub type NSStringEncoding = NSUInteger;
@@ -59,6 +60,7 @@ pub const NSCaseInsensitiveSearch: NSUInteger = 1;
 pub const NSLiteralSearch: NSUInteger = 2;
 pub const NSBackwardsSearch: NSUInteger = 4;
 pub const NSNumericSearch: NSUInteger = 64;
+pub const NSForcedOrderingSearch: NSUInteger = 512;
 
 /// Encodings that C strings (null-terminated byte strings) can use.
 const C_STRING_FRIENDLY_ENCODINGS: &[NSStringEncoding] = &[
@@ -720,87 +722,10 @@ pub const CLASSES: ClassExports = objc_classes! {
 }
 
 - (NSComparisonResult)compare:(id)other options:(NSStringCompareOptions)mask { // NSString*
-    fn ascii_digits(iter: &mut Peekable<CodeUnitIterator>, leftmost_digit: char) -> Vec<u8> {
-        let mut digits = Vec::new();
-        if leftmost_digit != '0' {
-            digits.push(leftmost_digit as u8);
-        }
-        while let Some(a_digit_char) = iter.next_if(
-            |&x| char::from_u32(x as u32).is_some_and(|y| y.is_ascii_digit())
-        ) {
-            let digit = a_digit_char as u8;
-            if !digits.is_empty() || digit != b'0' {
-                digits.push(digit);
-            }
-        }
-        digits
-    }
-
     assert_ne!(other, nil);
-
-    // TODO: support foreign subclasses (perhaps via a helper function that
-    // copies the string first)
-    let mut a_iter = env.objc.borrow::<StringHostObject>(this).iter_code_units().peekable();
-    let mut b_iter = env.objc.borrow::<StringHostObject>(other).iter_code_units().peekable();
-
-    // By default, no mask is a literal search
-    let mask = if mask == 0 {
-        NSLiteralSearch
-    } else {
-        mask
-    };
-
-    // TODO: OR'ing of compare options
-    match mask {
-        NSCaseInsensitiveSearch => {
-            loop {
-                let a_next = a_iter.next();
-                let b_next = b_iter.next();
-                let (Some(a_unit), Some(b_unit)) = (a_next, b_next) else {
-                    return from_rust_ordering(a_next.cmp(&b_next));
-                };
-                let (Some(a_c), Some(b_c)) = (char::from_u32(a_unit as u32), char::from_u32(b_unit as u32)) else {
-                    panic!("Invalid chars in the strings!");
-                };
-
-                let insensitive_order = a_c.to_lowercase().cmp(b_c.to_lowercase());
-                if insensitive_order != std::cmp::Ordering::Equal {
-                    return from_rust_ordering(insensitive_order);
-                }
-            }
-        },
-        NSLiteralSearch => {
-            from_rust_ordering(a_iter.cmp(b_iter))
-        },
-        NSNumericSearch => {
-            loop {
-                let a_next = a_iter.next();
-                let b_next = b_iter.next();
-                let (Some(a_unit), Some(b_unit)) = (a_next, b_next) else {
-                    return from_rust_ordering(a_next.cmp(&b_next));
-                };
-                let (Some(a_c), Some(b_c)) = (char::from_u32(a_unit as u32), char::from_u32(b_unit as u32)) else {
-                    panic!("Invalid chars in the strings!");
-                };
-
-                if a_c.is_ascii_digit() && b_c.is_ascii_digit() {
-                    let a_digits = ascii_digits(&mut a_iter, a_c);
-                    let b_digits = ascii_digits(&mut b_iter, b_c);
-
-                    let numeric_order = a_digits.len().cmp(&b_digits.len()).then_with(|| a_digits.cmp(&b_digits));
-                    if numeric_order != std::cmp::Ordering::Equal {
-                        return from_rust_ordering(numeric_order);
-                    }
-                } else {
-                    let char_order = a_c.cmp(&b_c);
-                    if char_order != std::cmp::Ordering::Equal {
-                        return from_rust_ordering(char_order);
-                    }
-                }
-            }
-        },
-        mask => unimplemented!("Other mask: {mask}"),
-    }
+    let a: Vec<u16> = env.objc.borrow::<StringHostObject>(this).iter_code_units().collect();
+    let b: Vec<u16> = env.objc.borrow::<StringHostObject>(other).iter_code_units().collect();
+    from_rust_ordering(compare_string_units(&a, &b, mask))
 }
 
 // NSCopying implementation
@@ -1224,22 +1149,26 @@ pub const CLASSES: ClassExports = objc_classes! {
 }
 
 - (id)stringByAddingPercentEscapesUsingEncoding:(NSStringEncoding)encoding {
-    assert!(encoding == NSASCIIStringEncoding || encoding == NSUTF8StringEncoding); // TODO: other encodings
-    // TODO: implement escaping as per RFC 2396
-    let str = to_rust_string(env, this);
-    // FIXME: figure out why '[' and ']' are escaped on iOS simulator
-    assert!(str.as_bytes().iter().all(|byte| {
-        (byte.is_ascii_alphanumeric() || b"-_.~".contains(byte)) // unreserved
-        || b"!*'();:@&=+$,/?%#".contains(byte) // reserved
-    }));
-    let new: id = msg![env; this copy];
-    autorelease(env, new)
+    let mut units = Vec::new();
+    for_each_code_unit(env, this, |_, unit| units.push(unit));
+    match add_percent_escapes(&units, encoding) {
+        Some(encoded) => {
+            let result = from_rust_string(env, encoded);
+            autorelease(env, result)
+        }
+        None => nil,
+    }
 }
 
 - (id)stringByAppendingPathComponent:(id)component { // NSString*
     // TODO: avoid copying
     let base_str = to_rust_string(env, this);
-    let component_str = to_rust_string(env, component);
+    // Foundation treats a nil component like an empty path component.
+    let component_str = if component == nil {
+        Cow::Borrowed("")
+    } else {
+        to_rust_string(env, component)
+    };
     let res = path_algorithms::string_by_appending_path_component(&base_str, &component_str);
     log_dbg!("'{}' + '{}' -> '{}'", base_str, component_str, res);
     let new_string = from_rust_string(env, res);
@@ -1595,8 +1524,6 @@ pub const CLASSES: ClassExports = objc_classes! {
 }
 - (())encodeWithCoder:(id)coder {
     let string = to_rust_string(env, this);
-    assert!(string.as_bytes().iter().all(|byte| byte.is_ascii())); // TODO
-
     // TODO: use some kind of substitution instead?
     // See "Making Substitutions During Coding" in the doc https://developer.apple.com/library/archive/documentation/Cocoa/Conceptual/Archiving/Articles/codingobjects.html
     set_value_to_encode_for_current_key(env, coder, plist::Value::String(string.to_string()));
@@ -1905,6 +1832,17 @@ pub const CLASSES: ClassExports = objc_classes! {
 }
 
 // NSCoding implementation
+- (())encodeWithCoder:(id)coder {
+    let class: Class = msg![env; coder class];
+    let keyed_class: Class = msg_class![env; NSKeyedArchiver class];
+    if !env.objc.class_is_subclass_of(class, keyed_class) {
+        unimplemented!("NSMutableString encoding with a non-keyed archiver");
+    }
+    let value = to_rust_string(env, this).into_owned();
+    get_value_to_encode_for_current_key(env, coder)
+        .insert("NS.string".to_string(), plist::Value::String(value));
+}
+
 - (id)initWithCoder:(id)coder {
     // Decodes the immutable string, and makes this a mutable copy of it.
     let archived: id = msg_class![env; _PomeHLE_NSString alloc];
@@ -1994,6 +1932,244 @@ pub const CLASSES: ClassExports = objc_classes! {
 @end
 
 };
+
+/// Compare UTF-16 units using the comparison options currently supported by
+/// NSString. Forced ordering only breaks otherwise-equal comparisons.
+fn compare_string_units(
+    a: &[u16],
+    b: &[u16],
+    options: NSStringCompareOptions,
+) -> std::cmp::Ordering {
+    use std::cmp::Ordering;
+    let supported =
+        NSLiteralSearch | NSCaseInsensitiveSearch | NSNumericSearch | NSForcedOrderingSearch;
+    if options & !supported != 0 {
+        unimplemented!("Other mask: {options}");
+    }
+    let case_insensitive = options & NSCaseInsensitiveSearch != 0;
+    let numeric = options & NSNumericSearch != 0;
+    let forced = options & NSForcedOrderingSearch != 0;
+    let (mut ai, mut bi) = (0, 0);
+    let mut tie_break = Ordering::Equal;
+    while ai < a.len() && bi < b.len() {
+        let (ac, bc) = (a[ai], b[bi]);
+        let is_digit = |c: u16| (b'0' as u16..=b'9' as u16).contains(&c);
+        if numeric && is_digit(ac) && is_digit(bc) {
+            let (a_start, b_start) = (ai, bi);
+            while ai < a.len() && is_digit(a[ai]) {
+                ai += 1;
+            }
+            while bi < b.len() && is_digit(b[bi]) {
+                bi += 1;
+            }
+            let a_run = &a[a_start..ai];
+            let b_run = &b[b_start..bi];
+            let a_sig = &a_run[a_run
+                .iter()
+                .position(|&c| c != b'0' as u16)
+                .unwrap_or(a_run.len())..];
+            let b_sig = &b_run[b_run
+                .iter()
+                .position(|&c| c != b'0' as u16)
+                .unwrap_or(b_run.len())..];
+            let order = a_sig.len().cmp(&b_sig.len()).then_with(|| a_sig.cmp(b_sig));
+            if order != Ordering::Equal {
+                return order;
+            }
+            if tie_break == Ordering::Equal {
+                tie_break = a_run.len().cmp(&b_run.len());
+            }
+            continue;
+        }
+        let order = if case_insensitive {
+            match (char::from_u32(ac as u32), char::from_u32(bc as u32)) {
+                (Some(left), Some(right)) => left.to_lowercase().cmp(right.to_lowercase()),
+                _ => ac.cmp(&bc),
+            }
+        } else {
+            ac.cmp(&bc)
+        };
+        if order != Ordering::Equal {
+            return order;
+        }
+        if tie_break == Ordering::Equal {
+            tie_break = ac.cmp(&bc);
+        }
+        ai += 1;
+        bi += 1;
+    }
+    let order = (a.len() - ai).cmp(&(b.len() - bi));
+    if order != Ordering::Equal {
+        order
+    } else if forced {
+        tie_break
+    } else {
+        Ordering::Equal
+    }
+}
+
+#[cfg(test)]
+mod forced_ordering_tests {
+    use super::*;
+    use std::cmp::Ordering::{Equal, Greater, Less};
+
+    fn cmp(a: &str, b: &str, flags: NSStringCompareOptions) -> std::cmp::Ordering {
+        compare_string_units(
+            &a.encode_utf16().collect::<Vec<_>>(),
+            &b.encode_utf16().collect::<Vec<_>>(),
+            flags,
+        )
+    }
+
+    #[test]
+    fn forced_ordering_preserves_equal_and_orders_case_ties() {
+        assert_eq!(cmp("same", "same", NSForcedOrderingSearch), Equal);
+        assert_eq!(cmp("aaa", "AAA", NSCaseInsensitiveSearch), Equal);
+        assert_eq!(
+            cmp(
+                "aaa",
+                "AAA",
+                NSCaseInsensitiveSearch | NSForcedOrderingSearch
+            ),
+            Greater
+        );
+        assert_eq!(
+            cmp("a", "B", NSCaseInsensitiveSearch | NSForcedOrderingSearch),
+            Less
+        );
+        assert_eq!(cmp("A", "b", NSForcedOrderingSearch), Less);
+    }
+
+    #[test]
+    fn numeric_ties_use_leading_zero_count_and_keep_earliest_tie_break() {
+        let flags = NSNumericSearch | NSForcedOrderingSearch;
+        assert_eq!(cmp("item02", "item2", NSNumericSearch), Equal);
+        assert_eq!(cmp("item02", "item2", flags), Greater);
+        assert_eq!(cmp("item2", "item10", flags), Less);
+        assert_eq!(cmp("A02", "a2", flags | NSCaseInsensitiveSearch), Less);
+        assert_eq!(cmp("a002", "a02", flags), Greater);
+    }
+}
+
+/// The legacy NSString URL method encodes illegal URL characters separately,
+/// retaining URL delimiters but escaping percent signs and fragment markers.
+fn add_percent_escapes(units: &[u16], encoding: NSStringEncoding) -> Option<String> {
+    use std::fmt::Write as _;
+
+    let mut result = String::new();
+    for decoded in char::decode_utf16(units.iter().copied()) {
+        let ch = decoded.ok()?;
+        if ch.is_ascii()
+            && ((ch as u8).is_ascii_alphanumeric() || b"-_.~!*'();:@&=+$,/?".contains(&(ch as u8)))
+        {
+            result.push(ch);
+            continue;
+        }
+
+        let mut utf8 = [0; 4];
+        let s = ch.encode_utf8(&mut utf8);
+        let bytes: Vec<u8> = match encoding {
+            NSUTF8StringEncoding => s.as_bytes().to_vec(),
+            NSASCIIStringEncoding if ch.is_ascii() => vec![ch as u8],
+            NSISOLatin1StringEncoding if (ch as u32) <= 0xff => vec![ch as u8],
+            NSUnicodeStringEncoding
+            | NSUTF16BigEndianStringEncoding
+            | NSUTF16LittleEndianStringEncoding => {
+                // The legacy Foundation API encodes each escaped UTF-16 code
+                // unit separately. It fails on an unpaired surrogate.
+                if ch.len_utf16() != 1 {
+                    return None;
+                }
+                let value = ch as u16;
+                match encoding {
+                    NSUnicodeStringEncoding => {
+                        [vec![0xff, 0xfe], value.to_le_bytes().to_vec()].concat()
+                    }
+                    NSUTF16BigEndianStringEncoding => value.to_be_bytes().to_vec(),
+                    _ => value.to_le_bytes().to_vec(),
+                }
+            }
+            NSUTF32StringEncoding => {
+                if ch.len_utf16() != 1 {
+                    return None;
+                }
+                [vec![0xff, 0xfe, 0, 0], (ch as u32).to_le_bytes().to_vec()].concat()
+            }
+            NSWindowsCP1252StringEncoding
+            | NSMacOSRomanStringEncoding
+            | NSShiftJISStringEncoding
+            | NSGB18030StringEncoding
+            | NSEUCCNStringEncoding
+            | NSEUCKRStringEncoding => {
+                let codec = match encoding {
+                    NSWindowsCP1252StringEncoding => WINDOWS_1252,
+                    NSMacOSRomanStringEncoding => MACINTOSH,
+                    NSShiftJISStringEncoding => SHIFT_JIS,
+                    NSGB18030StringEncoding => GB18030,
+                    NSEUCCNStringEncoding => GBK,
+                    _ => EUC_KR,
+                };
+                let (encoded, _, had_errors) = codec.encode(s);
+                if had_errors {
+                    return None;
+                }
+                encoded.into_owned()
+            }
+            _ => return None,
+        };
+        for byte in bytes {
+            write!(&mut result, "%{byte:02X}").unwrap();
+        }
+    }
+    Some(result)
+}
+
+#[cfg(test)]
+mod percent_escape_tests {
+    use super::*;
+
+    fn escape(input: &str, encoding: NSStringEncoding) -> Option<String> {
+        add_percent_escapes(&input.encode_utf16().collect::<Vec<_>>(), encoding)
+    }
+
+    #[test]
+    fn escapes_url_illegal_characters_and_utf8_bytes() {
+        assert_eq!(
+            escape("http://a/b?x=1&y=2#% [中]😀", NSUTF8StringEncoding).as_deref(),
+            Some("http://a/b?x=1&y=2%23%25%20%5B%E4%B8%AD%5D%F0%9F%98%80")
+        );
+        assert_eq!(
+            escape("-_.~!*'();:@&=+$,/?", NSUTF8StringEncoding).as_deref(),
+            Some("-_.~!*'();:@&=+$,/?")
+        );
+    }
+
+    #[test]
+    fn honors_requested_encoding_and_rejects_unrepresentable_input() {
+        assert_eq!(escape("é", NSASCIIStringEncoding), None);
+        assert_eq!(
+            escape("é", NSISOLatin1StringEncoding).as_deref(),
+            Some("%E9")
+        );
+        assert_eq!(escape("中", NSISOLatin1StringEncoding), None);
+        assert_eq!(
+            escape("中", NSGB18030StringEncoding).as_deref(),
+            Some("%D6%D0")
+        );
+        assert_eq!(
+            escape("a #", NSUnicodeStringEncoding).as_deref(),
+            Some("a%FF%FE%20%00%FF%FE%23%00")
+        );
+        assert_eq!(
+            escape("a #", NSUTF16BigEndianStringEncoding).as_deref(),
+            Some("a%00%20%00%23")
+        );
+        assert_eq!(escape("😀", NSUnicodeStringEncoding), None);
+        assert_eq!(add_percent_escapes(&[0xd800], NSUTF8StringEncoding), None);
+        assert_eq!(escape("a b", 9999), None);
+        assert_eq!(escape("abc", 9999).as_deref(), Some("abc"));
+    }
+}
 
 /// This helper is used in `initWithFormat:` on our private subclasses
 /// _PomeHLE_NSString and _PomeHLE_NSMutableString

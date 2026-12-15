@@ -176,7 +176,24 @@ pub fn CGBitmapContextCreateImage(env: &mut Environment, context: CGContextRef) 
     // TODO: Image::from_pixel_vec() should not exist, and this function should
     // support any bitmap format.
     let (width, height, pixels) = get_rgba8_pixels(&env.objc, &env.mem, context);
-    cg_image::from_image(env, Image::from_pixel_vec(pixels, (width, height)))
+    let host_obj = env.objc.borrow::<CGContextHostObject>(context);
+    let CGContextSubclass::CGBitmapContext(data) = host_obj.subclass;
+    let has_alpha = bitmap_image_has_alpha(data.bits_per_component, data.alpha_info, &pixels);
+    cg_image::from_image(
+        env,
+        Image::from_pixel_vec(pixels, (width, height)).with_alpha(has_alpha),
+    )
+}
+
+fn bitmap_image_has_alpha(bits: u32, alpha: CGImageAlphaInfo, rgba: &[u8]) -> bool {
+    if bits == 5 {
+        // RGB555 pages with variable high bit are expanded to ARGB1555.
+        return rgba.as_chunks::<4>().0.iter().any(|pixel| pixel[3] != 255);
+    }
+    !matches!(
+        alpha,
+        kCGImageAlphaNone | kCGImageAlphaNoneSkipFirst | kCGImageAlphaNoneSkipLast
+    )
 }
 
 /// Get a copy of an RGB bitmap context's pixels, converted to RGBA8.
@@ -469,6 +486,17 @@ fn pixel_offsets_big_endian(data: &CGBitmapContextData) -> (usize, usize, usize,
     }
 }
 
+fn rgb_padding_offset(data: &CGBitmapContextData) -> Option<usize> {
+    if data.bits_per_component != 8 || data.color_space != kCGColorSpaceGenericRGB {
+        return None;
+    }
+    match (data.alpha_info, data.little_endian) {
+        (kCGImageAlphaNoneSkipFirst, false) | (kCGImageAlphaNoneSkipLast, true) => Some(0),
+        (kCGImageAlphaNoneSkipLast, false) | (kCGImageAlphaNoneSkipFirst, true) => Some(3),
+        _ => None,
+    }
+}
+
 /// Equivalent to `(gamma_encode(v) * 255.0) as u8`, but without `powf`: finds
 /// the largest 8-bit value whose decoded intensity doesn't exceed `v`.
 fn gamma_encode_u8(v: f32) -> u8 {
@@ -538,6 +566,7 @@ fn put_pixel(
     pixel: (CGFloat, CGFloat, CGFloat, CGFloat),
     blend: bool,
     blend_mode: CGBlendMode,
+    opaque_padding: Option<usize>,
 ) {
     let (x, y) = coords;
     if x < 0 || y < 0 {
@@ -599,6 +628,9 @@ fn put_pixel(
             pixels[first_component_idx + pixel_offset.2] = gamma_encode_u8(b);
             if let Some(alpha_offset) = pixel_offset.3 {
                 pixels[first_component_idx + alpha_offset] = (a * 255.0) as u8;
+            }
+            if let Some(offset) = opaque_padding {
+                pixels[first_component_idx + offset] = 255;
             }
         }
     }
@@ -673,8 +705,18 @@ impl CGBitmapContextDrawer<'_> {
     pub fn put_pixel(
         &mut self,
         coords: (i32, i32),
+        color: (CGFloat, CGFloat, CGFloat, CGFloat),
+        blend: bool,
+    ) {
+        self.put_pixel_with_padding(coords, color, blend, None);
+    }
+
+    fn put_pixel_with_padding(
+        &mut self,
+        coords: (i32, i32),
         mut color: (CGFloat, CGFloat, CGFloat, CGFloat),
         blend: bool,
+        opaque_padding: Option<usize>,
     ) {
         let center = CGPoint {
             x: coords.0 as CGFloat + 0.5,
@@ -705,6 +747,7 @@ impl CGBitmapContextDrawer<'_> {
             color,
             blend,
             self.blend_mode,
+            opaque_padding,
         )
     }
 
@@ -1292,6 +1335,13 @@ pub(super) fn draw_image(
     //);
 
     let (image_width, image_height) = image.dimensions();
+    // Core Graphics writes 0xff to the skipped component when drawing an
+    // image in normal blend mode. Some callers upload the bitmap as RGBA.
+    let opaque_padding = if drawer.blend_mode == kCGBlendModeNormal {
+        rgb_padding_offset(&drawer.bitmap_info)
+    } else {
+        None
+    };
 
     // TODO: non-nearest-neighbour filtering? (what does CG actually do?)
 
@@ -1301,7 +1351,7 @@ pub(super) fn draw_image(
         let texel_y = (image_height as f32 * (1.0 - texel_y)) as i32;
         // FIXME: might need alpha format conversion here
         if let Some(color) = image.get_pixel((texel_x, texel_y)) {
-            drawer.put_pixel((x, y), color, /* blend: */ true)
+            drawer.put_pixel_with_padding((x, y), color, /* blend: */ true, opaque_padding);
         }
     }
 
@@ -1381,5 +1431,76 @@ fn test_rect_clip_limits_drawing() {
             let inside = (1..3).contains(&x) && (1..3).contains(&y);
             assert_eq!(painted, inside, "pixel ({x}, {y})");
         }
+    }
+}
+
+#[cfg(test)]
+#[test]
+fn test_bitmap_image_alpha_metadata() {
+    let opaque = [1, 2, 3, 255, 4, 5, 6, 255];
+    let cutout = [1, 2, 3, 0, 4, 5, 6, 255];
+    assert!(!bitmap_image_has_alpha(
+        8,
+        kCGImageAlphaNoneSkipFirst,
+        &opaque
+    ));
+    assert!(!bitmap_image_has_alpha(
+        8,
+        kCGImageAlphaNoneSkipLast,
+        &opaque
+    ));
+    assert!(!bitmap_image_has_alpha(8, kCGImageAlphaNone, &opaque));
+    assert!(bitmap_image_has_alpha(
+        8,
+        kCGImageAlphaPremultipliedLast,
+        &opaque
+    ));
+    assert!(!bitmap_image_has_alpha(
+        5,
+        kCGImageAlphaNoneSkipFirst,
+        &opaque
+    ));
+    assert!(bitmap_image_has_alpha(
+        5,
+        kCGImageAlphaNoneSkipFirst,
+        &cutout
+    ));
+}
+
+#[cfg(test)]
+#[test]
+fn image_draw_writes_skipped_rgb_byte_in_bitmap_order() {
+    for (alpha_info, little_endian, expected) in [
+        (kCGImageAlphaNoneSkipLast, false, [255, 0, 64, 255]),
+        (kCGImageAlphaNoneSkipLast, true, [255, 64, 0, 255]),
+        (kCGImageAlphaNoneSkipFirst, false, [255, 255, 0, 64]),
+        (kCGImageAlphaNoneSkipFirst, true, [64, 0, 255, 255]),
+    ] {
+        let data = CGBitmapContextData {
+            data: crate::mem::Ptr::null(),
+            data_is_owned: false,
+            width: 2,
+            height: 1,
+            bits_per_component: 8,
+            bytes_per_row: 8,
+            color_space: kCGColorSpaceGenericRGB,
+            alpha_info,
+            little_endian,
+            y_down: false,
+            layout: None,
+        }
+        .with_layout();
+        let mut pixels = [0x36; 8];
+        put_pixel(
+            &data,
+            &mut pixels,
+            (0, 0),
+            (1.0, 0.0, gamma_decode_u8(64), 1.0),
+            true,
+            kCGBlendModeNormal,
+            rgb_padding_offset(&data),
+        );
+        assert_eq!(&pixels[..4], &expected);
+        assert_eq!(&pixels[4..], &[0x36; 4]);
     }
 }

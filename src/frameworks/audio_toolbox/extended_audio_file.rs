@@ -20,8 +20,9 @@ use crate::audio::decode_ima4;
 use crate::dyld::{export_c_func, FunctionExports};
 use crate::frameworks::carbon_core::{eofErr, paramErr, OSStatus};
 use crate::frameworks::core_audio_types::{
-    debug_fourcc, fourcc, kAudioFormatAppleIMA4, kAudioFormatFlagIsSignedInteger,
-    kAudioFormatLinearPCM, AudioStreamBasicDescription,
+    debug_fourcc, fourcc, kAudioFormatAppleIMA4, kAudioFormatFlagIsBigEndian,
+    kAudioFormatFlagIsFloat, kAudioFormatFlagIsNonInterleaved, kAudioFormatFlagIsSignedInteger,
+    kAudioFormatLinearPCM, kAudioFormatMPEG4AAC, AudioStreamBasicDescription,
 };
 use crate::frameworks::core_foundation::cf_url::CFURLRef;
 use crate::frameworks::foundation::ns_url::to_rust_path;
@@ -64,6 +65,7 @@ const kExtAudioFileProperty_FileDataFormat: ExtAudioFilePropertyID = fourcc(b"ff
 const kExtAudioFileProperty_ClientDataFormat: ExtAudioFilePropertyID = fourcc(b"cfmt");
 const kExtAudioFileProperty_FileLengthFrames: ExtAudioFilePropertyID = fourcc(b"#frm");
 
+const kExtAudioFileError_InvalidDataFormat: OSStatus = -66566;
 const kExtAudioFileError_InvalidProperty: OSStatus = fourcc(b"pty?") as _;
 
 fn file_data_format(env: &mut Environment, file: ExtAudioFileRef) -> AudioStreamBasicDescription {
@@ -198,8 +200,19 @@ fn ExtAudioFileGetProperty(
         let frames = if format.format_id == kAudioFormatAppleIMA4 {
             // Both channels' packets count as one frame.
             audio_file.packet_count() as i64 * 64 / format.channels_per_frame as i64
-        } else {
+        } else if format.format_id == kAudioFormatMPEG4AAC {
+            match audio_file
+                .aac_frame_range()
+                .ok()
+                .and_then(|(_, valid, _)| i64::try_from(valid).ok())
+            {
+                Some(frames) => frames,
+                None => return kExtAudioFileError_InvalidDataFormat,
+            }
+        } else if format.bytes_per_frame != 0 {
             audio_file.byte_count() as i64 / format.bytes_per_frame as i64
+        } else {
+            return kExtAudioFileError_InvalidDataFormat;
         };
         env.mem.write(out_property_data.cast(), frames);
         return 0;
@@ -255,8 +268,9 @@ fn ExtAudioFileSetProperty(
     let client_audio_desc = env.mem.read(audio_desc_ptr);
     log_dbg!("ExtAudioFileSetProperty {:?}", client_audio_desc);
     let format_id = client_audio_desc.format_id;
-    assert_eq!(format_id, kAudioFormatLinearPCM);
-    assert!(is_supported_audio_format(&client_audio_desc));
+    if format_id != kAudioFormatLinearPCM || !is_supported_audio_format(&client_audio_desc) {
+        return kExtAudioFileError_InvalidDataFormat;
+    }
 
     let host_object = env
         .framework_state
@@ -270,8 +284,9 @@ fn ExtAudioFileSetProperty(
     if host_object.client_data_format == Some(client_audio_desc) {
         return 0;
     }
-    assert!(host_object.client_data_format.is_none());
-    host_object.client_data_format = Some(client_audio_desc);
+    if host_object.client_data_format.is_some() {
+        return kExtAudioFileError_InvalidDataFormat;
+    }
 
     let host_object = env
         .framework_state
@@ -291,10 +306,31 @@ fn ExtAudioFileSetProperty(
         other_host_object.as_real().unwrap().audio_description(),
     );
     if audio_desc == client_audio_desc {
+        State::get(&mut env.framework_state)
+            .extended_audio_files
+            .get_mut(&in_ext_audio_file)
+            .unwrap()
+            .client_data_format = Some(client_audio_desc);
         return 0; // success
     }
     // TODO: support more audio format conversions
-    let decoded = if audio_desc.format_id == kAudioFormatAppleIMA4
+    let decoded = if audio_desc.format_id == kAudioFormatMPEG4AAC
+        && client_audio_desc.bits_per_channel == 16
+        && client_audio_desc.format_flags & kAudioFormatFlagIsSignedInteger != 0
+        && client_audio_desc.format_flags
+            & (kAudioFormatFlagIsBigEndian
+                | kAudioFormatFlagIsNonInterleaved
+                | kAudioFormatFlagIsFloat)
+            == 0
+        && client_audio_desc.channels_per_frame == audio_desc.channels_per_frame
+        && client_audio_desc.bytes_per_frame == audio_desc.channels_per_frame * 2
+        && client_audio_desc.sample_rate == audio_desc.sample_rate
+    {
+        match other_host_object.as_real().unwrap().decode_aac_to_pcm() {
+            Ok(pcm) => pcm,
+            Err(()) => return kExtAudioFileError_InvalidDataFormat,
+        }
+    } else if audio_desc.format_id == kAudioFormatAppleIMA4
         && client_audio_desc.bits_per_channel == 16
         && client_audio_desc.channels_per_frame == audio_desc.channels_per_frame
         && client_audio_desc.sample_rate == audio_desc.sample_rate
@@ -311,13 +347,15 @@ fn ExtAudioFileSetProperty(
         let src_is_signed = (audio_desc.format_flags & kAudioFormatFlagIsSignedInteger) != 0;
         decode_lpcm_8_to_16_file(env, in_ext_audio_file, src_is_signed)
     } else {
-        panic!("TODO: ExtAudioFile conversion from {audio_desc:?} to {client_audio_desc:?}");
+        log!("Unsupported ExtAudioFile conversion from {audio_desc:?} to {client_audio_desc:?}");
+        return kExtAudioFileError_InvalidDataFormat;
     };
-    State::get(&mut env.framework_state)
+    let host_object = State::get(&mut env.framework_state)
         .extended_audio_files
         .get_mut(&in_ext_audio_file)
-        .unwrap()
-        .decoded = Some(decoded);
+        .unwrap();
+    host_object.decoded = Some(decoded);
+    host_object.client_data_format = Some(client_audio_desc);
 
     0 // success
 }
@@ -424,12 +462,17 @@ fn ExtAudioFileSeek(
         in_ext_audio_file,
         in_frame_offset
     );
-    assert!(bytes_per_frame != 0, "TODO: seeking in a compressed file");
+    let Some(offset) = in_frame_offset
+        .checked_mul(bytes_per_frame as i64)
+        .filter(|offset| *offset >= 0 && bytes_per_frame != 0)
+    else {
+        return paramErr;
+    };
     State::get(&mut env.framework_state)
         .extended_audio_files
         .get_mut(&in_ext_audio_file)
         .unwrap()
-        .current_bytes_read = in_frame_offset * bytes_per_frame as i64;
+        .current_bytes_read = offset;
     0 // success
 }
 

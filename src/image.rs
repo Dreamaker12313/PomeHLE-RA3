@@ -25,6 +25,8 @@ use PomeHLE_stb_image_wrapper::*;
 pub struct Image {
     pixels: PixelStore,
     dimensions: (u32, u32),
+    // Source alpha presence; storage remains premultiplied RGBA8.
+    has_alpha: bool,
 }
 
 enum PixelStore {
@@ -76,7 +78,7 @@ impl Image {
                     pixels.extend(totals.map(|sum| ((sum + count / 2) / count) as u8));
                 }
             }
-            self = Self::from_pixels(new_width, new_height, pixels);
+            self = Self::from_pixels(new_width, new_height, pixels).with_alpha(self.has_alpha);
         }
         self
     }
@@ -87,6 +89,7 @@ impl Image {
         Image {
             pixels: PixelStore::Vec(pixels),
             dimensions: (width, height),
+            has_alpha: true,
         }
     }
 
@@ -95,7 +98,7 @@ impl Image {
 
         let mut x: c_int = 0;
         let mut y: c_int = 0;
-        let mut _channels_in_file: c_int = 0;
+        let mut channels_in_file: c_int = 0;
 
         // TODO: we're currently assuming this is sRGB, can we check somehow?
 
@@ -114,7 +117,7 @@ impl Image {
                 len,
                 &mut x,
                 &mut y,
-                &mut _channels_in_file,
+                &mut channels_in_file,
                 4,
             )
         };
@@ -143,6 +146,7 @@ impl Image {
         Ok(Image {
             pixels: PixelStore::StbImage(pixels),
             dimensions: (width, height),
+            has_alpha: matches!(channels_in_file, 2 | 4),
         })
     }
 
@@ -153,7 +157,19 @@ impl Image {
         Image {
             pixels: PixelStore::Vec(pixels),
             dimensions,
+            has_alpha: true,
         }
+    }
+
+    /// Whether the source or operation contains an alpha channel.
+    pub fn has_alpha(&self) -> bool {
+        self.has_alpha
+    }
+
+    /// Preserve alpha metadata when transforming normalized RGBA pixels.
+    pub(crate) fn with_alpha(mut self, has_alpha: bool) -> Self {
+        self.has_alpha = has_alpha;
+        self
     }
 
     pub fn dimensions(&self) -> (u32, u32) {
@@ -213,6 +229,7 @@ impl Image {
     /// Modify the image to mask it with one to four anti-aliased rounded
     /// corners, and add sheen if desired.
     pub fn round_corners(&mut self, radius: f32, four_corners: bool, add_sheen: bool) {
+        self.has_alpha = true;
         let (width, height) = self.dimensions();
         let (w_usize, h_usize) = (width as usize, height as usize);
         let (w, h) = (width as f32, height as f32);
@@ -325,7 +342,7 @@ impl Clone for Image {
     fn clone(&self) -> Image {
         // Note: implicitly converts pixel storage from StbImage to Vec
         // (if needed)
-        Image::from_pixel_vec(self.pixels().to_vec(), self.dimensions)
+        Image::from_pixel_vec(self.pixels().to_vec(), self.dimensions).with_alpha(self.has_alpha)
     }
 }
 
@@ -465,6 +482,34 @@ pub fn decode_pvrtc_with_alpha(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn decoded_source_alpha_presence_is_preserved() {
+        let cases = [
+            (
+                &include_bytes!("../tests/fixtures/synthetic-opaque.jpg")[..],
+                false,
+            ),
+            (
+                &include_bytes!("../tests/fixtures/synthetic-opaque.png")[..],
+                false,
+            ),
+            (
+                &include_bytes!("../tests/fixtures/synthetic-transparent.png")[..],
+                true,
+            ),
+            (
+                &include_bytes!("../tests/fixtures/synthetic-palette-alpha.png")[..],
+                true,
+            ),
+        ];
+        for (encoded, alpha) in cases {
+            let image = Image::from_bytes(encoded).unwrap();
+            assert_eq!(image.has_alpha(), alpha);
+            assert_eq!(image.clone().has_alpha(), alpha);
+            assert_eq!(image.pixels().len(), 4);
+        }
+    }
 
     /// Deterministic pseudo-random compressed data, so the test does not need
     /// a fixture file.

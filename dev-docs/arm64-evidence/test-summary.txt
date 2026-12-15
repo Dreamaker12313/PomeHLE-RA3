@@ -1,0 +1,32 @@
+2026-12-11 ARM64 final test evidence (macOS host, offscreen GLES)
+
+== cargo test --lib ==
+test result: ok. 388 passed; 0 failed; 5 ignored
+
+== minimal ARM64 iOS 11 app ==
+objc_classes: 38
+main_result: 0
+window_visible: true
+subviews: 1
+touch_count: 1
+
+== Fieldrunners 1.8.180368 arm64 ==
+entry_point=0x1000070f8 segments=3 sections=34
+bound=6876 direct_bindings=4818 unresolved=0 objc_classes=688
+main_result=0 window_visible=true subviews=4
+gl_calls=10914 first_draw=Some("glDrawArrays(mode=0x5, first=0, count=4)")
+eagl_presents=101
+100 frames, no blocked frame
+missing_selectors: -setDouble:forKey: (4), +dateWithTimeIntervalSince1970: (1), -doubleForKey: (1), -timeIntervalSinceDate: (1)
+frame0.png: 320x480 RGBA, 31458 distinct pixel values (title/menu UI)
+frame100.png: 320x480 RGBA, gray transition/clear frame
+
+== 32-bit regression (8 second smoke, debug build) ==
+Fieldrunners armv7: First glDrawArrays found, no panic
+Texas Hold'em 1.1 ARMv6: First glDrawArrays found, no panic
+
+Full logs:
+/tmp/arm64_min_app_clean.log
+/tmp/arm64_game_clean.log
+/tmp/fr32_arm64work.log
+/tmp/th32_arm64work.log

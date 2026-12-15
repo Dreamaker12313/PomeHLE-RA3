@@ -16,6 +16,8 @@ pub type NSErrorDomain = id;
 pub const NSCocoaErrorDomain: &str = "NSCocoaErrorDomain";
 pub const NSOSStatusErrorDomain: &str = "NSOSStatusErrorDomain";
 
+pub(crate) const FAILING_URL_STRING_KEY: &str = "NSErrorFailingURLStringKey";
+
 const NSLocalizedDescriptionKey: &str = "NSLocalizedDescriptionKey";
 const NSLocalizedFailureReasonErrorKey: &str = "NSLocalizedFailureReasonErrorKey";
 
@@ -156,8 +158,12 @@ pub const CONSTANTS: ConstantExports = &[
         HostConstant::NSString("NSURLErrorDomain"),
     ),
     (
+        "_NSErrorFailingURLStringKey",
+        HostConstant::NSString(FAILING_URL_STRING_KEY),
+    ),
+    (
         "_NSURLErrorFailingURLStringErrorKey",
-        HostConstant::NSString("NSErrorFailingURLStringKey"),
+        HostConstant::NSString(FAILING_URL_STRING_KEY),
     ),
     ("_NSURLErrorKey", HostConstant::NSString("NSURL")),
     ("_NSFilePathErrorKey", HostConstant::NSString("NSFilePath")),

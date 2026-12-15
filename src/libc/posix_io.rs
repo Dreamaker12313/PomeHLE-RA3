@@ -30,6 +30,9 @@ pub struct State {
 }
 impl State {
     fn file_for_fd(&mut self, fd: FileDescriptor) -> Option<&mut PosixFileHostObject> {
+        if fd < NORMAL_FILENO_BASE {
+            return None;
+        }
         self.files
             .get_mut(fd_to_file_idx(fd))
             .and_then(|file_or_none| file_or_none.as_mut())
@@ -625,11 +628,35 @@ pub fn write(
     // TODO: handle errno properly
     set_errno(env, 0);
 
-    // TODO: error handling for unknown fd?
-    let file = env.libc_state.posix_io.file_for_fd(fd).unwrap();
+    if buffer.is_null() && size != 0 {
+        set_errno(env, EFAULT);
+        return -1;
+    }
 
-    if buffer.is_null() {
-        assert_eq!(size, 0);
+    if matches!(fd, STDOUT_FILENO | STDERR_FILENO) {
+        if size == 0 {
+            return 0;
+        }
+        let bytes = env.mem.bytes_at(buffer.cast(), size);
+        let result = if fd == STDOUT_FILENO {
+            std::io::stdout().write(bytes)
+        } else {
+            std::io::stderr().write(bytes)
+        };
+        return match result {
+            Ok(written) => written.try_into().unwrap(),
+            Err(_) => {
+                set_errno(env, EIO);
+                -1
+            }
+        };
+    }
+
+    let Some(file) = env.libc_state.posix_io.file_for_fd(fd) else {
+        set_errno(env, EBADF);
+        return -1;
+    };
+    if size == 0 {
         return 0;
     }
 

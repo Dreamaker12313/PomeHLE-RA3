@@ -53,3 +53,6 @@ touchHLE_quick_options.txt
 *.apk
 *.zip
 /touchHLE_sqlite
+
+# ARM64 prototype test app build output
+/tests/arm64_app/build/

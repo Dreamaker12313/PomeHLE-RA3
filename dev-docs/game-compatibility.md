@@ -1091,3 +1091,89 @@ CALayer 按 contentsScale 分配绘制位图并映射逻辑坐标，UIKit 文字
 
 - 2026-12-03：MC4 音频断续已由用户真机试听确认修复（预缓冲 + 崩溃回归
   修复版）。AUDIO-PREBUFFER-001/002 收尾。
+
+### Fieldrunners 地图选择透明度与十六进制扫描（FR-MAP-001，2026-12-11）
+
+- `com.subatomicstudios.Fieldrunners` 1.8.180368，armv7，iOS 11.2，华为 Maleoon 920A / GLES1 Native。地图选择页的标题、边框显示，中间地图被整片黑色覆盖。菜单截图及启动日志临时保存在 `/private/tmp/pomehle-fieldrunners-black/`。
+- 根因：游戏的图像加载逻辑根据 `CGImageGetAlphaInfo` 判断 JPEG 是否自带 alpha；此前所有载入图像都返回 PremultipliedLast，导致实际没有 alpha 的 JPEG 被误报，游戏跳过配对蒙版并以不透明覆盖层遮住地图。原生 CoreGraphics 对游戏 JPEG 返回 NoneSkipLast。已修复图像真实 alpha 元数据，保留 RGBA 像素布局；合成 JPEG、PNG、调色板透明 PNG、位图快照测试与完整 Rust 测试（390 通过，8 忽略）通过。
+- 用户在华为覆盖安装版本 `5a8ecd7b...` 后确认地图已显示。点击地图后触发 `-[NSScanner scanHexInt:]` 的十六进制前缀断言，正在修复；此时仅确认地图选择可显示，玩法和音频未验收。
+- 后续点击地图的崩溃定位于 `NSScanner scanHexInt:`：原先遇合法 `0x` 直接断言。现按 Foundation 探针实现前缀、溢出饱和、失败时恢复扫描位置和空输出指针；Rust 完整测试 391 通过、8 忽略。包含两处修复的测试 APK SHA-256 `d6b63ccac923ba8efae44e1f15887fb728523243f8b4f3360189464000446d9a` 已覆盖安装并启动，待用户选择地图复测。
+- 用户确认新版本地图列表已显示；点选后报告没有进入，运行日志未见新 panic。暂停菜单截图确认 `GRASSLANDS` 位于左上角，其他部分地图显示 `LOCKED`/`BUY`；等待确认点击未锁定地图后的效果，不能宣称已进关。
+
+### Fieldrunners ARM64 实验路径横屏修正（FR-ARM64-001，2026-12-11）
+
+- `com.subatomicstudios.Fieldrunners` 1.8.180368，同一 armv7+arm64 `.app`，macOS 实验窗口，PomeHLE ARM64 guest（iOS 11 目标），隔离存档。
+- 游戏为横屏（Info.plist `UIInterfaceOrientationLandscapeRight`，支持左右横屏）。此前 ARM64 窗口按 320x480 竖屏布局，已修正：guest framebuffer/EAGL drawable 按 plist 切到 480x320；`statusBarOrientation` 返回 3/4；`shouldAutorotateToInterfaceOrientation:` 返回 YES；ARM64 呈现不再重复 `rotation_matrix()`；鼠标使用 iOS 8 直通坐标；`GL_MAX_TEXTURE_SIZE` 提到 4096。
+- 真实 SDL 窗口 + 宿主机鼠标已验证：标题页横屏正向，Cancel 关闭 `fr2_upsell`，PLAY 进入地图选择，Grasslands（guest `105,111`）进入地图配置，Start（guest `245,275`）加载首局并出现 `game_hud` HUD。
+- 当时首个阻塞：首局世界地图全黑，`loading` popup 背景未绘制；已由 FR-ARM64-002 修复颜色数组状态，地图现可见。仍未放塔、未验证第一波推进，不能标记为可玩。
+- 证据：`dev-docs/arm64-evidence/fieldrunners-arm64-landscape-*.png`、`fieldrunners-arm64-landscape-2026-12-11.log`；详细记录 `dev-docs/arm64.md` 第 9 节。
+- 回归：`cargo test --lib` 392 通过/8 忽略；最小 ARM64 App 1 通过；同包 ARMv7 Fieldrunners 与 ARMv6 HoldEm 标题/菜单正常；双架构包默认仍走 ARMv7。
+
+### Fieldrunners ARM64 首局地图可见（FR-ARM64-002，2026-12-11）
+
+- 同一 `com.subatomicstudios.Fieldrunners` 1.8.180368 双架构 `.app`，macOS 实验窗口，隔离存档。
+- 首局 `game_hud` 黑地图的根因不是 FBO：地图纹理 51 的全屏 draw 已提交到主 FBO 2，但 `glEnableClientState`/`glDisableClientState` 未记录 `GL_COLOR_ARRAY`，`color_at()` 在颜色数组关闭时仍读取残留指针，得到 alpha 0，地图被混合丢弃。
+- 修复为按 `GL_COLOR_ARRAY` 启停选择 `current_color` 或 `color_pointer`；新增 `gles64::tests::color_array_enable_controls_color_source`。
+- 真实窗口已从标题页经 PLAY、Grasslands、Start 进入地图与 HUD，地图持续可见；严格回归 `arm64_fieldrunners_strict_start_draws_visible_map` 通过（`green_pixels=58753`，166.72s）。第一波推进和放塔未验收，不能标记为可玩。
+- 证据：`dev-docs/arm64-evidence/fieldrunners-arm64-first-game-map-visible-2026-12-11.png`、同名 `.log`；详细记录 `dev-docs/arm64.md` 第 10 节。
+- 后续用户点击 GRASSLANDS 后未进关。Android 退出记录显示进程被 LOW_MEMORY 终止；隔离复现时 Graphics 基本稳定，Native Heap 由约 40 MB 持续增长，监控在约 1.8 GB PSS 主动结束测试。临时原生分配采样显示反复创建 NSString 对象，调用栈进入 `NSScanner scanUpToString:`。该方法在 EOF 错误返回 true 且不推进，导致调用方无限循环。原生 Foundation 探针确认 EOF 和跳过空白后未扫描到内容时返回 false 并恢复原位置；已修复，等待隔离版真机复测。证据 `/private/tmp/pomehle-fieldrunners-black/alloc-live.log`、`memory-watch.jsonl`、`exit-info.txt`；临时采样代码构建后已移除。
+- 隔离修复版 `bc7d02bf...` 真机复测：用户确认地图可以点击、进入加载；监控观察 PSS 约 300 MB，没有复现原先快速增长。随后因 `NSScanner scanFloat:` 未实现 panic；正在补齐浮点扫描，尚未进入实际关卡。
+- 后续实现 `NSScanner scanFloat:` / `scanDouble:`，覆盖十进制、指数、失败位置、空指针及 4/8 字节输出；完整自动测试 395 通过、9 忽略。隔离 APK `6f9559d5...` 已启动，待机 PSS 约 267 MB，尚未收到进入关卡反馈，因此不宣称复测通过。测试结束后覆盖安装正常存档版 APK `3e72c57a3c51f007be225afc601813c88d659b14ad61530036db1f98d39e5f7d`；不含临时采样器或隔离沙盒路径。用户需在正常版重新进入 GRASSLANDS 验证。
+- 用户在正常存档版复测进入关卡后出现 `Message nodePool ... has a null class`。ARMv7 调用点直接读取 `xmlNode->doc->_private`；原 libxml2 封装在 node->doc 放置不可解引用的 opaque handle，游戏把错误内容作为 Objective-C 对象。正在实现通用 32 位 xmlDoc 访客内存镜像和释放管理，尚未验证。
+
+### Fieldrunners ARM64 首局放塔阻塞（FR-ARM64-003，2026-12-12 修正）
+
+- 同一 `com.subatomicstudios.Fieldrunners` 1.8.180368 armv7+arm64 `.app`，macOS
+  实验横屏窗口，隔离存档。冷启动 PLAY → Grasslands → Start 后地图与 HUD 可见。
+- 触摸链已通：测试视图坐标第一座塔按钮 `(205,442)`；`touchesBegan` 触发
+  `onButtonPressBuildTower...`，写入 `_towerCursorIndex=0`；拖出按钮触发
+  `onButtonExitBuildTower...` 和 `buildTower...`，创建 `_towerCursor` 并调用
+  `-[Map isValidBuildLocation:]`。
+- 修正上一版错误结论：`_selectedTowerTileGridIndex == -1` 是建塔模式的正常
+  前置条件，不是阻塞。`buildTower` 在 `0x1000e9714` 对 `selected != -1` 返回，
+  只有 `-1` 才继续。
+- 当前第一个可复现阻塞：`_isValidBuildLocation` 始终为 false。96 个视图坐标
+  候选点（x 40..280、y 40..440，步长 40）逐点按下塔按钮、直接拖到该点、松手，
+  `buildTower` 都创建了 cursor，但 valid 均为 0；`touchesEnded` 走非法分支，
+  释放 cursor，没有 `buyTower:`，金币不变、地图无塔。
+- 移动阶段也不重算 valid：`GameHudForm touchesMoved` 在 `0x1000ed390` 读
+  `_modifyTowerMenu._trackParentPos`，false 直接返回；`buildTower` 设的是
+  `_buildTowerMenu._trackParentPos`。probe 读 `_name` 确认两者分别是
+  `BuildParent` 和 `ModifyTower`，不是同一对象。
+- 证据：`dev-docs/arm64-evidence/fieldrunners-arm64-tower-blocked-2026-12-12.png`、
+  同名 `.log`、`fieldrunners-arm64-tower-probe-2026-12-12.log`；细节见
+  `dev-docs/arm64.md` 10.7。
+- 回归：`cargo test --lib` 通过；首局地图回归通过；最小 ARM64 App、同包 ARMv7
+  Fieldrunners、ARMv6 HoldEm 未受本轮诊断/文档改动影响。未提交、未推送。
+- 修复 `nodePool` 崩溃：libxml2 解析/新建文档返回的 32 位 guest 文档镜像与 `node->doc` 共用同一地址，保留 guest 写入的 `_private`；补充文档/节点释放及常见树修改时的镜像维护。文档尾部及部分树修改仍未完全模拟。XML 文档与节点生命周期定向测试通过；完整自动测试 398 通过、10 忽略。隔离 APK `e5ee9620b29cb46c940f6b62fc74bd0b6acfeb962bf2a11f3000563d8aa44d59` 已启动并监控，待用户验证关卡；未确认后续关卡问题。正常存档版已构建待安装，SHA-256 `5300c19c9508687435d67cfa4f5018b7d5704aaa8fd299eac0434213111bfe5f`。
+- XML 修复隔离测试进程以 status 0 正常退出，日志未记录新 panic，未收到用户进入关卡的结果，不能据此评定可玩。已覆盖安装正常存档版 APK `5300c19c9508687435d67cfa4f5018b7d5704aaa8fd299eac0434213111bfe5f`；关卡实际显示、操作、音频待用户复测。
+
+### MC4 片头后黑屏排查（MC4-MENU-20261214）
+
+- 用户确认 Fieldrunners 正常。MC4 1.2.1 在华为热点设备上播放片头后黑屏，视频结束通知和 GL draw 已出现，当前日志没有明确 panic。菜单截图为全黑；与 12 月 10 日启动黑帧场景类似，尚不能断言何时回归。
+- 游戏寻找 `swf_mainmenu.swf`，随后以 `.//var/.../data/3629518052.sobfs` 回退；手机存在该文件，文件头为 Flash `FWS`。两份启动 `.obfs` 文件也存在，但其相对路径读取失败。
+- 隔离测试依次允许符合严格条件的数字 `.sobfs`、`.obfs` 只读重试：前者读取失败由 16 次降为 0，纹理解码增加，但 45 秒与 120 秒截图仍为全黑、进程存活。该假设未证实为黑屏根因，已撤回本轮特定游戏路径扩展；未更改其他既有代码。
+- 视频停止时实际视频视图会移除；modal 展示和 dismiss 均为空实现，不能单凭 dismiss TODO 断言遮罩残留。下一步应比较 drawable 原始内容与合成结果，并跟踪片头结束后的视图及绘制状态。历史成功场景旧日志不可用，回归起点未确认。
+- 证据：`/private/tmp/pomehle-mc4-black-20261214/retest`、`long-run`、`retest2`；测试时原存档目录校验无变化。已恢复安装原正常测试版 APK，SHA-256 `5300c19c9508687435d67cfa4f5018b7d5704aaa8fd299eac0434213111bfe5f`。
+
+- 真机图形跟踪显示片头后持续绘制；慢路径读回画面约 72.6 万像素非黑。图层树诊断证实游戏层在可见窗口，主线程持续合成，但该全屏层 `opacity=255`，导致全屏直接呈现条件不成立。`CALayer.setOpacity:` 未遵守 Apple 规定的 0–1 边界；现改为存储及隐式动画前截断，UIView alpha 通过同一 setter 生效，NaN 行为不作推测。
+- 隔离修复版 `43b55e866452e042487f4dcfe4dd8aa302ae140a80aec72c6d5b41fafc70b2be` 华为复测：片头结束后截图显示 MC4 标题及“触摸屏幕”，无 panic；尚未验证主菜单、关卡、输入和音频。正常存档版 APK `051b2514f465f30bf6af695fefb21be105386bcbf0e11819e3280e7c149b3061` 已覆盖安装；隔离测试原存档未改变。相关证据在 `/private/tmp/pomehle-mc4-black-20261214/opacity`、`tree`、`readback`。未提交、未推送。
+
+### MC4 点击标题后黑屏与崩溃（2026-12-15）
+
+- 当前报错来自临时的离线诊断 APK。点击标题触发广告请求，原先连接返回 nil，游戏停在黑屏。诊断版补发失败回调后，客体在 PC `0x228272` 访问空地址。反汇编确认它读取未导入的 `_NSErrorFailingURLStringKey`（重定位槽 `0x92806c`）。资源路径重试、强制合成和旧系统版本对照均仍黑屏，已撤回本轮资源路径试验。
+- Foundation 导出旧错误键及现有同值别名。在离线时也允许构造请求，复用异步失败回调并带上失败 URL；执行路径仍报告真实离线错误。
+- 华为正常存档版 APK `fcbdc00eae3b7e368d916a327d7846d2e754c7b09c37f75f9fcd03fd54e06b23` 已覆盖安装。使用自动 iOS 7.1，在点击标题后看到广告失败并恢复到已有检查点。游戏内截图确认关卡画面、字幕及 HUD，日志无 panic，达到 L4；关卡音频和战斗操作未验证。游戏自动更新了 `SaveGame.bin`，检查点哈希未变，启动前主存档已由游戏转存为备份，备份副本哈希已核对。
+- 库测试 401 通过、16 忽略。截图、调用栈、APK 及存档校验在 `/private/tmp/pomehle-mc4-resume`。未提交、未推送。
+
+### PunchBox DNF 横屏回归（2026-12-15）
+
+- 华为前台为 `com.punchboxstudios.dnfdixiachengyuyongshi` 1.0.1（`raki.app`）。包声明只支持横屏，自动选 iOS 6.0。旧测试版虽然以横屏窗口启动，但根视图初始化时分配的是 320×568 的 EAGL 缓冲。窗口跳过横屏布局，标题图案侧转且被拉伸。
+- 游戏的 `EAGLView.layoutSubviews` 会释放旧缓冲并在下一帧按当前尺寸重建。iOS 6 下，允许已接受横屏的根控制器在拥有自定义布局的 EAGL 视图上执行旋转并重新布局。保留无自定义布局的回退和现有系统选择规则，不改游戏配置。
+- APK SHA-256 `631df7f2bd95c40e2412f2daded4f127b7bdcfed9c5de172bdbb5baa0b2d3ae8` 已覆盖安装华为；从正常库入口打开，仍是自动 iOS 6.0，游戏内截图显示正常横屏标题及触摸提示，同一段日志无 panic。证据在 `/private/tmp/pomehle-dnf-orientation/before` 和 `fixed`。原版方向对照和最终方向边界测试通过；未验证关卡和触控映射，未提交或推送。
+
+### Nexon DNF 鬼剑士的存档页缺图（2026-12-15）
+
+- 华为同一存档页显示鬼剑士标志、返回键和文字，但背景、按钮底图及角色均消失。游戏为 `com.nexonmobile.dnfswordman` 1.2.2，自动 iOS 4.3，视口 480×320。反汇编确认 `Documents` 资源打开失败后会主动从游戏包回退；相关素材实际存在。临时对照旧默认 iOS 7.1.2 仍缺图。
+- 游戏按 `CGImageGetAlphaInfo` 选择 RGBX 位图，把 `CGContextDrawImage` 的结果直接上传为 RGBA 纹理。未写入的 X 字节为零，纹理因而全透明。同样的正常绘制在原生 Core Graphics 会把覆盖像素的 X 字节写为 255。PomeHLE 修正 RGBX/XRGB 正常图像绘制的填充写入，覆盖大、小端字节序，保留未覆盖像素。
+- 修复版 APK SHA-256 `7a4d007836fa13b59cb1326ff2b85628e134b28c5a043cb5dde0665e7bce3696` 覆盖安装华为。从正常入口回到同一存档页，背景、四个角色预览、选中框和按钮底图恢复。库测试 402 通过、17 忽略。原生参考和实机截图在 `/private/tmp/pomehle-dnf-swordman`。未进入实际关卡，未提交或推送。

@@ -9888,6 +9888,24 @@ int test_NSString_stringByReplacingOccurrencesOfString_options_range() {
   return 0;
 }
 
+int test_NSString_appendNilPathComponent() {
+  NSAutoreleasePool *pool = [NSAutoreleasePool new];
+  NSString *base = [NSString stringWithUTF8String:"a/"];
+  NSString *expected = [NSString stringWithUTF8String:"a"];
+  if (![[base stringByAppendingPathComponent:nil] isEqualToString:expected]) {
+    [pool drain];
+    return -1;
+  }
+  NSString *child = [NSString stringWithUTF8String:"b"];
+  expected = [NSString stringWithUTF8String:"a/b"];
+  if (![[base stringByAppendingPathComponent:child] isEqualToString:expected]) {
+    [pool drain];
+    return -2;
+  }
+  [pool drain];
+  return 0;
+}
+
 int test_NSString_pathWithComponents() {
   NSAutoreleasePool *pool = [NSAutoreleasePool new];
 
@@ -10507,6 +10525,34 @@ int test_NSInvocation_pointer() {
   return self;
 }
 @end
+
+int test_NSKeyedArchiver_mutableStringRoundTrip() {
+  NSAutoreleasePool *pool = [NSAutoreleasePool new];
+  NSString *value = [NSString stringWithUTF8String:"\xe4\xb8\xad\xe6\x96\x87"];
+  NSMutableString *mutable = [[NSMutableString alloc] initWithString:value];
+  NSArray *array = [NSArray arrayWithObjects:mutable, mutable, value, nil];
+  NSData *data = [NSKeyedArchiver archivedDataWithRootObject:array];
+  NSArray *decoded = [NSKeyedUnarchiver unarchiveObjectWithData:data];
+  NSMutableString *first = [decoded objectAtIndex:0];
+  if (![first isKindOfClass:[NSMutableString class]] ||
+      first != [decoded objectAtIndex:1] || ![first isEqualToString:value] ||
+      ![[decoded objectAtIndex:2] isEqualToString:value]) {
+    [mutable release];
+    [pool drain];
+    return -1;
+  }
+  [first appendString:[NSString stringWithUTF8String:"!"]];
+  if (![[decoded objectAtIndex:1]
+          isEqualToString:
+              [NSString stringWithUTF8String:"\xe4\xb8\xad\xe6\x96\x87!"]]) {
+    [mutable release];
+    [pool drain];
+    return -2;
+  }
+  [mutable release];
+  [pool drain];
+  return 0;
+}
 
 int test_NSKeyedArchiver_encodeIntForKey() {
   NSAutoreleasePool *pool = [NSAutoreleasePool new];
@@ -13043,11 +13089,13 @@ struct {
     FUNC_DEF(test_NSMutableString_deleteCharactersInRange),
     FUNC_DEF(test_NSString_stringByReplacingOccurrencesOfString),
     FUNC_DEF(test_NSString_stringByReplacingOccurrencesOfString_options_range),
+    FUNC_DEF(test_NSString_appendNilPathComponent),
     FUNC_DEF(test_NSString_pathWithComponents),
     FUNC_DEF(test_strptime),
     FUNC_DEF(test_strftime),
     FUNC_DEF(test_wcsftime),
     FUNC_DEF(test_RespondsToSelector),
+    FUNC_DEF(test_NSKeyedArchiver_mutableStringRoundTrip),
     FUNC_DEF(test_NSKeyedArchiver_encodeIntForKey),
     FUNC_DEF(test_NSKeyedArchiver_NSKeyedUnarchiver),
     FUNC_DEF(test_NSDictionary_nil_source),

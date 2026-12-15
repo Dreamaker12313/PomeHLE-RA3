@@ -132,6 +132,7 @@ typedef enum {
 + (instancetype)stringWithFormat:(NSString *)format, ...;
 + (instancetype)stringWithUTF8String:(const char *)string;
 + (NSString *)pathWithComponents:(NSArray *)components;
+- (NSString *)stringByAppendingPathComponent:(NSString *)component;
 - (NSString *)stringByReplacingOccurrencesOfString:(NSString *)target
                                         withString:(NSString *)replacement;
 - (NSString *)stringByReplacingOccurrencesOfString:(NSString *)target
@@ -142,6 +143,8 @@ typedef enum {
 - (BOOL)isEqualToString:(NSString *)other;
 @end
 @interface NSMutableString : NSString
+- (instancetype)initWithString:(NSString *)string;
+- (void)appendString:(NSString *)string;
 - (void)deleteCharactersInRange:(NSRange)range;
 @end
 

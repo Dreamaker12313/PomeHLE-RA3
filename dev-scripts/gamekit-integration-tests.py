@@ -40,7 +40,10 @@ extern NSString *const GKErrorDomain;
 @interface NSString (GameKitTests)
 - (NSUInteger)length;
 @end
-@interface GKLocalPlayer:NSObject
+@interface GKPlayer : NSObject
+- (NSString *)alias;
+@end
+@interface GKLocalPlayer : GKPlayer
 + (id)localPlayer;
 - (NSString *)playerID;
 - (BOOL)isAuthenticated;
@@ -204,6 +207,7 @@ static void authenticate(void) {
     pthread_t worker;CHECK(pthread_create(&worker,NULL,auth_worker,p)==0);CHECK(pthread_join(worker,NULL)==0);
     CHECK(tokens_dead==before);CHECK([p authenticateHandler]!=nil);CHECK(auth_calls==0);
     WAIT(auth_calls==1);CHECK(stale_auth==0);
+    CHECK([[p alias] isEqualToString:[p playerID]]);
     [p setAuthenticateHandler:nil];CHECK([p authenticateHandler]==nil);CHECK(tokens_dead==before+1);
 }
 static GKMatchRequest *request(void) {
@@ -228,9 +232,17 @@ static void find(GKMatchRequest *r) {
 }
 int main(int argc,char **argv) {
     NSAutoreleasePool *pool=[NSAutoreleasePool new];main_thread=pthread_self();semaphore=dispatch_semaphore_create(0);
+    const char *mode=argc>1?argv[1]:"errors";
+    if(strcmp(mode,"offline_alias")==0) {
+        GKLocalPlayer *p=[GKLocalPlayer localPlayer];
+        CHECK(p!=nil && p==[GKLocalPlayer localPlayer]);
+        CHECK([p respondsToSelector:@selector(alias)]);
+        CHECK(![p isAuthenticated] && [p playerID]==nil);
+        CHECK([[p alias] isEqualToString:[NSString stringWithUTF8String:"Unknown"]]);
+        mark("GAMEKIT OFFLINE ALIAS PASS");[pool drain];return 0;
+    }
     test_byref();test_layer_scale();
     test_route_and_http_failure();
-    const char *mode=argc>1?argv[1]:"errors";
     GKMatchmaker *maker=[GKMatchmaker sharedMatchmaker];CHECK(maker==[GKMatchmaker sharedMatchmaker]);
     if(strcmp(mode,"errors")==0) {
         GKMatchRequest *r=request(); find(r);CHECK(completions==0);WAIT(completions==1);CHECK(error_code==6);
@@ -309,8 +321,9 @@ def main():
     children=[]
     def spawn(label,mode,role,number,timeout=5000,extra=()):
         path=OUT/(label+'.log');file=path.open('w')
-        p=subprocess.Popen([h.POMEHLE,str(app),'--headless','--no-error-popup','--allow-network-access',
-            role,*extra,'--gamekit-player-id='+f'{number:032x}','--gamekit-timeout-ms='+str(timeout),'--args',mode],stdout=file,stderr=subprocess.STDOUT)
+        network_args=['--allow-network-access',role] if role else []
+        p=subprocess.Popen([h.POMEHLE,str(app),'--headless','--no-error-popup',*network_args,
+            *extra,'--gamekit-player-id='+f'{number:032x}','--gamekit-timeout-ms='+str(timeout),'--args',mode],stdout=file,stderr=subprocess.STDOUT)
         file.close();children.append(p);return p,path
     def wait_text(p,path,pattern,timeout=15):
         deadline=time.monotonic()+timeout
@@ -325,6 +338,9 @@ def main():
         code=p.wait(timeout=20);output=path.read_text(errors='replace')
         assert code==0 and marker in output and 'panicked at' not in output,output[-7000:]
     try:
+        p,path=spawn('offline-alias','offline_alias',None,10)
+        finish(p,path,'GAMEKIT OFFLINE ALIAS PASS')
+        print('PASS unauthenticated GameKit alias without network access')
         p,path=spawn('errors','errors','--gamekit-host=127.0.0.1:0',10,300);finish(p,path,'GAMEKIT ERRORS PASS')
         print('PASS authentication/block ownership, request properties, async error/cancel/timeout')
         host,hlog=spawn('host','host','--gamekit-host=127.0.0.1:0',1)

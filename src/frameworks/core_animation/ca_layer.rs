@@ -72,6 +72,29 @@ pub(super) struct CALayerHostObject {
 }
 impl HostObject for CALayerHostObject {}
 
+// Core Animation clamps values outside the documented opacity range.
+// NaN is left unchanged: the documented behavior does not specify it.
+fn clamp_opacity(opacity: f32) -> f32 {
+    opacity.clamp(0.0, 1.0)
+}
+
+#[cfg(test)]
+#[test]
+fn opacity_is_clamped_to_the_core_animation_range() {
+    for (input, expected) in [
+        (f32::NEG_INFINITY, 0.0),
+        (-5.0, 0.0),
+        (0.0, 0.0),
+        (0.25, 0.25),
+        (1.0, 1.0),
+        (255.0, 1.0),
+        (f32::INFINITY, 1.0),
+    ] {
+        assert_eq!(clamp_opacity(input), expected);
+    }
+    assert!(clamp_opacity(f32::NAN).is_nan());
+}
+
 impl CALayerHostObject {
     /// Internal helper method: generate a transformation matrix to transform
     /// from the superlayer's co-ordinate space (the space that the layer's
@@ -401,6 +424,7 @@ pub const CLASSES: ClassExports = objc_classes! {
     env.objc.borrow::<CALayerHostObject>(this).opacity
 }
 - (())setOpacity:(f32)opacity {
+    let opacity = clamp_opacity(opacity);
     let host_object = env.objc.borrow_mut::<CALayerHostObject>(this);
     let old_opacity = std::mem::replace(&mut host_object.opacity, opacity);
     if is_implicit_animation_enabled(env, this) && old_opacity != opacity {

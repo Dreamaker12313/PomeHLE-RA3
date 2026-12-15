@@ -23,7 +23,7 @@ use crate::frameworks::uikit::ui_device::{
     UIDeviceOrientationPortraitUpsideDown,
 };
 use crate::objc::{
-    id, msg, msg_class, msg_super, nil, objc_classes, release, retain, ClassExports,
+    id, msg, msg_class, msg_super, nil, objc_classes, release, retain, ClassExports, ObjC,
 };
 
 #[derive(Default)]
@@ -301,10 +301,27 @@ pub const CLASSES: ClassExports = objc_classes! {
             .drawable_renderbuffer_sizes
             .get(&view_layer)
             .is_some_and(|&(w, h)| w > 0 && w < h);
+        // Some iOS 6 EAGL views allocate a portrait buffer before the root
+        // controller attaches. Give views with their own layout implementation
+        // a chance to resize that buffer once the landscape frame is set.
+        let can_relayout_portrait_eagl = should
+            && is_landscape
+            && has_portrait_eagl_renderbuffer
+            && env.options.effective_ios_version.is_at_least(6, 0)
+            && !is_ios7_or_later
+            && env.framework_state.uikit.ui_view.ui_window.root_view_controllers.get(&this)
+                == Some(&vc)
+            && {
+                let view_class = ObjC::read_isa(view, &env.mem);
+                let base_class = env.objc.get_known_class("UIView", &mut env.mem);
+                let layout = env.objc.lookup_selector("layoutSubviews").unwrap();
+                env.objc.class_overrides_method_of_superclass(view_class, layout, base_class)
+            };
         let skip_legacy_portrait_eagl = should_skip_legacy_portrait_eagl_autorotation(
             &env.options.effective_ios_version,
             is_landscape,
             has_portrait_eagl_renderbuffer,
+            can_relayout_portrait_eagl,
         );
         if should && is_ios8_or_later {
             // On iOS 8.0+, UIScreen.bounds and UIWindow are already in the
@@ -357,7 +374,7 @@ pub const CLASSES: ClassExports = objc_classes! {
             let view_frame: CGRect = msg![env; view frame];
             log_dbg!("New view frame after re-applying old view frame: {view_frame:?}");
 
-            if is_ios7_or_later {
+            if is_ios7_or_later || can_relayout_portrait_eagl {
                 () = msg![env; view layoutSubviews];
             }
         }
@@ -400,19 +417,15 @@ pub const CONSTANTS: ConstantExports = &[(
     HostConstant::NSString(UIWindowDidBecomeKeyNotification),
 )];
 
-/// Whether to apply the legacy pre-iOS-7 portrait-EAGL landscape autorotation
-/// skip.
-///
-/// On iOS 7.0 and later, `UIViewController` follows the normal autorotation
-/// path (rotating the view and running `layoutSubviews` so `EAGLView` can
-/// resize its backing renderbuffer); this legacy skip is never enabled on
-/// effective iOS >= 7.0.
+/// Keep an already allocated portrait EAGL surface on pre-iOS-7 profiles
+/// unless its view can relayout after rotating.
 fn should_skip_legacy_portrait_eagl_autorotation(
     effective: &crate::ios_version::EffectiveIosVersion,
     is_landscape: bool,
     has_portrait_eagl_renderbuffer: bool,
+    can_relayout: bool,
 ) -> bool {
-    !effective.is_at_least(7, 0) && is_landscape && has_portrait_eagl_renderbuffer
+    !effective.is_at_least(7, 0) && is_landscape && has_portrait_eagl_renderbuffer && !can_relayout
 }
 
 #[cfg(test)]
@@ -438,23 +451,28 @@ mod autorotation_version_boundary_tests {
             "test".to_string(),
         );
 
-        // Pre-iOS-7 portrait EAGL skip only applies on effective iOS < 7.0.
+        // Keep the fallback for an iOS 6 view without custom layout.
         assert!(should_skip_legacy_portrait_eagl_autorotation(
-            &ios6, true, true
+            &ios6, true, true, false
         ));
         assert!(!should_skip_legacy_portrait_eagl_autorotation(
-            &ios6, false, true
+            &ios6, false, true, false
         ));
         assert!(!should_skip_legacy_portrait_eagl_autorotation(
-            &ios6, true, false
+            &ios6, true, false, false
+        ));
+
+        // An iOS 6 EAGL view with custom layout can rebuild its backing buffer.
+        assert!(!should_skip_legacy_portrait_eagl_autorotation(
+            &ios6, true, true, true
         ));
 
         // iOS 7.0+ always takes the normal iOS 7+ autorotation path.
         assert!(!should_skip_legacy_portrait_eagl_autorotation(
-            &ios7, true, true
+            &ios7, true, true, false
         ));
         assert!(!should_skip_legacy_portrait_eagl_autorotation(
-            &ios712, true, true
+            &ios712, true, true, false
         ));
     }
 }

@@ -57,11 +57,19 @@ enum Notice {
     Error(String),
 }
 
+#[derive(Clone, Copy)]
+pub(super) enum AuthenticationCallback {
+    Handler,
+    Completion,
+}
+
+const GK_ERROR_NOT_AUTHENTICATED: i32 = 6;
+
 #[derive(Default)]
 pub(super) struct State {
     pub local_player: Option<id>,
     pub identity: Option<PlayerId>,
-    pub auth_handler: MutVoidPtr,
+    auth_callback: Option<(MutVoidPtr, AuthenticationCallback)>,
     pub authenticated: bool,
     auth_pending: bool,
     node: Option<Transport>,
@@ -127,13 +135,24 @@ fn trace(env: &mut Environment, event: &str, block: MutVoidPtr) {
         );
     }
 }
-pub(super) fn set_auth(env: &mut Environment, handler: id) {
-    let handler = _Block_copy(env, handler.cast_void().cast_const());
-    let old = std::mem::replace(&mut state(env).auth_handler, handler);
-    state(env).auth_pending = !handler.is_null();
-    _Block_release(env, old);
-    if !handler.is_null() {
-        trace(env, "callback_scheduled", handler);
+pub(super) fn authenticate_handler(env: &mut Environment) -> id {
+    match state(env).auth_callback {
+        Some((block, AuthenticationCallback::Handler)) => block.cast(),
+        _ => nil,
+    }
+}
+
+pub(super) fn set_auth(env: &mut Environment, handler: id, callback: AuthenticationCallback) {
+    let block = _Block_copy(env, handler.cast_void().cast_const());
+    let new = (!block.is_null()).then_some((block, callback));
+    let local = state(env);
+    let old = std::mem::replace(&mut local.auth_callback, new);
+    local.auth_pending = new.is_some();
+    if let Some((old, _)) = old {
+        _Block_release(env, old);
+    }
+    if new.is_some() {
+        trace(env, "callback_scheduled", block);
     }
 }
 fn deferred(env: &mut Environment, block: id, add: bool, result: Result<id, (i32, String)>) {
@@ -181,7 +200,10 @@ pub(super) fn request(
             env,
             handler,
             add,
-            Err((6, "Local player has not authenticated".into())),
+            Err((
+                GK_ERROR_NOT_AUTHENTICATED,
+                "Local player has not authenticated".into(),
+            )),
         );
         return;
     }
@@ -575,30 +597,54 @@ fn notice(env: &mut Environment, notice: Notice) {
     state(env).notices.push_back(notice);
 }
 
-/// Called by the existing main dispatch drain (also usable in headless tests).
-pub(crate) fn pump(env: &mut Environment) {
-    if env.current_thread != 0 || !enabled(env) || state(env).pumping {
+fn pump_authentication(env: &mut Environment, local_gamekit_enabled: bool) {
+    if !std::mem::take(&mut state(env).auth_pending) {
         return;
     }
+    let Some((handler, callback)) = state(env).auth_callback else {
+        return;
+    };
+    state(env).authenticated = local_gamekit_enabled;
+    let block = _Block_copy(env, handler.cast_const());
+    let auth_error = if local_gamekit_enabled {
+        nil
+    } else {
+        error(
+            env,
+            GK_ERROR_NOT_AUTHENTICATED,
+            "Game Center is unavailable",
+        )
+    };
+    let invoke = block_invoke_function(env, block.cast_const());
+    trace(env, "callback_invoked", block);
+    match callback {
+        AuthenticationCallback::Handler => invoke.call_from_host(env, (block, nil, auth_error)),
+        AuthenticationCallback::Completion => invoke.call_from_host(env, (block, auth_error)),
+    }
+    trace(env, "callback_returned", block);
+    _Block_release(env, block);
+    if local_gamekit_enabled {
+        let center: id = msg_class![env; NSNotificationCenter defaultCenter];
+        let name = ns_string::get_static_str(
+            env,
+            super::gk_local_player::GKPlayerAuthenticationDidChangeNotificationName,
+        );
+        let local = state(env).local_player.unwrap_or(nil);
+        let _: () = msg![env; center postNotificationName:name object:local];
+    }
+}
+
+/// Called by the existing main dispatch drain (also usable in headless tests).
+pub(crate) fn pump(env: &mut Environment) {
+    if env.current_thread != 0 || state(env).pumping {
+        return;
+    }
+    let local_gamekit_enabled = enabled(env);
     state(env).pumping = true;
-    if std::mem::take(&mut state(env).auth_pending) {
-        state(env).authenticated = true;
-        let handler = state(env).auth_handler;
-        let block = _Block_copy(env, handler.cast_const());
-        if !block.is_null() {
-            trace(env, "callback_invoked", block);
-            let _: () = block_invoke_function(env, block.cast_const())
-                .call_from_host(env, (block, nil, nil));
-            trace(env, "callback_returned", block);
-            _Block_release(env, block);
-            let center: id = msg_class![env; NSNotificationCenter defaultCenter];
-            let name = ns_string::get_static_str(
-                env,
-                super::gk_local_player::GKPlayerAuthenticationDidChangeNotificationName,
-            );
-            let local = state(env).local_player.unwrap_or(nil);
-            let _: () = msg![env; center postNotificationName:name object:local];
-        }
+    pump_authentication(env, local_gamekit_enabled);
+    if !local_gamekit_enabled {
+        state(env).pumping = false;
+        return;
     }
     if let Some(connection) = state(env).rooms.poll() {
         match connection

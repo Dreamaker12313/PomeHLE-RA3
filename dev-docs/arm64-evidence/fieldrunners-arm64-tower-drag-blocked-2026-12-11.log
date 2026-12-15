@@ -1,0 +1,75 @@
+Fieldrunners 1.8.180368 arm64, macOS real window, Grasslands first game
+Trace: press tower button, drag to (240,180), release
+PomeHLE::objc64: objc_msgSend: unrecognized selector -unsignedIntValue on 0x6002a9c50 (NSNumber)
+[touch-send] touchesMoved:withEvent: class=Some("EAGLView") receiver=0x600002ed0
+[touch-send] touchesMoved:withEvent: class=Some("UserInterface") receiver=0x600003210
+[touch-send] touchesMoved:withEvent: class=Some("GameHudForm") receiver=0x6002c6690
+[touch-send] touchesMoved:withEvent: class=Some("GameHudForm") receiver=0x6002c6690
+PomeHLE::objc64: objc_msgSend: unrecognized selector -unsignedIntValue on 0x6002a9c50 (NSNumber)
+[touch-send] touchesEnded:withEvent: class=Some("EAGLView") receiver=0x600002ed0
+[touch-send] touchesEnded:withEvent: class=Some("UserInterface") receiver=0x600003210
+[touch-send] touchesEnded:withEvent: class=Some("GameHudForm") receiver=0x6002c6690
+[touch-send] touchesEnded:withEvent: class=Some("GameHudForm") receiver=0x6002c6690
+[touch-send] touchesMoved:withEvent: class=Some("GameHudForm") receiver=0x6002c6690
+[touch-send] touchesMoved:withEvent: class=Some("GameHudForm") receiver=0x6002c6690
+[arm64-window] frame=1620 fb=480x320 colors=56617 calls=276383 unknown=6 gl_state=Some(((0, 0, 480, 320), 2, [0.0, 0.0, 0.0, 0.0])) forms=("game_hud", "", "loading") timers=["object=0x60001a000 target=0x600019ff0 selector=0x1001fcb6f(heartBeat) interval=1.000000 next=378.588306 repeats=true valid=true", "object=0x60001a150 target=0x600002ed0 selector=0x1001cf5ac(updateView) interval=0.007143 next=33.591379 repeats=true valid=false", "object=0x60001b200 target=0x600002ed0 selector=0x1001cf5ac(updateView) interval=0.007143 next=378.262843 repeats=true valid=true"] first_draw=Some("glDrawArrays(mode=0x5, first=0, count=4)") timer=Some("target=0x600002ed0 selector=0x1001cf5ac object=0x60001b200 repeats=true result=0x1") hud=Some("hud=0x6002c6690 cursor=0x0 cursor_index=4294967295 selected=4294967295 valid=0 opacity=0.00") 
+PomeHLE::objc64: objc_msgSend: unrecognized selector -drawInRect:withFont:lineBreakMode:alignment: on 0x600301dd0 (NSString)
+[arm64-window] frame=1680 fb=480x320 colors=56617 calls=290002 unknown=6 gl_state=Some(((0, 0, 480, 320), 2, [0.0, 0.0, 0.0, 0.0])) forms=("game_hud", "", "loading") timers=["object=0x60001a000 target=0x600019ff0 selector=0x1001fcb6f(heartBeat) interval=1.000000 next=387.157477 repeats=true valid=true", "object=0x60001a150 target=0x600002ed0 selector=0x1001cf5ac(updateView) interval=0.007143 next=33.591379 repeats=true valid=false", "object=0x60001b200 target=0x600002ed0 selector=0x1001cf5ac(updateView) interval=0.007143 next=386.296046 repeats=true valid=true"] first_draw=Some("glDrawArrays(mode=0x5, first=0, count=4)") timer=Some("target=0x600002ed0 selector=0x1001cf5ac object=0x60001b200 repeats=true result=0x1") hud=Some("hud=0x6002c6690 cursor=0x0 cursor_index=4294967295 selected=4294967295 valid=0 opacity=0.00") 
+[arm64-window] frame=1740 fb=480x320 colors=56617 calls=303622 unknown=6 gl_state=Some(((0, 0, 480, 320), 2, [0.0, 0.0, 0.0, 0.0])) forms=("game_hud", "", "loading") timers=["object=0x60001a000 target=0x600019ff0 selector=0x1001fcb6f(heartBeat) interval=1.000000 next=394.672829 repeats=true valid=true", "object=0x60001a150 target=0x600002ed0 selector=0x1001cf5ac(updateView) interval=0.007143 next=33.591379 repeats=true valid=false", "object=0x60001b200 target=0x600002ed0 selector=0x1001cf5ac(updateView) interval=0.007143 next=394.347106 repeats=true valid=true"] first_draw=Some("glDrawArrays(mode=0x5, first=0, count=4)") timer=Some("target=0x600002ed0 selector=0x1001cf5ac object=0x60001b200 repeats=true result=0x1") hud=Some("hud=0x6002c6690 cursor=0x0 cursor_index=4294967295 selected=4294967295 valid=0 opacity=0.00") 
+[touch-send] touchesBegan:withEvent: class=Some("EAGLView") receiver=0x600002ed0
+[touch-send] touchesBegan:withEvent: class=Some("UserInterface") receiver=0x600003210
+[touch-send] touchesBegan:withEvent: class=Some("GameHudForm") receiver=0x6002c6690
+[touch-send] touchesBegan:withEvent: class=Some("GameHudForm") receiver=0x6002c6690
+[tower] press button=0x6002c75c0 name=None hud=0x6002c6690
+[tower] press result index=0 hud=0x6002c6690
+[touch-send] touchesMoved:withEvent: class=Some("EAGLView") receiver=0x600002ed0
+[touch-send] touchesMoved:withEvent: class=Some("UserInterface") receiver=0x600003210
+[touch-send] touchesMoved:withEvent: class=Some("GameHudForm") receiver=0x6002c6690
+[touch-send] touchesMoved:withEvent: class=Some("GameHudForm") receiver=0x6002c6690
+[touch-send] touchesMoved:withEvent: class=Some("EAGLView") receiver=0x600002ed0
+[touch-send] touchesMoved:withEvent: class=Some("UserInterface") receiver=0x600003210
+[touch-send] touchesMoved:withEvent: class=Some("GameHudForm") receiver=0x6002c6690
+[touch-send] touchesMoved:withEvent: class=Some("GameHudForm") receiver=0x6002c6690
+[touch-send] touchesMoved:withEvent: class=Some("EAGLView") receiver=0x600002ed0
+[touch-send] touchesMoved:withEvent: class=Some("UserInterface") receiver=0x600003210
+[touch-send] touchesMoved:withEvent: class=Some("GameHudForm") receiver=0x6002c6690
+[touch-send] touchesMoved:withEvent: class=Some("GameHudForm") receiver=0x6002c6690
+[tower] exit args=[6002c75c0, 600304f00, 600304ef0, 0, 0, 0] cursor=0x0 selected=-1 hud=0x6002c6690
+[buildTower] enter args=[0, 600304f00, 600304ef0, 0, 0, 0] selected=-1 cursor=0x0 hud=0x6002c6690
+[buildTower] result=Ok(0) selected=-1 cursor=0x600304f60 hud=0x6002c6690
+PomeHLE::objc64: objc_msgSend: unrecognized selector -unsignedIntValue on 0x6002a9c50 (NSNumber)
+[touch-send] touchesMoved:withEvent: class=Some("EAGLView") receiver=0x600002ed0
+[touch-send] touchesMoved:withEvent: class=Some("UserInterface") receiver=0x600003210
+[touch-send] touchesMoved:withEvent: class=Some("GameHudForm") receiver=0x6002c6690
+[touch-send] touchesMoved:withEvent: class=Some("GameHudForm") receiver=0x6002c6690
+PomeHLE::objc64: objc_msgSend: unrecognized selector -unsignedIntValue on 0x6002a9c50 (NSNumber)
+[touch-send] touchesMoved:withEvent: class=Some("EAGLView") receiver=0x600002ed0
+[touch-send] touchesMoved:withEvent: class=Some("UserInterface") receiver=0x600003210
+[touch-send] touchesMoved:withEvent: class=Some("GameHudForm") receiver=0x6002c6690
+[touch-send] touchesMoved:withEvent: class=Some("GameHudForm") receiver=0x6002c6690
+PomeHLE::objc64: objc_msgSend: unrecognized selector -unsignedIntValue on 0x6002a9c50 (NSNumber)
+[touch-send] touchesMoved:withEvent: class=Some("EAGLView") receiver=0x600002ed0
+[touch-send] touchesMoved:withEvent: class=Some("UserInterface") receiver=0x600003210
+[touch-send] touchesMoved:withEvent: class=Some("GameHudForm") receiver=0x6002c6690
+[touch-send] touchesMoved:withEvent: class=Some("GameHudForm") receiver=0x6002c6690
+[touch-send] touchesEnded:withEvent: class=Some("EAGLView") receiver=0x600002ed0
+[touch-send] touchesEnded:withEvent: class=Some("UserInterface") receiver=0x600003210
+[touch-send] touchesEnded:withEvent: class=Some("GameHudForm") receiver=0x6002c6690
+[touch-send] touchesEnded:withEvent: class=Some("GameHudForm") receiver=0x6002c6690
+[touch-send] touchesMoved:withEvent: class=Some("GameHudForm") receiver=0x6002c6690
+[touch-send] touchesMoved:withEvent: class=Some("GameHudForm") receiver=0x6002c6690
+PomeHLE::objc64: objc_msgSend: unrecognized selector -drawInRect:withFont:lineBreakMode:alignment: on 0x600305710 (NSString)
+[arm64-window] frame=1800 fb=480x320 colors=56617 calls=317382 unknown=6 gl_state=Some(((0, 0, 480, 320), 2, [0.0, 0.0, 0.0, 0.0])) forms=("game_hud", "", "loading") timers=["object=0x60001a000 target=0x600019ff0 selector=0x1001fcb6f(heartBeat) interval=1.000000 next=404.374111 repeats=true valid=true", "object=0x60001a150 target=0x600002ed0 selector=0x1001cf5ac(updateView) interval=0.007143 next=33.591379 repeats=true valid=false", "object=0x60001b200 target=0x600002ed0 selector=0x1001cf5ac(updateView) interval=0.007143 next=403.784121 repeats=true valid=true"] first_draw=Some("glDrawArrays(mode=0x5, first=0, count=4)") timer=Some("target=0x600002ed0 selector=0x1001cf5ac object=0x60001b200 repeats=true result=0x1") hud=Some("hud=0x6002c6690 cursor=0x0 cursor_index=4294967295 selected=4294967295 valid=0 opacity=0.00") 
+--- tower callbacks ---
+[tower] press button=0x6002c75c0 name=None hud=0x6002c6690
+[tower] press result index=0 hud=0x6002c6690
+[tower] press button=0x6002c75c0 name=None hud=0x6002c6690
+[tower] press result index=0 hud=0x6002c6690
+[tower] exit args=[6002c75c0, 6002fff80, 6002fff70, 0, 0, 0] cursor=0x0 selected=-1 hud=0x6002c6690
+[buildTower] enter args=[0, 6002fff80, 6002fff70, 0, 0, 0] selected=-1 cursor=0x0 hud=0x6002c6690
+[buildTower] result=Ok(0) selected=-1 cursor=0x6002fffe0 hud=0x6002c6690
+[tower] press button=0x6002c75c0 name=None hud=0x6002c6690
+[tower] press result index=0 hud=0x6002c6690
+[tower] exit args=[6002c75c0, 600304f00, 600304ef0, 0, 0, 0] cursor=0x0 selected=-1 hud=0x6002c6690
+[buildTower] enter args=[0, 600304f00, 600304ef0, 0, 0, 0] selected=-1 cursor=0x0 hud=0x6002c6690
+[buildTower] result=Ok(0) selected=-1 cursor=0x600304f60 hud=0x6002c6690

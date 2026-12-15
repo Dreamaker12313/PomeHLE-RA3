@@ -5,7 +5,7 @@
  */
 //! `NSURLConnection`.
 
-use super::{ns_string, NSInteger};
+use super::{ns_error::FAILING_URL_STRING_KEY, ns_string, NSInteger};
 use crate::abi::CallFromHost;
 use crate::environment::Environment;
 use crate::mem::{MutPtr, MutVoidPtr};
@@ -40,16 +40,15 @@ struct Connection {
 }
 impl HostObject for Connection {}
 
-/// The local GameKit backend does not provide HTTP. Report a real asynchronous
-/// failure on the main loop instead of returning nil and leaving SDK timers
-/// holding a nonexistent connection. No HTTP request is made.
+/// Deliver pending connection failures asynchronously on the main loop.
+/// This backend does not send HTTP requests.
 pub(crate) fn pump(env: &mut Environment) {
     let pending = std::mem::take(&mut env.framework_state.foundation.ns_url_connection.pending);
     let completions =
         std::mem::take(&mut env.framework_state.foundation.ns_url_connection.completions);
     for connection in pending {
         let c = env.objc.borrow::<Connection>(connection);
-        let (delegate, cancelled) = (c.delegate, c.cancelled);
+        let (request, delegate, cancelled) = (c.request, c.delegate, c.cancelled);
         if !cancelled && delegate != nil {
             let selector = env
                 .objc
@@ -57,7 +56,15 @@ pub(crate) fn pump(env: &mut Environment) {
             let responds: bool = msg![env; delegate respondsToSelector:selector];
             if responds {
                 let domain = ns_string::get_static_str(env, NSURLErrorDomain);
-                let error: id = msg_class![env; NSError errorWithDomain:domain code:NSURLErrorNotConnectedToInternet userInfo:nil];
+                let url: id = msg![env; request URL];
+                let url_string: id = msg![env; url absoluteString];
+                let user_info = if url_string == nil {
+                    nil
+                } else {
+                    let key = ns_string::get_static_str(env, FAILING_URL_STRING_KEY);
+                    msg_class![env; NSDictionary dictionaryWithObject:url_string forKey:key]
+                };
+                let error: id = msg_class![env; NSError errorWithDomain:domain code:NSURLErrorNotConnectedToInternet userInfo:user_info];
                 retain(env, error);
                 retain(env, delegate);
                 let _: () = msg![env; delegate connection:connection didFailWithError:error];
@@ -172,23 +179,19 @@ pub const CLASSES: ClassExports = objc_classes! {
 - (id)initWithRequest:(id)request // NSURLRequest *
              delegate:(id)delegate
      startImmediately:(bool)start_immediately {
-    if env.options.network_access && env.options.gamekit_enabled() {
-        retain(env,request);retain(env,delegate);
-        let c=env.objc.borrow_mut::<Connection>(this);
-        c.request=request;c.delegate=delegate;
-        if start_immediately {let _:()=msg![env; this start];}
-        return this;
+    if request == nil {
+        release(env, this);
+        return nil;
     }
-    log!(
-        "TODO: [(NSURLConnection *){:?} initWithRequest:{:?} ('{}') delegate:{:?} startImmediately:{}] -> nil",
-        this,
-        request,
-        url_string_from_request(env, request),
-        delegate,
-        start_immediately,
-    );
-    release(env, this);
-    nil
+    retain(env, request);
+    retain(env, delegate);
+    let connection = env.objc.borrow_mut::<Connection>(this);
+    connection.request = request;
+    connection.delegate = delegate;
+    if start_immediately {
+        let _: () = msg![env; this start];
+    }
+    this
 }
 
 @end

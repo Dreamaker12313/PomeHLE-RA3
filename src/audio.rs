@@ -676,6 +676,103 @@ impl AudioFile {
         }
     }
 
+    /// Decoded AAC frame range after validating a CAF packet table, if present.
+    /// A file without such a table exposes all packet frames.
+    pub fn aac_frame_range(&self) -> Result<(u64, u64, u64), ()> {
+        let packets = match &self.0 {
+            AudioFileInner::CompressedAac(packets) => packets,
+            _ => return Err(()),
+        };
+        let total = packets
+            .packet_count()
+            .checked_mul(u64::from(packets.frames_per_packet))
+            .ok_or(())?;
+        let Some(table) = self.user_data(u32::from_be_bytes(*b"pakt"), 0) else {
+            return Ok((0, total, 0));
+        };
+        let header = table.get(..24).ok_or(())?;
+        let packet_count = i64::from_be_bytes(header[0..8].try_into().unwrap());
+        let valid = i64::from_be_bytes(header[8..16].try_into().unwrap());
+        let priming = i32::from_be_bytes(header[16..20].try_into().unwrap());
+        let remainder = i32::from_be_bytes(header[20..24].try_into().unwrap());
+        let (count, valid, priming, remainder) = (
+            u64::try_from(packet_count).map_err(|_| ())?,
+            u64::try_from(valid).map_err(|_| ())?,
+            u64::try_from(priming).map_err(|_| ())?,
+            u64::try_from(remainder).map_err(|_| ())?,
+        );
+        if count != packets.packet_count()
+            || priming
+                .checked_add(valid)
+                .and_then(|x| x.checked_add(remainder))
+                != Some(total)
+        {
+            return Err(());
+        }
+        Ok((priming, valid, remainder))
+    }
+
+    /// Decode sequential raw AAC packets, retaining decoder overlap state.
+    /// Only supported AAC-LC packets with consistent sample format are
+    /// accepted.
+    pub fn decode_aac_to_pcm(&self) -> Result<Vec<u8>, ()> {
+        let packets = match &self.0 {
+            AudioFileInner::CompressedAac(packets) => packets,
+            _ => return Err(()),
+        };
+        if !packets.sample_rate.is_finite()
+            || packets.sample_rate <= 0.0
+            || packets.sample_rate > u32::MAX as f64
+            || packets.sample_rate.fract() != 0.0
+        {
+            return Err(());
+        }
+        let sample_rate = packets.sample_rate as u32;
+        let channels = packets.channels_per_frame;
+        let bytes_per_frame = usize::try_from(channels)
+            .map_err(|_| ())?
+            .checked_mul(2)
+            .ok_or(())?;
+        let expected = usize::try_from(packets.frames_per_packet)
+            .map_err(|_| ())?
+            .checked_mul(bytes_per_frame)
+            .ok_or(())?;
+        let (priming, valid, _) = self.aac_frame_range()?;
+        let capacity = usize::try_from(packets.packet_count())
+            .map_err(|_| ())?
+            .checked_mul(expected)
+            .ok_or(())?;
+        let mut pcm = Vec::new();
+        pcm.try_reserve_exact(capacity).map_err(|_| ())?;
+        let mut decoder = FrameDecoder::new_aac(sample_rate, channels).ok_or(())?;
+        for offsets in packets.packet_offsets.windows(2) {
+            let packet = packets.packet_bytes.get(offsets[0]..offsets[1]).ok_or(())?;
+            let (samples, actual_rate, actual_channels) = decoder.decode_frame(packet).ok_or(())?;
+            if actual_rate != sample_rate
+                || actual_channels != channels
+                || samples.len() != expected
+            {
+                return Err(());
+            }
+            pcm.extend_from_slice(samples);
+        }
+        let start = usize::try_from(priming)
+            .map_err(|_| ())?
+            .checked_mul(bytes_per_frame)
+            .ok_or(())?;
+        let len = usize::try_from(valid)
+            .map_err(|_| ())?
+            .checked_mul(bytes_per_frame)
+            .ok_or(())?;
+        let end = start.checked_add(len).ok_or(())?;
+        if end > pcm.len() {
+            return Err(());
+        }
+        pcm.copy_within(start..end, 0);
+        pcm.truncate(len);
+        Ok(pcm)
+    }
+
     pub fn estimated_duration(&self) -> f64 {
         match self.0 {
             AudioFileInner::CompressedMp3(ref packets)
@@ -785,6 +882,80 @@ mod metadata_tests {
         }
         assert!(caf_user_data(b"RIFF\0\0\0\0WAVE").is_empty());
         assert!(caf_user_data(b"caff\0\x01\0\0mar").is_empty());
+    }
+
+    fn synthetic_aac_caf(valid: i64, priming: i32, remainder: i32, bad_packet: bool) -> Vec<u8> {
+        let mut file = b"caff\0\x01\0\0".to_vec();
+        let mut desc = 44100.0_f64.to_be_bytes().to_vec();
+        desc.extend_from_slice(b"aac ");
+        for n in [0_u32, 0, 1024, 2, 0] {
+            desc.extend_from_slice(&n.to_be_bytes());
+        }
+        chunk(&mut file, b"desc", &desc);
+        let mut table = 2_i64.to_be_bytes().to_vec();
+        table.extend_from_slice(&valid.to_be_bytes());
+        table.extend_from_slice(&priming.to_be_bytes());
+        table.extend_from_slice(&remainder.to_be_bytes());
+        table.extend_from_slice(&[6, 6]);
+        chunk(&mut file, b"pakt", &table);
+        let mut data = vec![0; 4];
+        data.extend_from_slice(&[0x21, 0x10, 0x04, 0x60, 0x8c, 0x1c]);
+        if bad_packet {
+            data.extend_from_slice(&[0xff; 6]);
+        } else {
+            data.extend_from_slice(&[0x21, 0x10, 0x04, 0x60, 0x8c, 0x1c]);
+        }
+        chunk(&mut file, b"data", &data);
+        file
+    }
+
+    #[test]
+    fn aac_decodes_packet_table_valid_frames_and_rejects_corruption() {
+        let file = AudioFile::read_aac_packets_from_vec(synthetic_aac_caf(2000, 16, 32, false))
+            .ok()
+            .unwrap();
+        assert_eq!(file.aac_frame_range(), Ok((16, 2000, 32)));
+        let pcm = file.decode_aac_to_pcm().unwrap();
+        assert_eq!(pcm.len(), 2000 * 2 * 2);
+        let invalid = AudioFile::read_aac_packets_from_vec(synthetic_aac_caf(2001, 16, 32, false))
+            .ok()
+            .unwrap();
+        assert!(invalid.aac_frame_range().is_err());
+        assert!(invalid.decode_aac_to_pcm().is_err());
+        let mut bad = AudioFile::read_aac_packets_from_vec(synthetic_aac_caf(2000, 16, 32, true))
+            .ok()
+            .unwrap();
+        if let AudioFileInner::CompressedAac(ref mut packets) = bad.0 {
+            packets.packet_offsets[2] = usize::MAX;
+        } else {
+            unreachable!();
+        }
+        assert!(bad.decode_aac_to_pcm().is_err());
+    }
+
+    #[test]
+    fn synthetic_tone_aac_produces_nonzero_stereo_pcm() {
+        // Generated using FFmpeg's sine source, not a game asset: 997 Hz,
+        // 44.1 kHz, stereo AAC-LC, in a minimal CAF packet container.
+        let bytes = include_bytes!("../tests/fixtures/synthetic-997hz-aac.caf").to_vec();
+        let file = AudioFile::read_aac_packets_from_vec(bytes).ok().unwrap();
+        let packets = file.compressed_packets().unwrap();
+        assert_eq!(
+            (
+                packets.sample_rate,
+                packets.channels_per_frame,
+                packets.frames_per_packet
+            ),
+            (44100.0, 2, 1024)
+        );
+        let pcm = file.decode_aac_to_pcm().unwrap();
+        assert_eq!(pcm.len(), packets.packet_count() as usize * 1024 * 2 * 2);
+        let samples: Vec<i16> = pcm
+            .chunks_exact(2)
+            .map(|b| i16::from_le_bytes([b[0], b[1]]))
+            .collect();
+        assert!(samples.iter().any(|s| s.unsigned_abs() > 200));
+        assert!(samples.chunks_exact(2).any(|s| s[0] != 0 && s[1] != 0));
     }
 
     #[test]

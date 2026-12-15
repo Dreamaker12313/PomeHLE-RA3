@@ -589,9 +589,7 @@ impl Environment {
             // There are some Free Software libraries bundled with PomeHLE and
             // exposed via the guest file system (see Fs::new()).
             let dylib_path = fs::GuestPath::new(dylib);
-            if dylib == "/usr/lib/libc++.1.dylib"
-                && !options.effective_ios_version.profile.has_libcxx
-            {
+            if dylib == "/usr/lib/libc++.1.dylib" && !options.effective_ios_version.has_libcxx() {
                 return Err(format!(
                     "App requires /usr/lib/libc++.1.dylib (introduced in iOS 5.0), which is \
                      unavailable under effective iOS version {} ({}).",

@@ -32,12 +32,17 @@ mod android_jni;
 #[cfg(target_os = "android")]
 mod android_launcher;
 mod android_media;
+mod arch;
+mod arm64_session;
+#[cfg(target_os = "macos")]
+mod arm64_window;
 mod audio;
 mod bundle;
 mod cpu;
 mod debug;
 mod device_profiles;
 mod dyld;
+mod dyld64;
 mod env_flags;
 mod environment;
 mod fast_hash;
@@ -46,16 +51,21 @@ mod frameworks;
 mod fs;
 mod gdb;
 mod gles;
+mod gles64;
 mod image;
 pub mod ios_version;
 pub mod lan;
 mod libc;
 mod licenses;
 mod mach_o;
+mod mach_o64;
 mod matrix;
 mod mem;
+mod mem64;
 mod network_trace;
+mod nib64;
 mod objc;
+mod objc64;
 mod options;
 mod parallel_jit;
 mod paths;
@@ -64,6 +74,7 @@ mod save_research;
 mod stack;
 pub mod transport;
 mod window;
+mod xml64;
 
 // Environment is used very frequently used and used to be in this module, so
 // it is re-exported to avoid having to update lots of imports. The other things
@@ -306,16 +317,11 @@ pub fn main<T: Iterator<Item = String>>(mut args: T) -> Result<(), String> {
     );
     echo!();
 
-    if let Some(version) = minimum_os_version {
-        let (major, minor_etc) = version.split_once('.').unwrap();
-        let minor = minor_etc
-            .split_once('.')
-            .map_or(minor_etc, |(minor, _etc)| minor);
-        let major: u32 = major.parse().unwrap();
-        let minor: u32 = minor.parse().unwrap();
-        if major > 4 || (major == 4 && minor > 0) {
-            echo!("Warning: app requires OS version {}. Only apps for iOS 4.0 and earlier are currently supported.", version);
-        }
+    #[cfg(target_os = "macos")]
+    if arm64_session::Arm64Session::experimental_enabled()
+        && std::env::var("POMEHLE_ARM64_WINDOW").ok().as_deref() == Some("1")
+    {
+        return arm64_window::run(&bundle_path, &mut options);
     }
 
     if required_device_capabilities.contains(&"opengles-2")
@@ -405,7 +411,7 @@ pub fn main<T: Iterator<Item = String>>(mut args: T) -> Result<(), String> {
         eff.profile.build_number,
         eff.profile.cf_version_number,
         eff.profile.foundation_version_number,
-        eff.profile.has_libcxx,
+        eff.has_libcxx(),
     );
     echo!("iOS version selection reason: {}", eff.reason);
     echo!();

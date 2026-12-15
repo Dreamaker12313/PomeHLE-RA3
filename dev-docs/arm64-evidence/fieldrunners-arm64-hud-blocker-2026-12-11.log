@@ -1,0 +1,1135 @@
+PomeHLE v1.4.0-19-gc65ca091 — https://github.com/shawnw67/PomeHLE
+
+PomeHLE: Base path for PomeHLE files: .
+App bundle info:
+- Display name: Fieldrunners
+- Version: 1.8.180368
+- Identifier: com.subatomicstudios.Fieldrunners
+- Internal name (canonical): Fieldrunners.app
+- Minimum OS version: 8.0
+- Required device capabilities: (not specified)
+- Device family: iPhone
+
+PomeHLE::objc64: Using stub class UIActionSheet (all messages return nil)
+PomeHLE::objc64: Using stub class UIActivityIndicatorView (all messages return nil)
+PomeHLE::objc64: Using stub class UIAlertView (all messages return nil)
+PomeHLE::objc64: Using stub class UIBarButtonItem (all messages return nil)
+PomeHLE::objc64: Using stub class UIBezierPath (all messages return nil)
+PomeHLE::objc64: Using stub class UIButton (all messages return nil)
+PomeHLE::objc64: Using stub class UIColor (all messages return nil)
+PomeHLE::objc64: Using stub class UIControl (all messages return nil)
+PomeHLE::objc64: Using stub class UIDocumentInteractionController (all messages return nil)
+PomeHLE::objc64: Using stub class UIImagePickerController (all messages return nil)
+PomeHLE::objc64: Using stub class UIImageView (all messages return nil)
+PomeHLE::objc64: Using stub class UILabel (all messages return nil)
+PomeHLE::objc64: Using stub class UIMenuController (all messages return nil)
+PomeHLE::objc64: Using stub class UIPanGestureRecognizer (all messages return nil)
+PomeHLE::objc64: Using stub class UIPasteboard (all messages return nil)
+PomeHLE::objc64: Using stub class UIPinchGestureRecognizer (all messages return nil)
+PomeHLE::objc64: Using stub class UIRefreshControl (all messages return nil)
+PomeHLE::objc64: Using stub class UIScrollView (all messages return nil)
+PomeHLE::objc64: Using stub class UISegmentedControl (all messages return nil)
+PomeHLE::objc64: Using stub class UISwitch (all messages return nil)
+PomeHLE::objc64: Using stub class UITabBarController (all messages return nil)
+PomeHLE::objc64: Using stub class UITableView (all messages return nil)
+PomeHLE::objc64: Using stub class UITableViewCell (all messages return nil)
+PomeHLE::objc64: Using stub class UITableViewController (all messages return nil)
+PomeHLE::objc64: Using stub class UITapGestureRecognizer (all messages return nil)
+PomeHLE::objc64: Using stub class UITextField (all messages return nil)
+PomeHLE::objc64: Using stub class UITextView (all messages return nil)
+PomeHLE::objc64: Using stub class UIWebView (all messages return nil)
+PomeHLE::objc64: Using stub class PHAsset (all messages return nil)
+PomeHLE::objc64: Using stub class PHFetchOptions (all messages return nil)
+PomeHLE::objc64: Using stub class PHImageManager (all messages return nil)
+PomeHLE::objc64: Using stub class PHImageRequestOptions (all messages return nil)
+PomeHLE::objc64: Using stub class PHPhotoLibrary (all messages return nil)
+PomeHLE::objc64: Using stub class ALAssetsFilter (all messages return nil)
+PomeHLE::objc64: Using stub class ALAssetsLibrary (all messages return nil)
+PomeHLE::objc64: Using stub class QLPreviewController (all messages return nil)
+PomeHLE::objc64: Using stub class MPMusicPlayerController (all messages return nil)
+PomeHLE::objc64: Using stub class NSAssertionHandler (all messages return nil)
+PomeHLE::objc64: Using stub class NSAttributedString (all messages return nil)
+PomeHLE::objc64: Using stub class NSDataDetector (all messages return nil)
+PomeHLE::objc64: Using stub class NSDateFormatter (all messages return nil)
+PomeHLE::objc64: Using stub class NSDecimalNumber (all messages return nil)
+PomeHLE::objc64: Using stub class NSFileHandle (all messages return nil)
+PomeHLE::objc64: Using stub class NSHTTPCookie (all messages return nil)
+PomeHLE::objc64: Using stub class NSHTTPCookieStorage (all messages return nil)
+PomeHLE::objc64: Using stub class NSHTTPURLResponse (all messages return nil)
+PomeHLE::objc64: Using stub class NSIndexPath (all messages return nil)
+PomeHLE::objc64: Using stub class NSJSONSerialization (all messages return nil)
+PomeHLE::objc64: Using stub class NSMutableAttributedString (all messages return nil)
+PomeHLE::objc64: Using stub class NSMutableCharacterSet (all messages return nil)
+PomeHLE::objc64: Using stub class NSMutableString (all messages return nil)
+PomeHLE::objc64: Using stub class NSMutableURLRequest (all messages return nil)
+PomeHLE::objc64: Using stub class NSNumberFormatter (all messages return nil)
+PomeHLE::objc64: Using stub class NSOperation (all messages return nil)
+PomeHLE::objc64: Using stub class NSOperationQueue (all messages return nil)
+PomeHLE::objc64: Using stub class NSPredicate (all messages return nil)
+PomeHLE::objc64: Using stub class NSProcessInfo (all messages return nil)
+PomeHLE::objc64: Using stub class NSPropertyListSerialization (all messages return nil)
+PomeHLE::objc64: Using stub class NSProxy (all messages return nil)
+PomeHLE::objc64: Using stub class NSRecursiveLock (all messages return nil)
+PomeHLE::objc64: Using stub class NSRegularExpression (all messages return nil)
+PomeHLE::objc64: Using stub class NSSortDescriptor (all messages return nil)
+PomeHLE::objc64: Using stub class NSTextCheckingResult (all messages return nil)
+PomeHLE::objc64: Using stub class NSURLConnection (all messages return nil)
+PomeHLE::objc64: Using stub class NSURLCredential (all messages return nil)
+PomeHLE::objc64: Using stub class NSURLCredentialStorage (all messages return nil)
+PomeHLE::objc64: Using stub class NSURLProtectionSpace (all messages return nil)
+PomeHLE::objc64: Using stub class NSURLRequest (all messages return nil)
+PomeHLE::objc64: Using stub class NSURLResponse (all messages return nil)
+PomeHLE::objc64: Using stub class NSURLSession (all messages return nil)
+PomeHLE::objc64: Using stub class NSURLSessionConfiguration (all messages return nil)
+PomeHLE::objc64: Using stub class NSUUID (all messages return nil)
+PomeHLE::objc64: Using stub class NSValue (all messages return nil)
+PomeHLE::objc64: Using stub class NSXMLParser (all messages return nil)
+PomeHLE::objc64: Using stub class CAGradientLayer (all messages return nil)
+PomeHLE::objc64: Using stub class CALayer (all messages return nil)
+PomeHLE::objc64: Using stub class CAMediaTimingFunction (all messages return nil)
+PomeHLE::objc64: Using stub class CAShapeLayer (all messages return nil)
+PomeHLE::objc64: Using stub class CATransaction (all messages return nil)
+PomeHLE::objc64: Using stub class MKAnnotationView (all messages return nil)
+PomeHLE::objc64: Using stub class CLLocation (all messages return nil)
+PomeHLE::objc64: Using stub class CLLocationManager (all messages return nil)
+PomeHLE::objc64: Using stub class SKPayment (all messages return nil)
+PomeHLE::objc64: Using stub class SKPaymentQueue (all messages return nil)
+PomeHLE::objc64: Using stub class SKPaymentTransaction (all messages return nil)
+PomeHLE::objc64: Using stub class SKProductsRequest (all messages return nil)
+PomeHLE::objc64: Using stub class GKAchievement (all messages return nil)
+PomeHLE::objc64: Using stub class GKAchievementDescription (all messages return nil)
+PomeHLE::objc64: Using stub class GKLeaderboard (all messages return nil)
+PomeHLE::objc64: Using stub class GKLocalPlayer (all messages return nil)
+PomeHLE::objc64: Using stub class GKPlayer (all messages return nil)
+PomeHLE::objc64: Using stub class GKScore (all messages return nil)
+PomeHLE::objc64: Using stub class NSCalendar (all messages return nil)
+PomeHLE::objc64: Using stub class NSException (all messages return nil)
+PomeHLE::objc64: Using stub class NSInputStream (all messages return nil)
+PomeHLE::objc64: Using stub class NSOutputStream (all messages return nil)
+PomeHLE::objc64: Using stub class NSRunLoop (all messages return nil)
+PomeHLE::objc64: Using stub class NSTimeZone (all messages return nil)
+PomeHLE::objc64: NSBundle pathForResource: "title_screen_wide" ofType: "form" -> /tmp/fr_inspect/Payload/Fieldrunners.app/title_screen_wide.form
+PomeHLE::objc64: CXMLDocument parsed 11 nodes
+initTextureFromFile: file=0x600003510 name="title_screen_wide.png"
+PomeHLE::objc64: UIImage imageWithContentsOfFile: /tmp/pomehle-arm64-firstgame-docs/CachedTextures/title_screen_wide.png failed
+PomeHLE::objc64: NSBundle pathForResource: "title_screen_wide" ofType: "png" -> /tmp/fr_inspect/Payload/Fieldrunners.app/title_screen_wide.png
+PomeHLE::objc64: UIImage imageWithContentsOfFile: /tmp/fr_inspect/Payload/Fieldrunners.app/title_screen_wide.png -> 2436x1125
+PomeHLE::objc64: UIImage CGImage receiver=0x600004020 class=Some("UIImage")
+PomeHLE::objc64: UIImage imageWithCGImage: source=0x600004030
+PomeHLE::arm64_session: performSelector:onThread: initWithData: receiver=0x100304328
+[gles-tex] id=3 2048x1024 format=0x1908 type=0x1401 ptr=0x80029c7a0 nonzero=2097152 colors=618420
+initTextureFromFile: file=0x600004930 name="title_frame.png"
+PomeHLE::objc64: UIImage imageWithContentsOfFile: /tmp/pomehle-arm64-firstgame-docs/CachedTextures/title_frame.png failed
+PomeHLE::objc64: NSBundle pathForResource: "title_frame" ofType: "png" -> /tmp/fr_inspect/Payload/Fieldrunners.app/title_frame.png
+PomeHLE::objc64: UIImage imageWithContentsOfFile: /tmp/fr_inspect/Payload/Fieldrunners.app/title_frame.png -> 1620x1080
+PomeHLE::objc64: UIImage CGImage receiver=0x600004e70 class=Some("UIImage")
+PomeHLE::objc64: UIImage imageWithCGImage: source=0x600004e80
+PomeHLE::arm64_session: performSelector:onThread: initWithData: receiver=0x100304328
+[gles-tex] id=4 2048x2048 format=0x1908 type=0x1401 ptr=0x800c47a00 nonzero=2021815 colors=135796
+initTextureFromFile: file=0x6000058d0 name="title_screen_button01_selection.png"
+PomeHLE::objc64: UIImage imageWithContentsOfFile: /tmp/pomehle-arm64-firstgame-docs/CachedTextures/title_screen_button01_selection.png failed
+PomeHLE::objc64: NSBundle pathForResource: "title_screen_button01_selection" ofType: "png" -> /tmp/fr_inspect/Payload/Fieldrunners.app/title_screen_button01_selection.png
+PomeHLE::objc64: UIImage imageWithContentsOfFile: /tmp/fr_inspect/Payload/Fieldrunners.app/title_screen_button01_selection.png -> 128x64
+PomeHLE::objc64: UIImage CGImage receiver=0x600005ea0 class=Some("UIImage")
+PomeHLE::objc64: UIImage imageWithCGImage: source=0x600005eb0
+PomeHLE::arm64_session: performSelector:onThread: initWithData: receiver=0x100304328
+[gles-tex] id=5 128x64 format=0x1908 type=0x1401 ptr=0x801c49a00 nonzero=2253 colors=1589
+initTextureFromFile: file=0x600006900 name="title_screen_button02_selection.png"
+PomeHLE::objc64: UIImage imageWithContentsOfFile: /tmp/pomehle-arm64-firstgame-docs/CachedTextures/title_screen_button02_selection.png failed
+PomeHLE::objc64: NSBundle pathForResource: "title_screen_button02_selection" ofType: "png" -> /tmp/fr_inspect/Payload/Fieldrunners.app/title_screen_button02_selection.png
+PomeHLE::objc64: UIImage imageWithContentsOfFile: /tmp/fr_inspect/Payload/Fieldrunners.app/title_screen_button02_selection.png -> 128x64
+PomeHLE::objc64: UIImage CGImage receiver=0x600006ed0 class=Some("UIImage")
+PomeHLE::objc64: UIImage imageWithCGImage: source=0x600006ee0
+PomeHLE::arm64_session: performSelector:onThread: initWithData: receiver=0x100304328
+[gles-tex] id=6 128x64 format=0x1908 type=0x1401 ptr=0x801c53a00 nonzero=1922 colors=1394
+initTextureFromFile: file=0x600007930 name="title_screen_button03_selection.png"
+PomeHLE::objc64: UIImage imageWithContentsOfFile: /tmp/pomehle-arm64-firstgame-docs/CachedTextures/title_screen_button03_selection.png failed
+PomeHLE::objc64: NSBundle pathForResource: "title_screen_button03_selection" ofType: "png" -> /tmp/fr_inspect/Payload/Fieldrunners.app/title_screen_button03_selection.png
+PomeHLE::objc64: UIImage imageWithContentsOfFile: /tmp/fr_inspect/Payload/Fieldrunners.app/title_screen_button03_selection.png -> 128x64
+PomeHLE::objc64: UIImage CGImage receiver=0x600007f00 class=Some("UIImage")
+PomeHLE::objc64: UIImage imageWithCGImage: source=0x600007f10
+PomeHLE::arm64_session: performSelector:onThread: initWithData: receiver=0x100304328
+[gles-tex] id=7 128x64 format=0x1908 type=0x1401 ptr=0x801c5da00 nonzero=2145 colors=1328
+initTextureFromFile: file=0x600008960 name="title_screen_button04_selection.png"
+PomeHLE::objc64: UIImage imageWithContentsOfFile: /tmp/pomehle-arm64-firstgame-docs/CachedTextures/title_screen_button04_selection.png failed
+PomeHLE::objc64: NSBundle pathForResource: "title_screen_button04_selection" ofType: "png" -> /tmp/fr_inspect/Payload/Fieldrunners.app/title_screen_button04_selection.png
+PomeHLE::objc64: UIImage imageWithContentsOfFile: /tmp/fr_inspect/Payload/Fieldrunners.app/title_screen_button04_selection.png -> 128x64
+PomeHLE::objc64: UIImage CGImage receiver=0x600008f30 class=Some("UIImage")
+PomeHLE::objc64: UIImage imageWithCGImage: source=0x600008f40
+PomeHLE::arm64_session: performSelector:onThread: initWithData: receiver=0x100304328
+[gles-tex] id=8 128x64 format=0x1908 type=0x1401 ptr=0x801c67a00 nonzero=2051 colors=1509
+initTextureFromFile: file=0x600009990 name="title_screen_button05_selection.png"
+PomeHLE::objc64: UIImage imageWithContentsOfFile: /tmp/pomehle-arm64-firstgame-docs/CachedTextures/title_screen_button05_selection.png failed
+PomeHLE::objc64: NSBundle pathForResource: "title_screen_button05_selection" ofType: "png" -> /tmp/fr_inspect/Payload/Fieldrunners.app/title_screen_button05_selection.png
+PomeHLE::objc64: UIImage imageWithContentsOfFile: /tmp/fr_inspect/Payload/Fieldrunners.app/title_screen_button05_selection.png -> 128x64
+PomeHLE::objc64: UIImage CGImage receiver=0x600009f60 class=Some("UIImage")
+PomeHLE::objc64: UIImage imageWithCGImage: source=0x600009f70
+PomeHLE::arm64_session: performSelector:onThread: initWithData: receiver=0x100304328
+[gles-tex] id=9 128x64 format=0x1908 type=0x1401 ptr=0x801c71a00 nonzero=2154 colors=1582
+initTextureFromFile: file=0x60000a9c0 name="button_selection_credits.png"
+PomeHLE::objc64: UIImage imageWithContentsOfFile: /tmp/pomehle-arm64-firstgame-docs/CachedTextures/button_selection_credits.png failed
+PomeHLE::objc64: NSBundle pathForResource: "button_selection_credits" ofType: "png" -> /tmp/fr_inspect/Payload/Fieldrunners.app/button_selection_credits.png
+PomeHLE::objc64: UIImage imageWithContentsOfFile: /tmp/fr_inspect/Payload/Fieldrunners.app/button_selection_credits.png -> 142x38
+PomeHLE::objc64: UIImage CGImage receiver=0x60000af60 class=Some("UIImage")
+PomeHLE::objc64: UIImage imageWithCGImage: source=0x60000af70
+PomeHLE::arm64_session: performSelector:onThread: initWithData: receiver=0x100304328
+[gles-tex] id=10 256x64 format=0x1908 type=0x1401 ptr=0x801c7af20 nonzero=13176 colors=196
+initTextureFromFile: file=0x60000b110 name="disabled_resume.png"
+PomeHLE::objc64: UIImage imageWithContentsOfFile: /tmp/pomehle-arm64-firstgame-docs/CachedTextures/disabled_resume.png failed
+PomeHLE::objc64: NSBundle pathForResource: "disabled_resume" ofType: "png" -> /tmp/fr_inspect/Payload/Fieldrunners.app/disabled_resume.png
+PomeHLE::objc64: UIImage imageWithContentsOfFile: /tmp/fr_inspect/Payload/Fieldrunners.app/disabled_resume.png -> 168x89
+PomeHLE::objc64: UIImage CGImage receiver=0x60000b720 class=Some("UIImage")
+PomeHLE::objc64: UIImage imageWithCGImage: source=0x60000b730
+PomeHLE::arm64_session: performSelector:onThread: initWithData: receiver=0x100304328
+[gles-tex] id=11 256x128 format=0x1908 type=0x1401 ptr=0x801c8e8e0 nonzero=29008 colors=7973
+PomeHLE::objc64: NSBundle pathForResource: "theme" ofType: "m4a" -> /tmp/fr_inspect/Payload/Fieldrunners.app/theme.m4a
+PomeHLE::objc64: NSFileManager fileExistsAtPath: /tmp/pomehle-arm64-firstgame-docs/default.sav -> false
+PomeHLE::objc64: NSFileManager fileExistsAtPath: /tmp/pomehle-arm64-firstgame-docs/skip.dat -> false
+PomeHLE::objc64: NSFileManager fileExistsAtPath: /tmp/pomehle-arm64-firstgame-docs/upsell.dat -> false
+PomeHLE::objc64: NSBundle pathForResource: "fr2_upsell_wide" ofType: "form" -> /tmp/fr_inspect/Payload/Fieldrunners.app/fr2_upsell_wide.form
+PomeHLE::objc64: CXMLDocument parsed 5 nodes
+initTextureFromFile: file=0x60000bc70 name="FR2_purchase.png"
+PomeHLE::objc64: UIImage imageWithContentsOfFile: /tmp/pomehle-arm64-firstgame-docs/CachedTextures/FR2_purchase.png failed
+PomeHLE::objc64: NSBundle pathForResource: "FR2_purchase" ofType: "png" -> /tmp/fr_inspect/Payload/Fieldrunners.app/FR2_purchase.png
+PomeHLE::objc64: UIImage imageWithContentsOfFile: /tmp/fr_inspect/Payload/Fieldrunners.app/FR2_purchase.png -> 960x640
+PomeHLE::objc64: UIImage CGImage receiver=0x60000c760 class=Some("UIImage")
+PomeHLE::objc64: UIImage imageWithCGImage: source=0x60000c770
+PomeHLE::arm64_session: performSelector:onThread: initWithData: receiver=0x100304328
+[gles-tex] id=12 1024x1024 format=0x1908 type=0x1401 ptr=0x802d42260 nonzero=820995 colors=196905
+initTextureFromFile: file=0x60000d240 name="title_screen_button05_selection.png"
+initTextureFromFile: file=0x60000df70 name="title_screen_button01_selection.png"
+PomeHLE::objc64: NSBundle pathForResource: "audio" ofType: "config" -> /tmp/fr_inspect/Payload/Fieldrunners.app/audio.config
+PomeHLE::objc64: CXMLDocument parsed 2 nodes
+PomeHLE::objc64: NSFileManager fileAttributesAtPath: /tmp/pomehle-arm64-firstgame-docs/default.sav size=0
+PomeHLE::objc64: NSFileManager fileExistsAtPath: /tmp/pomehle-arm64-firstgame-docs/default.sav -> false
+PomeHLE::objc64: NSFileManager fileExistsAtPath: /tmp/pomehle-arm64-firstgame-docs/.flurryPropertiesData-1292554645723069598_139.archive -> false
+PomeHLE::objc64: NSFileManager fileExistsAtPath: /tmp/pomehle-arm64-firstgame-docs/.flurryCkData-1292554645723069598_139.archive -> false
+PomeHLE::gles: Creating an OpenGL ES 1.1 context:
+PomeHLE::gles: Trying: Native OpenGL ES 1.1
+PomeHLE::gles: => Failed: Could not initialize OpenGL / GLES library.
+PomeHLE::gles: Trying: OpenGL ES 1.1 via PomeHLE GLES1-on-GL2 layer
+PomeHLE::gles: => Success!
+PomeHLE::window: Driver info: OpenGL 2.1 Metal - 91.7 / Apple / Apple M4
+PomeHLE::objc64: objc_msgSend: unrecognized selector -setDouble:forKey: on 0x600002f80 (NSUserDefaults)
+PomeHLE::objc64: objc_msgSend: unrecognized selector -setDouble:forKey: on 0x600002f80 (NSUserDefaults)
+[arm64-window] frame=0 fb=320x480 colors=7 calls=222 unknown=5 gl_state=Some(((0, 0, 320, 480), 2, [0.0, 0.0, 0.0, 0.0])) forms=("title_screen", "fr2_upsell", "") timers=["object=0x60001a290 target=0x60001a280 selector=0x1001fcb6f(heartBeat) interval=1.000000 next=37.054637 repeats=true valid=true", "object=0x60001a3e0 target=0x600002ed0 selector=0x1001cf5ac(updateView) interval=0.007143 next=36.115655 repeats=true valid=false", "object=0x60001b490 target=0x600002ed0 selector=0x1001cf5ac(updateView) interval=0.007143 next=36.840036 repeats=true valid=true"] first_draw=Some("glDrawArrays(mode=0x5, first=0, count=4)") timer=Some("target=0x600002ed0 selector=0x1001cf5ac object=0x60001b490 repeats=true result=0x1") draws=11:1[75,404-124,464 a0.00] 12:1[0,0-320,480 a0.00] 3:1[-71,0-391,480 a0.00] 4:1[0,0-320,480 a1.00] fbos=2:4 recent=[arrays mode=0x5 count=4 tex=3 tex2d=true texcoord=true vertex=true color=[1.0, 1.0, 1.0, 1.0] | arrays mode=0x5 count=4 tex=4 tex2d=true texcoord=true vertex=true color=[1.0, 1.0, 1.0, 1.0] | arrays mode=0x5 count=4 tex=11 tex2d=true texcoord=true vertex=true color=[1.0, 1.0, 1.0, 1.0] | arrays mode=0x5 count=4 tex=12 tex2d=true texcoord=true vertex=true color=[1.0, 1.0, 1.0, 1.0]]
+PomeHLE::objc64: objc_msgSend: unrecognized selector -setDouble:forKey: on 0x600002f80 (NSUserDefaults)
+PomeHLE::objc64: objc_msgSend: unrecognized selector -setDouble:forKey: on 0x600002f80 (NSUserDefaults)
+PomeHLE::objc64: objc_msgSend: unrecognized selector -doubleForKey: on 0x600002f80 (NSUserDefaults)
+[sdl-mouse] down x=94 y=432 viewport=(0, 0, 320, 480) window_pos=(575, 238) drawable=(320, 480)
+[arm64-window] touch down (94,432)
+touchesBegan receiver=0x600002ed0 class=Some(4298102456) args=[60001b5a0, 60001b5b0]
+touchesBegan receiver=0x600003210 class=Some(4298133736) args=[60001b5a0, 60001b5b0, 0, 0, 0, 0]
+touchesBegan receiver=0x60000ba80 class=Some(4298135736) args=[60001b5c0, 60001b5b0, 0, 0, 0, 0]
+NSSet count receiver=0x60001b5c0 len=1
+invocationWithMethodSignature signature=0x60001b5f0 selector=0x600004bf8 name=Ok("") invocation=0x60001b600
+setSelector receiver=0x60001b600 selector=0x600004bf8 name=Ok("")
+NSInvocation target=0x60000ba80 selector="" args={2: 60000c850, 3: 60001b5c0, 4: 60001b5b0}
+PomeHLE::objc64: objc_msgSend: unrecognized selector - on 0x60000ba80 (FR2UpsellForm)
+[arm64-window] touch up (94,432)
+touch debug: view=0x600002ed0 isa=0x1002fd6b8 class=Some("EAGLView") responds=true
+NSSet count receiver=0x60001b630 len=1
+NSSet count receiver=0x60001b630 len=1
+invocationWithMethodSignature signature=0x60001b660 selector=0x60000d528 name=Ok("onButtonReleaseCancel:withTouches:withEvent:") invocation=0x60001b670
+setSelector receiver=0x60001b670 selector=0x60000d528 name=Ok("onButtonReleaseCancel:withTouches:withEvent:")
+NSInvocation target=0x60000ba80 selector="onButtonReleaseCancel:withTouches:withEvent:" args={4: 60001b620, 2: 60000c850, 3: 60001b630}
+[sdl-mouse] down x=37 y=432 viewport=(0, 0, 320, 480) window_pos=(575, 238) drawable=(320, 480)
+[arm64-window] touch down (37,432)
+touchesBegan receiver=0x600002ed0 class=Some(4298102456) args=[60001b780, 60001b790]
+touchesBegan receiver=0x600003210 class=Some(4298133736) args=[60001b780, 60001b790, 0, 0, 0, 0]
+touchesBegan receiver=0x6000032c0 class=Some(4298133576) args=[60001b7a0, 60001b790, 0, 0, 0, 0]
+NSSet count receiver=0x60001b7a0 len=1
+invocationWithMethodSignature signature=0x60001b7b0 selector=0x600004bf8 name=Ok("") invocation=0x60001b7c0
+setSelector receiver=0x60001b7c0 selector=0x600004bf8 name=Ok("")
+NSInvocation target=0x6000032c0 selector="" args={2: 600004ee0, 3: 60001b7a0, 4: 60001b790}
+PomeHLE::objc64: objc_msgSend: unrecognized selector - on 0x6000032c0 (TitleScreenForm)
+[arm64-window] touch up (37,432)
+touch debug: view=0x600002ed0 isa=0x1002fd6b8 class=Some("EAGLView") responds=true
+NSSet count receiver=0x60001b7f0 len=1
+NSSet count receiver=0x60001b7f0 len=1
+invocationWithMethodSignature signature=0x60001b800 selector=0x600005bb8 name=Ok("onButtonReleasePlay:withTouches:withEvent:") invocation=0x60001b810
+setSelector receiver=0x60001b810 selector=0x600005bb8 name=Ok("onButtonReleasePlay:withTouches:withEvent:")
+NSInvocation target=0x6000032c0 selector="onButtonReleasePlay:withTouches:withEvent:" args={4: 60001b7e0, 2: 600004ee0, 3: 60001b7f0}
+PomeHLE::objc64: NSFileManager fileExistsAtPath: /tmp/pomehle-arm64-firstgame-docs/default.sav -> false
+PomeHLE::objc64: NSBundle pathForResource: "map_selection_wide" ofType: "form" -> /tmp/fr_inspect/Payload/Fieldrunners.app/map_selection_wide.form
+PomeHLE::objc64: CXMLDocument parsed 21 nodes
+initTextureFromFile: file=0x60001bc70 name="map_selection_dialog.jpg"
+PomeHLE::objc64: UIImage imageWithContentsOfFile: /tmp/pomehle-arm64-firstgame-docs/CachedTextures/map_selection_dialog.png failed
+PomeHLE::objc64: NSBundle pathForResource: "map_selection_dialog" ofType: "jpg" -> /tmp/fr_inspect/Payload/Fieldrunners.app/map_selection_dialog.jpg
+PomeHLE::objc64: UIImage imageWithContentsOfFile: /tmp/fr_inspect/Payload/Fieldrunners.app/map_selection_dialog.jpg -> 960x640
+PomeHLE::objc64: UIImage CGImage receiver=0x60001ca80 class=Some("UIImage")
+PomeHLE::objc64: UIImage imageWithCGImage: source=0x60001ca90
+PomeHLE::arm64_session: performSelector:onThread: initWithData: receiver=0x100304328
+[gles-tex] id=13 1024x1024 format=0x1908 type=0x1401 ptr=0x8031d83f0 nonzero=1048576 colors=28149
+initTextureFromFile: file=0x60001d630 name="button_selection_square.png"
+PomeHLE::objc64: UIImage imageWithContentsOfFile: /tmp/pomehle-arm64-firstgame-docs/CachedTextures/button_selection_square.png failed
+PomeHLE::objc64: NSBundle pathForResource: "button_selection_square" ofType: "png" -> /tmp/fr_inspect/Payload/Fieldrunners.app/button_selection_square.png
+PomeHLE::objc64: UIImage imageWithContentsOfFile: /tmp/fr_inspect/Payload/Fieldrunners.app/button_selection_square.png -> 88x88
+PomeHLE::objc64: UIImage CGImage receiver=0x60001dbc0 class=Some("UIImage")
+PomeHLE::objc64: UIImage imageWithCGImage: source=0x60001dbd0
+PomeHLE::arm64_session: performSelector:onThread: initWithData: receiver=0x100304328
+[gles-tex] id=14 128x128 format=0x1908 type=0x1401 ptr=0x8035da230 nonzero=5863 colors=1284
+initTextureFromFile: file=0x60001df20 name="grasslands_icon.png"
+PomeHLE::objc64: UIImage imageWithContentsOfFile: /tmp/pomehle-arm64-firstgame-docs/CachedTextures/grasslands_icon.png failed
+PomeHLE::objc64: NSBundle pathForResource: "grasslands_icon" ofType: "png" -> /tmp/fr_inspect/Payload/Fieldrunners.app/grasslands_icon.png
+PomeHLE::objc64: UIImage imageWithContentsOfFile: /tmp/fr_inspect/Payload/Fieldrunners.app/grasslands_icon.png -> 400x300
+PomeHLE::objc64: UIImage CGImage receiver=0x60001fd80 class=Some("UIImage")
+PomeHLE::objc64: UIImage imageWithCGImage: source=0x60001fd90
+PomeHLE::arm64_session: performSelector:onThread: initWithData: receiver=0x100304328
+[gles-tex] id=15 512x512 format=0x1908 type=0x1401 ptr=0x8036076f0 nonzero=239156 colors=38237
+initTextureFromFile: file=0x60001e7a0 name="icon_select.png"
+PomeHLE::objc64: UIImage imageWithContentsOfFile: /tmp/pomehle-arm64-firstgame-docs/CachedTextures/icon_select.png failed
+PomeHLE::objc64: NSBundle pathForResource: "icon_select" ofType: "png" -> /tmp/fr_inspect/Payload/Fieldrunners.app/icon_select.png
+PomeHLE::objc64: UIImage imageWithContentsOfFile: /tmp/fr_inspect/Payload/Fieldrunners.app/icon_select.png -> 226x143
+PomeHLE::objc64: UIImage CGImage receiver=0x600020050 class=Some("UIImage")
+PomeHLE::objc64: UIImage imageWithCGImage: source=0x600020060
+PomeHLE::arm64_session: performSelector:onThread: initWithData: receiver=0x100304328
+[gles-tex] id=16 256x256 format=0x1908 type=0x1401 ptr=0x80370f450 nonzero=44213 colors=2518
+initTextureFromFile: file=0x6000203c0 name="crossroads_icon.png"
+PomeHLE::objc64: UIImage imageWithContentsOfFile: /tmp/pomehle-arm64-firstgame-docs/CachedTextures/crossroads_icon.png failed
+PomeHLE::objc64: NSBundle pathForResource: "crossroads_icon" ofType: "png" -> /tmp/fr_inspect/Payload/Fieldrunners.app/crossroads_icon.png
+PomeHLE::objc64: UIImage imageWithContentsOfFile: /tmp/fr_inspect/Payload/Fieldrunners.app/crossroads_icon.png -> 400x300
+PomeHLE::objc64: UIImage CGImage receiver=0x6000223b0 class=Some("UIImage")
+PomeHLE::objc64: UIImage imageWithCGImage: source=0x6000223c0
+PomeHLE::arm64_session: performSelector:onThread: initWithData: receiver=0x100304328
+[gles-tex] id=17 512x512 format=0x1908 type=0x1401 ptr=0x80376c910 nonzero=229598 colors=33177
+initTextureFromFile: file=0x600020c40 name="icon_select.png"
+initTextureFromFile: file=0x600021e00 name="crossroads_icon_locked.png"
+PomeHLE::objc64: UIImage imageWithContentsOfFile: /tmp/pomehle-arm64-firstgame-docs/CachedTextures/crossroads_icon_locked.png failed
+PomeHLE::objc64: NSBundle pathForResource: "crossroads_icon_locked" ofType: "png" -> /tmp/fr_inspect/Payload/Fieldrunners.app/crossroads_icon_locked.png
+PomeHLE::objc64: UIImage imageWithContentsOfFile: /tmp/fr_inspect/Payload/Fieldrunners.app/crossroads_icon_locked.png -> 400x300
+PomeHLE::objc64: UIImage CGImage receiver=0x6000226b0 class=Some("UIImage")
+PomeHLE::objc64: UIImage imageWithCGImage: source=0x6000226c0
+PomeHLE::arm64_session: performSelector:onThread: initWithData: receiver=0x100304328
+[gles-tex] id=18 512x512 format=0x1908 type=0x1401 ptr=0x803889dd0 nonzero=229598 colors=10744
+initTextureFromFile: file=0x600022a20 name="drylands_icon.png"
+PomeHLE::objc64: UIImage imageWithContentsOfFile: /tmp/pomehle-arm64-firstgame-docs/CachedTextures/drylands_icon.png failed
+PomeHLE::objc64: NSBundle pathForResource: "drylands_icon" ofType: "png" -> /tmp/fr_inspect/Payload/Fieldrunners.app/drylands_icon.png
+PomeHLE::objc64: UIImage imageWithContentsOfFile: /tmp/fr_inspect/Payload/Fieldrunners.app/drylands_icon.png -> 400x300
+PomeHLE::objc64: UIImage CGImage receiver=0x600024a10 class=Some("UIImage")
+PomeHLE::objc64: UIImage imageWithCGImage: source=0x600024a20
+PomeHLE::arm64_session: performSelector:onThread: initWithData: receiver=0x100304328
+[gles-tex] id=19 512x512 format=0x1908 type=0x1401 ptr=0x8039a7290 nonzero=231636 colors=38764
+initTextureFromFile: file=0x6000232a0 name="icon_select.png"
+initTextureFromFile: file=0x600024460 name="drylands_icon_locked.png"
+PomeHLE::objc64: UIImage imageWithContentsOfFile: /tmp/pomehle-arm64-firstgame-docs/CachedTextures/drylands_icon_locked.png failed
+PomeHLE::objc64: NSBundle pathForResource: "drylands_icon_locked" ofType: "png" -> /tmp/fr_inspect/Payload/Fieldrunners.app/drylands_icon_locked.png
+PomeHLE::objc64: UIImage imageWithContentsOfFile: /tmp/fr_inspect/Payload/Fieldrunners.app/drylands_icon_locked.png -> 400x300
+PomeHLE::objc64: UIImage CGImage receiver=0x600024d10 class=Some("UIImage")
+PomeHLE::objc64: UIImage imageWithCGImage: source=0x600024d20
+PomeHLE::arm64_session: performSelector:onThread: initWithData: receiver=0x100304328
+[gles-tex] id=20 512x512 format=0x1908 type=0x1401 ptr=0x803ac4750 nonzero=231636 colors=13254
+initTextureFromFile: file=0x600025070 name="skyway_icon.png"
+PomeHLE::objc64: UIImage imageWithContentsOfFile: /tmp/pomehle-arm64-firstgame-docs/CachedTextures/skyway_icon.png failed
+PomeHLE::objc64: NSBundle pathForResource: "skyway_icon" ofType: "png" -> /tmp/fr_inspect/Payload/Fieldrunners.app/skyway_icon.png
+PomeHLE::objc64: UIImage imageWithContentsOfFile: /tmp/fr_inspect/Payload/Fieldrunners.app/skyway_icon.png -> 400x300
+PomeHLE::objc64: UIImage CGImage receiver=0x600026ec0 class=Some("UIImage")
+PomeHLE::objc64: UIImage imageWithCGImage: source=0x600026ed0
+PomeHLE::arm64_session: performSelector:onThread: initWithData: receiver=0x100304328
+[gles-tex] id=21 512x512 format=0x1908 type=0x1401 ptr=0x803be1c10 nonzero=223985 colors=34729
+initTextureFromFile: file=0x6000258e0 name="icon_select.png"
+initTextureFromFile: file=0x600027230 name="frostbite_icon.png"
+PomeHLE::objc64: UIImage imageWithContentsOfFile: /tmp/pomehle-arm64-firstgame-docs/CachedTextures/frostbite_icon.png failed
+PomeHLE::objc64: NSBundle pathForResource: "frostbite_icon" ofType: "png" -> /tmp/fr_inspect/Payload/Fieldrunners.app/frostbite_icon.png
+PomeHLE::objc64: UIImage imageWithContentsOfFile: /tmp/fr_inspect/Payload/Fieldrunners.app/frostbite_icon.png -> 400x300
+PomeHLE::objc64: UIImage CGImage receiver=0x600029090 class=Some("UIImage")
+PomeHLE::objc64: UIImage imageWithCGImage: source=0x6000290a0
+PomeHLE::arm64_session: performSelector:onThread: initWithData: receiver=0x100304328
+[gles-tex] id=22 512x512 format=0x1908 type=0x1401 ptr=0x803cff0d0 nonzero=231612 colors=34065
+initTextureFromFile: file=0x600027ab0 name="icon_select.png"
+initTextureFromFile: file=0x600029400 name="cave_icon.png"
+PomeHLE::objc64: UIImage imageWithContentsOfFile: /tmp/pomehle-arm64-firstgame-docs/CachedTextures/cave_icon.png failed
+PomeHLE::objc64: NSBundle pathForResource: "cave_icon" ofType: "png" -> /tmp/fr_inspect/Payload/Fieldrunners.app/cave_icon.png
+PomeHLE::objc64: UIImage imageWithContentsOfFile: /tmp/fr_inspect/Payload/Fieldrunners.app/cave_icon.png -> 400x300
+PomeHLE::objc64: UIImage CGImage receiver=0x60002b230 class=Some("UIImage")
+PomeHLE::objc64: UIImage imageWithCGImage: source=0x60002b240
+PomeHLE::arm64_session: performSelector:onThread: initWithData: receiver=0x100304328
+[gles-tex] id=23 512x512 format=0x1908 type=0x1401 ptr=0x803e1c590 nonzero=130758 colors=47297
+initTextureFromFile: file=0x600029c70 name="icon_select.png"
+initTextureFromFile: file=0x60002b5a0 name="mudslide_icon.png"
+PomeHLE::objc64: UIImage imageWithContentsOfFile: /tmp/pomehle-arm64-firstgame-docs/CachedTextures/mudslide_icon.png failed
+PomeHLE::objc64: NSBundle pathForResource: "mudslide_icon" ofType: "png" -> /tmp/fr_inspect/Payload/Fieldrunners.app/mudslide_icon.png
+PomeHLE::objc64: UIImage imageWithContentsOfFile: /tmp/fr_inspect/Payload/Fieldrunners.app/mudslide_icon.png -> 400x300
+PomeHLE::objc64: UIImage CGImage receiver=0x60002d400 class=Some("UIImage")
+PomeHLE::objc64: UIImage imageWithCGImage: source=0x60002d410
+PomeHLE::arm64_session: performSelector:onThread: initWithData: receiver=0x100304328
+[gles-tex] id=24 512x512 format=0x1908 type=0x1401 ptr=0x803f39a50 nonzero=101422 colors=36047
+initTextureFromFile: file=0x60002be20 name="icon_select.png"
+initTextureFromFile: file=0x60002d770 name="lavaflow_icon.png"
+PomeHLE::objc64: UIImage imageWithContentsOfFile: /tmp/pomehle-arm64-firstgame-docs/CachedTextures/lavaflow_icon.png failed
+PomeHLE::objc64: NSBundle pathForResource: "lavaflow_icon" ofType: "png" -> /tmp/fr_inspect/Payload/Fieldrunners.app/lavaflow_icon.png
+PomeHLE::objc64: UIImage imageWithContentsOfFile: /tmp/fr_inspect/Payload/Fieldrunners.app/lavaflow_icon.png -> 400x300
+PomeHLE::objc64: UIImage CGImage receiver=0x60002f5d0 class=Some("UIImage")
+PomeHLE::objc64: UIImage imageWithCGImage: source=0x60002f5e0
+PomeHLE::arm64_session: performSelector:onThread: initWithData: receiver=0x100304328
+[gles-tex] id=25 512x512 format=0x1908 type=0x1401 ptr=0x804056f10 nonzero=242559 colors=39807
+initTextureFromFile: file=0x60002dff0 name="icon_select.png"
+initTextureFromFile: file=0x60002f8f0 name="icon_buy.png"
+PomeHLE::objc64: UIImage imageWithContentsOfFile: /tmp/pomehle-arm64-firstgame-docs/CachedTextures/icon_buy.png failed
+PomeHLE::objc64: NSBundle pathForResource: "icon_buy" ofType: "png" -> /tmp/fr_inspect/Payload/Fieldrunners.app/icon_buy.png
+PomeHLE::objc64: UIImage imageWithContentsOfFile: /tmp/fr_inspect/Payload/Fieldrunners.app/icon_buy.png -> 128x64
+PomeHLE::objc64: UIImage CGImage receiver=0x60002fe10 class=Some("UIImage")
+PomeHLE::objc64: UIImage imageWithCGImage: source=0x60002fe20
+PomeHLE::arm64_session: performSelector:onThread: initWithData: receiver=0x100304328
+[gles-tex] id=26 128x64 format=0x1908 type=0x1401 ptr=0x804158f10 nonzero=7671 colors=426
+initTextureFromFile: file=0x600030120 name="icon_buy.png"
+initTextureFromFile: file=0x6000306b0 name="icon_buy.png"
+initTextureFromFile: file=0x600030c40 name="icon_buy.png"
+initTextureFromFile: file=0x6000311d0 name="icon_free.png"
+PomeHLE::objc64: UIImage imageWithContentsOfFile: /tmp/pomehle-arm64-firstgame-docs/CachedTextures/icon_free.png failed
+PomeHLE::objc64: NSBundle pathForResource: "icon_free" ofType: "png" -> /tmp/fr_inspect/Payload/Fieldrunners.app/icon_free.png
+PomeHLE::objc64: UIImage imageWithContentsOfFile: /tmp/fr_inspect/Payload/Fieldrunners.app/icon_free.png -> 134x49
+PomeHLE::objc64: UIImage CGImage receiver=0x6000316f0 class=Some("UIImage")
+PomeHLE::objc64: UIImage imageWithCGImage: source=0x600031700
+PomeHLE::arm64_session: performSelector:onThread: initWithData: receiver=0x100304328
+[gles-tex] id=27 256x64 format=0x1908 type=0x1401 ptr=0x804162830 nonzero=16384 colors=1446
+initTextureFromFile: file=0x600031f80 name="map_selection_dialog_overlay.jpg"
+PomeHLE::objc64: UIImage imageWithContentsOfFile: /tmp/pomehle-arm64-firstgame-docs/CachedTextures/map_selection_dialog_overlay.png failed
+PomeHLE::objc64: NSBundle pathForResource: "map_selection_dialog_overlay" ofType: "jpg" -> /tmp/fr_inspect/Payload/Fieldrunners.app/map_selection_dialog_overlay.jpg
+PomeHLE::objc64: UIImage imageWithContentsOfFile: /tmp/fr_inspect/Payload/Fieldrunners.app/map_selection_dialog_overlay.jpg -> 960x640
+PomeHLE::objc64: UIImage CGImage receiver=0x6000325e0 class=Some("UIImage")
+PomeHLE::objc64: UIImage imageWithCGImage: source=0x6000325f0
+PomeHLE::arm64_session: performSelector:onThread: initWithData: receiver=0x100304328
+[gles-tex] id=28 1024x1024 format=0x1908 type=0x1401 ptr=0x804208830 nonzero=1048576 colors=30525
+initTextureFromFile: file=0x600032730 name="map_selection_scroll_button.png"
+PomeHLE::objc64: UIImage imageWithContentsOfFile: /tmp/pomehle-arm64-firstgame-docs/CachedTextures/map_selection_scroll_button.png failed
+PomeHLE::objc64: NSBundle pathForResource: "map_selection_scroll_button" ofType: "png" -> /tmp/fr_inspect/Payload/Fieldrunners.app/map_selection_scroll_button.png
+PomeHLE::objc64: UIImage imageWithContentsOfFile: /tmp/fr_inspect/Payload/Fieldrunners.app/map_selection_scroll_button.png -> 104x152
+PomeHLE::objc64: UIImage CGImage receiver=0x600032d80 class=Some("UIImage")
+PomeHLE::objc64: UIImage imageWithCGImage: source=0x600032d90
+PomeHLE::arm64_session: performSelector:onThread: initWithData: receiver=0x100304328
+[gles-tex] id=29 128x256 format=0x1908 type=0x1401 ptr=0x80460c5f0 nonzero=29436 colors=7384
+initTextureFromFile: file=0x600032ee0 name="button_redownload.png"
+PomeHLE::objc64: UIImage imageWithContentsOfFile: /tmp/pomehle-arm64-firstgame-docs/CachedTextures/button_redownload.png failed
+PomeHLE::objc64: NSBundle pathForResource: "button_redownload" ofType: "png" -> /tmp/fr_inspect/Payload/Fieldrunners.app/button_redownload.png
+PomeHLE::objc64: UIImage imageWithContentsOfFile: /tmp/fr_inspect/Payload/Fieldrunners.app/button_redownload.png -> 256x128
+PomeHLE::objc64: UIImage CGImage receiver=0x600033500 class=Some("UIImage")
+PomeHLE::objc64: UIImage imageWithCGImage: source=0x600033510
+PomeHLE::arm64_session: performSelector:onThread: initWithData: receiver=0x100304328
+[gles-tex] id=30 256x128 format=0x1908 type=0x1401 ptr=0x8046345f0 nonzero=28290 colors=3181
+initTextureFromFile: file=0x60001bef0 name="shadow_menu.png"
+PomeHLE::objc64: UIImage imageWithContentsOfFile: /tmp/pomehle-arm64-firstgame-docs/CachedTextures/shadow_menu.png failed
+PomeHLE::objc64: NSBundle pathForResource: "shadow_menu" ofType: "png" -> /tmp/fr_inspect/Payload/Fieldrunners.app/shadow_menu.png
+PomeHLE::objc64: UIImage imageWithContentsOfFile: /tmp/fr_inspect/Payload/Fieldrunners.app/shadow_menu.png -> 960x640
+PomeHLE::objc64: UIImage CGImage receiver=0x6000337d0 class=Some("UIImage")
+PomeHLE::objc64: UIImage imageWithCGImage: source=0x6000337e0
+PomeHLE::arm64_session: performSelector:onThread: initWithData: receiver=0x100304328
+[gles-tex] id=31 1024x1024 format=0x1908 type=0x1401 ptr=0x8046ea5f0 nonzero=1048576 colors=220
+_atoi("1")
+_atoi("2")
+_atoi("3")
+_atoi("4")
+_atoi("5")
+_atoi("6")
+_atoi("7")
+_atoi("8")
+PomeHLE::objc64: NSFileManager fileExistsAtPath: /tmp/pomehle-arm64-firstgame-docs/data.dat -> false
+PomeHLE::objc64: objc_msgSend: unrecognized selector -countByEnumeratingWithState:objects:count: on 0x600033c50 (NSSet)
+PomeHLE::objc64: objc_msgSend: unrecognized selector +canMakePayments on 0x600002990 (SKPaymentQueue)
+[arm64-window] frame=60 fb=320x480 colors=7 calls=9083 unknown=5 gl_state=Some(((0, 0, 320, 480), 2, [0.0, 0.0, 0.0, 0.0])) forms=("title_screen", "map_selection", "") timers=["object=0x60001a290 target=0x60001a280 selector=0x1001fcb6f(heartBeat) interval=1.000000 next=78.123329 repeats=true valid=true", "object=0x60001a3e0 target=0x600002ed0 selector=0x1001cf5ac(updateView) interval=0.007143 next=36.115655 repeats=true valid=false", "object=0x60001b490 target=0x600002ed0 selector=0x1001cf5ac(updateView) interval=0.007143 next=78.082650 repeats=true valid=true"] first_draw=Some("glDrawArrays(mode=0x5, first=0, count=4)") timer=Some("target=0x600002ed0 selector=0x1001cf5ac object=0x60001b490 repeats=true result=0x1") draws=26:4[87,298-261,499 a1.00] 11:2[0,0-320,480 a0.50] 25:1[138,386-250,564 a1.00] 29:1[288,84-320,204 a0.00] 21:1[95,233-207,410 a1.00] 20:1[181,73-293,251 a1.00] 23:1[22,233-118,410 a1.00] 13:1[-8,-12-328,492 a0.00] 18:1[95,82-207,259 a1.00] 22:1[181,233-293,410 a1.00] 15:1[14,78-126,255 a1.00] 24:1[55,386-167,564 a1.00] 31:1[0,0-320,480 a0.00] 28:1[-8,-12-328,492 a0.00] 3:1[-71,0-391,480 a1.00] 4:1[0,0-320,480 a1.00] fbos=2:20 recent=[arrays mode=0x5 count=4 tex=3 tex2d=false texcoord=true vertex=true color=[1.0, 1.0, 1.0, 1.0] | arrays mode=0x5 count=4 tex=4 tex2d=false texcoord=true vertex=true color=[1.0, 1.0, 1.0, 1.0] | arrays mode=0x5 count=4 tex=11 tex2d=false texcoord=true vertex=true color=[1.0, 1.0, 1.0, 1.0] | arrays mode=0x5 count=4 tex=11 tex2d=false texcoord=true vertex=true color=[1.0, 1.0, 1.0, 1.0] | arrays mode=0x5 count=4 tex=31 tex2d=true texcoord=true vertex=true color=[1.0, 1.0, 1.0, 1.0] | arrays mode=0x5 count=4 tex=13 tex2d=true texcoord=true vertex=true color=[1.0, 1.0, 1.0, 1.0] | arrays mode=0x5 count=4 tex=15 tex2d=true texcoord=true vertex=true color=[1.0, 1.0, 1.0, 1.0] | arrays mode=0x5 count=4 tex=18 tex2d=true texcoord=true vertex=true color=[1.0, 1.0, 1.0, 1.0] | arrays mode=0x5 count=4 tex=20 tex2d=true texcoord=true vertex=true color=[1.0, 1.0, 1.0, 1.0] | arrays mode=0x5 count=4 tex=21 tex2d=true texcoord=true vertex=true color=[1.0, 1.0, 1.0, 1.0] | arrays mode=0x5 count=4 tex=22 tex2d=true texcoord=true vertex=true color=[1.0, 1.0, 1.0, 1.0] | arrays mode=0x5 count=4 tex=23 tex2d=true texcoord=true vertex=true color=[1.0, 1.0, 1.0, 1.0] | arrays mode=0x5 count=4 tex=24 tex2d=true texcoord=true vertex=true color=[1.0, 1.0, 1.0, 1.0] | arrays mode=0x5 count=4 tex=25 tex2d=true texcoord=true vertex=true color=[1.0, 1.0, 1.0, 1.0] | arrays mode=0x5 count=4 tex=26 tex2d=true texcoord=true vertex=true color=[1.0, 1.0, 1.0, 1.0] | arrays mode=0x5 count=4 tex=26 tex2d=true texcoord=true vertex=true color=[1.0, 1.0, 1.0, 1.0] | arrays mode=0x5 count=4 tex=26 tex2d=true texcoord=true vertex=true color=[1.0, 1.0, 1.0, 1.0] | arrays mode=0x5 count=4 tex=26 tex2d=true texcoord=true vertex=true color=[1.0, 1.0, 1.0, 1.0] | arrays mode=0x5 count=4 tex=28 tex2d=true texcoord=true vertex=true color=[1.0, 1.0, 1.0, 1.0] | arrays mode=0x5 count=4 tex=29 tex2d=true texcoord=true vertex=true color=[1.0, 1.0, 1.0, 1.0]]
+[sdl-mouse] down x=70 y=167 viewport=(0, 0, 320, 480) window_pos=(575, 238) drawable=(320, 480)
+[arm64-window] touch down (70,167)
+touchesBegan receiver=0x600002ed0 class=Some(4298102456) args=[600033c70, 600033c80]
+touchesBegan receiver=0x600003210 class=Some(4298133736) args=[600033c70, 600033c80, 0, 0, 0, 0]
+touchesBegan receiver=0x60001b8f0 class=Some(4298133176) args=[600033c90, 600033c80, 0, 0, 0, 0]
+NSSet count receiver=0x600033c90 len=1
+touchesBegan receiver=0x60001b8f0 class=Some(4298133176) args=[600033c90, 600033c80, 0, 0, 0, 0]
+NSSet count receiver=0x600033c90 len=1
+invocationWithMethodSignature signature=0x600033ca0 selector=0x600004bf8 name=Ok("") invocation=0x600033cb0
+setSelector receiver=0x600033cb0 selector=0x600004bf8 name=Ok("")
+NSInvocation target=0x60001b8f0 selector="" args={4: 600033c80, 2: 60001dc30, 3: 600033c90}
+PomeHLE::objc64: objc_msgSend: unrecognized selector - on 0x60001b8f0 (MapSelectionForm)
+[arm64-window] touch up (70,167)
+touch debug: view=0x600002ed0 isa=0x1002fd6b8 class=Some("EAGLView") responds=true
+NSSet count receiver=0x600033ce0 len=1
+NSSet count receiver=0x600033ce0 len=1
+invocationWithMethodSignature signature=0x600033cf0 selector=0x60001fad8 name=Ok("onButtonReleaseMap01:withTouches:withEvent:") invocation=0x600033d00
+setSelector receiver=0x600033d00 selector=0x60001fad8 name=Ok("onButtonReleaseMap01:withTouches:withEvent:")
+NSInvocation target=0x60001b8f0 selector="onButtonReleaseMap01:withTouches:withEvent:" args={2: 60001dc30, 3: 600033ce0, 4: 600033cd0}
+PomeHLE::objc64: NSBundle pathForResource: "map_configuration_wide" ofType: "form" -> /tmp/fr_inspect/Payload/Fieldrunners.app/map_configuration_wide.form
+PomeHLE::objc64: CXMLDocument parsed 21 nodes
+initTextureFromFile: file=0x600034020 name="map_configuration_dialog.jpg"
+PomeHLE::objc64: UIImage imageWithContentsOfFile: /tmp/pomehle-arm64-firstgame-docs/CachedTextures/map_configuration_dialog.png failed
+PomeHLE::objc64: NSBundle pathForResource: "map_configuration_dialog" ofType: "jpg" -> /tmp/fr_inspect/Payload/Fieldrunners.app/map_configuration_dialog.jpg
+PomeHLE::objc64: UIImage imageWithContentsOfFile: /tmp/fr_inspect/Payload/Fieldrunners.app/map_configuration_dialog.jpg -> 960x640
+PomeHLE::objc64: UIImage CGImage receiver=0x600034e30 class=Some("UIImage")
+PomeHLE::objc64: UIImage imageWithCGImage: source=0x600034e40
+PomeHLE::arm64_session: performSelector:onThread: initWithData: receiver=0x100304328
+[gles-tex] id=32 1024x1024 format=0x1908 type=0x1401 ptr=0x804b805f0 nonzero=1048576 colors=46436
+PomeHLE::objc64: objc_msgSend: unrecognized selector -localizedStringForKey:value:table: on 0x600002ff0 (NSBundle)
+PomeHLE::objc64: objc_msgSend: unrecognized selector -drawInRect:withFont:lineBreakMode:alignment: on 0x600036760 (NSMutableString)
+PomeHLE::arm64_session: performSelector:onThread: initWithData: receiver=0x100304328
+[gles-tex] id=33 512x128 format=0x1906 type=0x1401 ptr=0x0 nonzero=65536 colors=1
+initTextureFromFile: file=0x600039200 name="button_selection_text.png"
+PomeHLE::objc64: UIImage imageWithContentsOfFile: /tmp/pomehle-arm64-firstgame-docs/CachedTextures/button_selection_text.png failed
+PomeHLE::objc64: NSBundle pathForResource: "button_selection_text" ofType: "png" -> /tmp/fr_inspect/Payload/Fieldrunners.app/button_selection_text.png
+PomeHLE::objc64: UIImage imageWithContentsOfFile: /tmp/fr_inspect/Payload/Fieldrunners.app/button_selection_text.png -> 89x41
+PomeHLE::objc64: UIImage CGImage receiver=0x6000398f0 class=Some("UIImage")
+PomeHLE::objc64: UIImage imageWithCGImage: source=0x600039900
+PomeHLE::arm64_session: performSelector:onThread: initWithData: receiver=0x100304328
+[gles-tex] id=34 128x64 format=0x1908 type=0x1401 ptr=0x804fc13b0 nonzero=6288 colors=506
+initTextureFromFile: file=0x60003abc0 name="button_selection_text.png"
+initTextureFromFile: file=0x60003c2a0 name="button_selection_text.png"
+initTextureFromFile: file=0x60003d9e0 name="button_selection_text.png"
+PomeHLE::objc64: objc_msgSend: unrecognized selector -localizedStringForKey:value:table: on 0x600002ff0 (NSBundle)
+PomeHLE::objc64: objc_msgSend: unrecognized selector -drawInRect:withFont:lineBreakMode:alignment: on 0x60003f3a0 (NSMutableString)
+PomeHLE::arm64_session: performSelector:onThread: initWithData: receiver=0x100304328
+[gles-tex] id=35 128x64 format=0x1906 type=0x1401 ptr=0x0 nonzero=8192 colors=1
+initTextureFromFile: file=0x600040710 name="button_selection_text.png"
+PomeHLE::objc64: objc_msgSend: unrecognized selector -localizedStringForKey:value:table: on 0x600002ff0 (NSBundle)
+PomeHLE::objc64: objc_msgSend: unrecognized selector -drawInRect:withFont:lineBreakMode:alignment: on 0x6000420d0 (NSMutableString)
+PomeHLE::arm64_session: performSelector:onThread: initWithData: receiver=0x100304328
+[gles-tex] id=36 128x64 format=0x1906 type=0x1401 ptr=0x0 nonzero=8192 colors=1
+initTextureFromFile: file=0x600043430 name="button_selection_text.png"
+PomeHLE::objc64: objc_msgSend: unrecognized selector -localizedStringForKey:value:table: on 0x600002ff0 (NSBundle)
+PomeHLE::objc64: objc_msgSend: unrecognized selector -drawInRect:withFont:lineBreakMode:alignment: on 0x600044df0 (NSMutableString)
+PomeHLE::arm64_session: performSelector:onThread: initWithData: receiver=0x100304328
+[gles-tex] id=37 128x64 format=0x1906 type=0x1401 ptr=0x0 nonzero=8192 colors=1
+initTextureFromFile: file=0x6000458a0 name="start_selected.png"
+PomeHLE::objc64: UIImage imageWithContentsOfFile: /tmp/pomehle-arm64-firstgame-docs/CachedTextures/start_selected.png failed
+PomeHLE::objc64: NSBundle pathForResource: "start_selected" ofType: "png" -> /tmp/fr_inspect/Payload/Fieldrunners.app/start_selected.png
+PomeHLE::objc64: UIImage imageWithContentsOfFile: /tmp/fr_inspect/Payload/Fieldrunners.app/start_selected.png -> 240x88
+PomeHLE::objc64: UIImage CGImage receiver=0x6000460d0 class=Some("UIImage")
+PomeHLE::objc64: UIImage imageWithCGImage: source=0x6000460e0
+PomeHLE::arm64_session: performSelector:onThread: initWithData: receiver=0x100304328
+[gles-tex] id=38 256x128 format=0x1908 type=0x1401 ptr=0x804fe6630 nonzero=12368 colors=3234
+initTextureFromFile: file=0x600045a30 name="start_disabled.png"
+PomeHLE::objc64: UIImage imageWithContentsOfFile: /tmp/pomehle-arm64-firstgame-docs/CachedTextures/start_disabled.png failed
+PomeHLE::objc64: NSBundle pathForResource: "start_disabled" ofType: "png" -> /tmp/fr_inspect/Payload/Fieldrunners.app/start_disabled.png
+PomeHLE::objc64: UIImage imageWithContentsOfFile: /tmp/fr_inspect/Payload/Fieldrunners.app/start_disabled.png -> 240x88
+PomeHLE::objc64: UIImage CGImage receiver=0x6000463a0 class=Some("UIImage")
+PomeHLE::objc64: UIImage imageWithCGImage: source=0x6000463b0
+PomeHLE::arm64_session: performSelector:onThread: initWithData: receiver=0x100304328
+[gles-tex] id=39 256x128 format=0x1908 type=0x1401 ptr=0x80500b8b0 nonzero=15408 colors=865
+initTextureFromFile: file=0x600046e00 name="button_selection_square.png"
+initTextureFromFile: file=0x6000472b0 name="map_thumb_grass.jpg"
+PomeHLE::objc64: UIImage imageWithContentsOfFile: /tmp/pomehle-arm64-firstgame-docs/CachedTextures/map_thumb_grass.png failed
+PomeHLE::objc64: NSBundle pathForResource: "map_thumb_grass" ofType: "jpg" -> /tmp/fr_inspect/Payload/Fieldrunners.app/map_thumb_grass.jpg
+PomeHLE::objc64: UIImage imageWithContentsOfFile: /tmp/fr_inspect/Payload/Fieldrunners.app/map_thumb_grass.jpg -> 248x161
+PomeHLE::objc64: UIImage CGImage receiver=0x6000478c0 class=Some("UIImage")
+PomeHLE::objc64: UIImage imageWithCGImage: source=0x6000478d0
+PomeHLE::arm64_session: performSelector:onThread: initWithData: receiver=0x100304328
+[gles-tex] id=40 256x256 format=0x1908 type=0x1401 ptr=0x8050353b0 nonzero=65536 colors=18458
+initTextureFromFile: file=0x600047a10 name="map_thumb_cross.jpg"
+PomeHLE::objc64: UIImage imageWithContentsOfFile: /tmp/pomehle-arm64-firstgame-docs/CachedTextures/map_thumb_cross.png failed
+PomeHLE::objc64: NSBundle pathForResource: "map_thumb_cross" ofType: "jpg" -> /tmp/fr_inspect/Payload/Fieldrunners.app/map_thumb_cross.jpg
+PomeHLE::objc64: UIImage imageWithContentsOfFile: /tmp/fr_inspect/Payload/Fieldrunners.app/map_thumb_cross.jpg -> 248x161
+PomeHLE::objc64: UIImage CGImage receiver=0x600048020 class=Some("UIImage")
+PomeHLE::objc64: UIImage imageWithCGImage: source=0x600048030
+PomeHLE::arm64_session: performSelector:onThread: initWithData: receiver=0x100304328
+[gles-tex] id=41 256x256 format=0x1908 type=0x1401 ptr=0x80507eeb0 nonzero=65536 colors=10262
+initTextureFromFile: file=0x600048170 name="map_thumb_drylands.jpg"
+PomeHLE::objc64: UIImage imageWithContentsOfFile: /tmp/pomehle-arm64-firstgame-docs/CachedTextures/map_thumb_drylands.png failed
+PomeHLE::objc64: NSBundle pathForResource: "map_thumb_drylands" ofType: "jpg" -> /tmp/fr_inspect/Payload/Fieldrunners.app/map_thumb_drylands.jpg
+PomeHLE::objc64: UIImage imageWithContentsOfFile: /tmp/fr_inspect/Payload/Fieldrunners.app/map_thumb_drylands.jpg -> 248x161
+PomeHLE::objc64: UIImage CGImage receiver=0x600048790 class=Some("UIImage")
+PomeHLE::objc64: UIImage imageWithCGImage: source=0x6000487a0
+PomeHLE::arm64_session: performSelector:onThread: initWithData: receiver=0x100304328
+[gles-tex] id=42 256x256 format=0x1908 type=0x1401 ptr=0x8050c89b0 nonzero=65536 colors=11994
+initTextureFromFile: file=0x6000488e0 name="map_thumb_frost.jpg"
+PomeHLE::objc64: UIImage imageWithContentsOfFile: /tmp/pomehle-arm64-firstgame-docs/CachedTextures/map_thumb_frost.png failed
+PomeHLE::objc64: NSBundle pathForResource: "map_thumb_frost" ofType: "jpg" -> /tmp/fr_inspect/Payload/Fieldrunners.app/map_thumb_frost.jpg
+PomeHLE::objc64: UIImage imageWithContentsOfFile: /tmp/fr_inspect/Payload/Fieldrunners.app/map_thumb_frost.jpg -> 248x161
+PomeHLE::objc64: UIImage CGImage receiver=0x600048ef0 class=Some("UIImage")
+PomeHLE::objc64: UIImage imageWithCGImage: source=0x600048f00
+PomeHLE::arm64_session: performSelector:onThread: initWithData: receiver=0x100304328
+[gles-tex] id=43 256x256 format=0x1908 type=0x1401 ptr=0x8051124b0 nonzero=65536 colors=28144
+initTextureFromFile: file=0x600049040 name="map_thumb_sky.jpg"
+PomeHLE::objc64: UIImage imageWithContentsOfFile: /tmp/pomehle-arm64-firstgame-docs/CachedTextures/map_thumb_sky.png failed
+PomeHLE::objc64: NSBundle pathForResource: "map_thumb_sky" ofType: "jpg" -> /tmp/fr_inspect/Payload/Fieldrunners.app/map_thumb_sky.jpg
+PomeHLE::objc64: UIImage imageWithContentsOfFile: /tmp/fr_inspect/Payload/Fieldrunners.app/map_thumb_sky.jpg -> 248x161
+PomeHLE::objc64: UIImage CGImage receiver=0x600049650 class=Some("UIImage")
+PomeHLE::objc64: UIImage imageWithCGImage: source=0x600049660
+PomeHLE::arm64_session: performSelector:onThread: initWithData: receiver=0x100304328
+[gles-tex] id=44 256x256 format=0x1908 type=0x1401 ptr=0x80515bfb0 nonzero=65536 colors=22595
+initTextureFromFile: file=0x6000497a0 name="map_thumb_cave.jpg"
+PomeHLE::objc64: UIImage imageWithContentsOfFile: /tmp/pomehle-arm64-firstgame-docs/CachedTextures/map_thumb_cave.png failed
+PomeHLE::objc64: NSBundle pathForResource: "map_thumb_cave" ofType: "jpg" -> /tmp/fr_inspect/Payload/Fieldrunners.app/map_thumb_cave.jpg
+PomeHLE::objc64: UIImage imageWithContentsOfFile: /tmp/fr_inspect/Payload/Fieldrunners.app/map_thumb_cave.jpg -> 248x161
+PomeHLE::objc64: UIImage CGImage receiver=0x600049db0 class=Some("UIImage")
+PomeHLE::objc64: UIImage imageWithCGImage: source=0x600049dc0
+PomeHLE::arm64_session: performSelector:onThread: initWithData: receiver=0x100304328
+[gles-tex] id=45 256x256 format=0x1908 type=0x1401 ptr=0x8051a5ab0 nonzero=65536 colors=17788
+initTextureFromFile: file=0x600049f00 name="map_thumb_mudslide.jpg"
+PomeHLE::objc64: UIImage imageWithContentsOfFile: /tmp/pomehle-arm64-firstgame-docs/CachedTextures/map_thumb_mudslide.png failed
+PomeHLE::objc64: NSBundle pathForResource: "map_thumb_mudslide" ofType: "jpg" -> /tmp/fr_inspect/Payload/Fieldrunners.app/map_thumb_mudslide.jpg
+PomeHLE::objc64: UIImage imageWithContentsOfFile: /tmp/fr_inspect/Payload/Fieldrunners.app/map_thumb_mudslide.jpg -> 248x161
+PomeHLE::objc64: UIImage CGImage receiver=0x60004a520 class=Some("UIImage")
+PomeHLE::objc64: UIImage imageWithCGImage: source=0x60004a530
+PomeHLE::arm64_session: performSelector:onThread: initWithData: receiver=0x100304328
+[gles-tex] id=46 256x256 format=0x1908 type=0x1401 ptr=0x8051ef5b0 nonzero=65536 colors=22760
+initTextureFromFile: file=0x60004a670 name="map_thumb_lavaflow.jpg"
+PomeHLE::objc64: UIImage imageWithContentsOfFile: /tmp/pomehle-arm64-firstgame-docs/CachedTextures/map_thumb_lavaflow.png failed
+PomeHLE::objc64: NSBundle pathForResource: "map_thumb_lavaflow" ofType: "jpg" -> /tmp/fr_inspect/Payload/Fieldrunners.app/map_thumb_lavaflow.jpg
+PomeHLE::objc64: UIImage imageWithContentsOfFile: /tmp/fr_inspect/Payload/Fieldrunners.app/map_thumb_lavaflow.jpg -> 248x161
+PomeHLE::objc64: UIImage CGImage receiver=0x60004ac90 class=Some("UIImage")
+PomeHLE::objc64: UIImage imageWithCGImage: source=0x60004aca0
+PomeHLE::arm64_session: performSelector:onThread: initWithData: receiver=0x100304328
+[gles-tex] id=47 256x256 format=0x1908 type=0x1401 ptr=0x8052390b0 nonzero=65536 colors=20066
+initTextureFromFile: file=0x6000342a0 name="shadow_menu.png"
+PomeHLE::objc64: objc_msgSend: unrecognized selector -localizedStringForKey:value:table: on 0x600002ff0 (NSBundle)
+PomeHLE::objc64: objc_msgSend: unrecognized selector -localizedStringForKey:value:table: on 0x600002ff0 (NSBundle)
+PomeHLE::objc64: objc_msgSend: unrecognized selector -localizedStringForKey:value:table: on 0x600002ff0 (NSBundle)
+PomeHLE::objc64: objc_msgSend: unrecognized selector -drawInRect:withFont:lineBreakMode:alignment: on 0x60004ae10 (NSString)
+PomeHLE::arm64_session: performSelector:onThread: initWithData: receiver=0x100304328
+[gles-tex] id=48 256x512 format=0x1906 type=0x1401 ptr=0x0 nonzero=131072 colors=1
+[arm64-window] frame=120 fb=320x480 colors=529 calls=19727 unknown=5 gl_state=Some(((0, 0, 320, 480), 2, [0.0, 0.0, 0.0, 0.0])) forms=("title_screen", "map_configuration", "map_selection") timers=["object=0x60001a290 target=0x60001a280 selector=0x1001fcb6f(heartBeat) interval=1.000000 next=100.004790 repeats=true valid=true", "object=0x60001a3e0 target=0x600002ed0 selector=0x1001cf5ac(updateView) interval=0.007143 next=36.115655 repeats=true valid=false", "object=0x60001b490 target=0x600002ed0 selector=0x1001cf5ac(updateView) interval=0.007143 next=99.966607 repeats=true valid=true"] first_draw=Some("glDrawArrays(mode=0x5, first=0, count=4)") timer=Some("target=0x600002ed0 selector=0x1001cf5ac object=0x60001b490 repeats=true result=0x1") draws=11:2[0,0-320,480 a0.50] 34:2[14,164-298,299 a1.00] 48:1[106,187-211,389 a1.00] 40:1[221,107-289,208 a0.00] 35:1[223,251-287,280 a1.00] 32:1[0,0-320,480 a0.00] 36:1[223,290-287,318 a1.00] 37:1[223,328-287,357 a1.00] 31:1[0,0-320,480 a0.00] 3:1[-71,0-391,480 a1.00] 4:1[0,0-320,480 a1.00] fbos=2:13 recent=[arrays mode=0x5 count=4 tex=3 tex2d=false texcoord=true vertex=true color=[1.0, 1.0, 1.0, 1.0] | arrays mode=0x5 count=4 tex=4 tex2d=false texcoord=true vertex=true color=[1.0, 1.0, 1.0, 1.0] | arrays mode=0x5 count=4 tex=11 tex2d=false texcoord=true vertex=true color=[1.0, 1.0, 1.0, 1.0] | arrays mode=0x5 count=4 tex=11 tex2d=false texcoord=true vertex=true color=[1.0, 1.0, 1.0, 1.0] | arrays mode=0x5 count=4 tex=31 tex2d=true texcoord=true vertex=true color=[1.0, 1.0, 1.0, 1.0] | arrays mode=0x5 count=4 tex=32 tex2d=true texcoord=true vertex=true color=[1.0, 1.0, 1.0, 1.0] | arrays mode=0x5 count=4 tex=48 tex2d=true texcoord=true vertex=true color=[1.0, 1.0, 1.0, 1.0] | arrays mode=0x5 count=4 tex=34 tex2d=true texcoord=true vertex=true color=[1.0, 1.0, 1.0, 1.0] | arrays mode=0x5 count=4 tex=34 tex2d=true texcoord=true vertex=true color=[1.0, 1.0, 1.0, 1.0] | arrays mode=0x5 count=4 tex=35 tex2d=true texcoord=true vertex=true color=[1.0, 1.0, 1.0, 1.0] | arrays mode=0x5 count=4 tex=36 tex2d=true texcoord=true vertex=true color=[1.0, 1.0, 1.0, 1.0] | arrays mode=0x5 count=4 tex=37 tex2d=true texcoord=true vertex=true color=[1.0, 1.0, 1.0, 1.0] | arrays mode=0x5 count=4 tex=40 tex2d=true texcoord=true vertex=true color=[1.0, 1.0, 1.0, 1.0]]
+[sdl-mouse] down x=163 y=413 viewport=(0, 0, 320, 480) window_pos=(575, 238) drawable=(320, 480)
+[arm64-window] touch down (163,413)
+touchesBegan receiver=0x600002ed0 class=Some(4298102456) args=[60004af10, 60004af20]
+touchesBegan receiver=0x600003210 class=Some(4298133736) args=[60004af10, 60004af20, 0, 0, 0, 0]
+touchesBegan receiver=0x600033d40 class=Some(4298133096) args=[60004af30, 60004af20, 0, 0, 0, 0]
+NSSet count receiver=0x60004af30 len=1
+invocationWithMethodSignature signature=0x60004af40 selector=0x600004bf8 name=Ok("") invocation=0x60004af50
+setSelector receiver=0x60004af50 selector=0x600004bf8 name=Ok("")
+NSInvocation target=0x600033d40 selector="" args={3: 60004af30, 4: 60004af20, 2: 600044e90}
+PomeHLE::objc64: objc_msgSend: unrecognized selector - on 0x600033d40 (MapConfigurationForm)
+[arm64-window] touch up (163,413)
+touch debug: view=0x600002ed0 isa=0x1002fd6b8 class=Some("EAGLView") responds=true
+NSSet count receiver=0x60004af80 len=1
+NSSet count receiver=0x60004af80 len=1
+invocationWithMethodSignature signature=0x60004af90 selector=0x600045e28 name=Ok("onButtonReleaseStart:withTouches:withEvent:") invocation=0x60004afa0
+setSelector receiver=0x60004afa0 selector=0x600045e28 name=Ok("onButtonReleaseStart:withTouches:withEvent:")
+NSInvocation target=0x600033d40 selector="onButtonReleaseStart:withTouches:withEvent:" args={4: 60004af70, 2: 600044e90, 3: 60004af80}
+PomeHLE::objc64: NSBundle pathForResource: "loading_wide" ofType: "form" -> /tmp/fr_inspect/Payload/Fieldrunners.app/loading_wide.form
+PomeHLE::objc64: CXMLDocument parsed 3 nodes
+initTextureFromFile: file=0x60004b5a0 name="loading_dialog.png"
+PomeHLE::objc64: UIImage imageWithContentsOfFile: /tmp/pomehle-arm64-firstgame-docs/CachedTextures/loading_dialog.png failed
+PomeHLE::objc64: NSBundle pathForResource: "loading_dialog" ofType: "png" -> /tmp/fr_inspect/Payload/Fieldrunners.app/loading_dialog.png
+PomeHLE::objc64: UIImage imageWithContentsOfFile: /tmp/fr_inspect/Payload/Fieldrunners.app/loading_dialog.png -> 370x161
+PomeHLE::objc64: UIImage CGImage receiver=0x60004c300 class=Some("UIImage")
+PomeHLE::objc64: UIImage imageWithCGImage: source=0x60004c310
+PomeHLE::arm64_session: performSelector:onThread: initWithData: receiver=0x100304328
+[gles-tex] id=49 512x256 format=0x1908 type=0x1401 ptr=0x8053077f0 nonzero=114402 colors=1996
+initTextureFromFile: file=0x60004c4c0 name="loading_bar.png"
+PomeHLE::objc64: UIImage imageWithContentsOfFile: /tmp/pomehle-arm64-firstgame-docs/CachedTextures/loading_bar.png failed
+PomeHLE::objc64: NSBundle pathForResource: "loading_bar" ofType: "png" -> /tmp/fr_inspect/Payload/Fieldrunners.app/loading_bar.png
+PomeHLE::objc64: UIImage imageWithContentsOfFile: /tmp/fr_inspect/Payload/Fieldrunners.app/loading_bar.png -> 256x14
+PomeHLE::objc64: UIImage CGImage receiver=0x60004cac0 class=Some("UIImage")
+PomeHLE::objc64: UIImage imageWithCGImage: source=0x60004cad0
+PomeHLE::arm64_session: performSelector:onThread: initWithData: receiver=0x100304328
+[gles-tex] id=50 256x16 format=0x1908 type=0x1401 ptr=0x8053885f0 nonzero=4096 colors=1842
+PomeHLE::objc64: NSBundle pathForResource: "grasslands" ofType: "map" -> /tmp/fr_inspect/Payload/Fieldrunners.app/grasslands.map
+PomeHLE::objc64: NSFileManager fileAttributesAtPath: /tmp/fr_inspect/Payload/Fieldrunners.app/grasslands.map size=26347
+PomeHLE::objc64: CXMLDocument parsed 352 nodes
+PomeHLE::objc64: NSBundle pathForResource: "grasslands" ofType: "jpg" -> /tmp/fr_inspect/Payload/Fieldrunners.app/grasslands.jpg
+PomeHLE::objc64: NSFileManager fileAttributesAtPath: /tmp/fr_inspect/Payload/Fieldrunners.app/grasslands.jpg size=587265
+PomeHLE::objc64: NSBundle pathForResource: "tree_west_gate_overhang" ofType: "png" -> /tmp/fr_inspect/Payload/Fieldrunners.app/tree_west_gate_overhang.png
+PomeHLE::objc64: NSFileManager fileAttributesAtPath: /tmp/fr_inspect/Payload/Fieldrunners.app/tree_west_gate_overhang.png size=31064
+PomeHLE::objc64: NSBundle pathForResource: "tree_west_gate_lower" ofType: "png" -> /tmp/fr_inspect/Payload/Fieldrunners.app/tree_west_gate_lower.png
+PomeHLE::objc64: NSFileManager fileAttributesAtPath: /tmp/fr_inspect/Payload/Fieldrunners.app/tree_west_gate_lower.png size=91329
+PomeHLE::objc64: NSBundle pathForResource: "east_gate_overhang" ofType: "png" -> /tmp/fr_inspect/Payload/Fieldrunners.app/east_gate_overhang.png
+PomeHLE::objc64: NSFileManager fileAttributesAtPath: /tmp/fr_inspect/Payload/Fieldrunners.app/east_gate_overhang.png size=22443
+PomeHLE::objc64: NSBundle pathForResource: "grasslands" ofType: "jpg" -> /tmp/fr_inspect/Payload/Fieldrunners.app/grasslands.jpg
+PomeHLE::objc64: NSFileManager fileAttributesAtPath: /tmp/fr_inspect/Payload/Fieldrunners.app/grasslands.jpg size=587265
+initTextureFromFile: file=0x6000926c0 name="grasslands.jpg"
+PomeHLE::objc64: UIImage imageWithContentsOfFile: /tmp/pomehle-arm64-firstgame-docs/CachedTextures/grasslands.png failed
+PomeHLE::objc64: NSBundle pathForResource: "grasslands" ofType: "jpg" -> /tmp/fr_inspect/Payload/Fieldrunners.app/grasslands.jpg
+PomeHLE::objc64: UIImage imageWithContentsOfFile: /tmp/fr_inspect/Payload/Fieldrunners.app/grasslands.jpg -> 1440x960
+PomeHLE::objc64: UIImage CGImage receiver=0x600092fd0 class=Some("UIImage")
+PomeHLE::objc64: UIImage imageWithCGImage: source=0x600092fe0
+PomeHLE::arm64_session: performSelector:onThread: initWithData: receiver=0x100304328
+[gles-tex] id=51 2048x1024 format=0x1908 type=0x1401 ptr=0x8054de430 nonzero=2097152 colors=152393
+PomeHLE::objc64: NSBundle pathForResource: "tree_west_gate_overhang" ofType: "png" -> /tmp/fr_inspect/Payload/Fieldrunners.app/tree_west_gate_overhang.png
+PomeHLE::objc64: NSFileManager fileAttributesAtPath: /tmp/fr_inspect/Payload/Fieldrunners.app/tree_west_gate_overhang.png size=31064
+initTextureFromFile: file=0x6000933f0 name="tree_west_gate_overhang.png"
+PomeHLE::objc64: UIImage imageWithContentsOfFile: /tmp/pomehle-arm64-firstgame-docs/CachedTextures/tree_west_gate_overhang.png failed
+PomeHLE::objc64: NSBundle pathForResource: "tree_west_gate_overhang" ofType: "png" -> /tmp/fr_inspect/Payload/Fieldrunners.app/tree_west_gate_overhang.png
+PomeHLE::objc64: UIImage imageWithContentsOfFile: /tmp/fr_inspect/Payload/Fieldrunners.app/tree_west_gate_overhang.png -> 87x137
+PomeHLE::objc64: UIImage CGImage receiver=0x600093f00 class=Some("UIImage")
+PomeHLE::objc64: UIImage imageWithCGImage: source=0x600093f10
+PomeHLE::arm64_session: performSelector:onThread: initWithData: receiver=0x100304328
+[gles-tex] id=52 128x256 format=0x1908 type=0x1401 ptr=0x805ce11e0 nonzero=25190 colors=7185
+PomeHLE::objc64: NSBundle pathForResource: "tree_west_gate_lower" ofType: "png" -> /tmp/fr_inspect/Payload/Fieldrunners.app/tree_west_gate_lower.png
+PomeHLE::objc64: NSFileManager fileAttributesAtPath: /tmp/fr_inspect/Payload/Fieldrunners.app/tree_west_gate_lower.png size=91329
+initTextureFromFile: file=0x600094320 name="tree_west_gate_lower.png"
+PomeHLE::objc64: UIImage imageWithContentsOfFile: /tmp/pomehle-arm64-firstgame-docs/CachedTextures/tree_west_gate_lower.png failed
+PomeHLE::objc64: NSBundle pathForResource: "tree_west_gate_lower" ofType: "png" -> /tmp/fr_inspect/Payload/Fieldrunners.app/tree_west_gate_lower.png
+PomeHLE::objc64: UIImage imageWithContentsOfFile: /tmp/fr_inspect/Payload/Fieldrunners.app/tree_west_gate_lower.png -> 151x254
+PomeHLE::objc64: UIImage CGImage receiver=0x600094e30 class=Some("UIImage")
+PomeHLE::objc64: UIImage imageWithCGImage: source=0x600094e40
+PomeHLE::arm64_session: performSelector:onThread: initWithData: receiver=0x100304328
+[gles-tex] id=53 256x256 format=0x1908 type=0x1401 ptr=0x805d0a6c0 nonzero=51300 colors=18425
+PomeHLE::objc64: NSBundle pathForResource: "east_gate_overhang" ofType: "png" -> /tmp/fr_inspect/Payload/Fieldrunners.app/east_gate_overhang.png
+PomeHLE::objc64: NSFileManager fileAttributesAtPath: /tmp/fr_inspect/Payload/Fieldrunners.app/east_gate_overhang.png size=22443
+initTextureFromFile: file=0x600095240 name="east_gate_overhang.png"
+PomeHLE::objc64: UIImage imageWithContentsOfFile: /tmp/pomehle-arm64-firstgame-docs/CachedTextures/east_gate_overhang.png failed
+PomeHLE::objc64: NSBundle pathForResource: "east_gate_overhang" ofType: "png" -> /tmp/fr_inspect/Payload/Fieldrunners.app/east_gate_overhang.png
+PomeHLE::objc64: UIImage imageWithContentsOfFile: /tmp/fr_inspect/Payload/Fieldrunners.app/east_gate_overhang.png -> 92x98
+PomeHLE::objc64: UIImage CGImage receiver=0x600095d40 class=Some("UIImage")
+PomeHLE::objc64: UIImage imageWithCGImage: source=0x600095d50
+PomeHLE::arm64_session: performSelector:onThread: initWithData: receiver=0x100304328
+[gles-tex] id=54 128x128 format=0x1908 type=0x1401 ptr=0x805d4ca00 nonzero=12543 colors=4804
+PomeHLE::objc64: NSBundle pathForResource: "fx_smoke" ofType: "particle" -> /tmp/fr_inspect/Payload/Fieldrunners.app/fx_smoke.particle
+PomeHLE::objc64: CXMLDocument parsed 1 nodes
+initTextureFromFile: file=0x6000e8000 name="fx_smoke.png"
+PomeHLE::objc64: UIImage imageWithContentsOfFile: /tmp/pomehle-arm64-firstgame-docs/CachedTextures/fx_smoke.png failed
+PomeHLE::objc64: NSBundle pathForResource: "fx_smoke" ofType: "png" -> /tmp/fr_inspect/Payload/Fieldrunners.app/fx_smoke.png
+PomeHLE::objc64: UIImage imageWithContentsOfFile: /tmp/fr_inspect/Payload/Fieldrunners.app/fx_smoke.png -> 32x32
+PomeHLE::objc64: UIImage CGImage receiver=0x6000e8b00 class=Some("UIImage")
+PomeHLE::objc64: UIImage imageWithCGImage: source=0x6000e8b10
+PomeHLE::arm64_session: performSelector:onThread: initWithData: receiver=0x100304328
+[gles-tex] id=55 32x32 format=0x1908 type=0x1401 ptr=0x805d5ce00 nonzero=953 colors=257
+PomeHLE::objc64: NSBundle pathForResource: "fx_flame" ofType: "particle" -> /tmp/fr_inspect/Payload/Fieldrunners.app/fx_flame.particle
+PomeHLE::objc64: CXMLDocument parsed 1 nodes
+initTextureFromFile: file=0x60013ade0 name="fx_flame.png"
+PomeHLE::objc64: UIImage imageWithContentsOfFile: /tmp/pomehle-arm64-firstgame-docs/CachedTextures/fx_flame.png failed
+PomeHLE::objc64: NSBundle pathForResource: "fx_flame" ofType: "png" -> /tmp/fr_inspect/Payload/Fieldrunners.app/fx_flame.png
+PomeHLE::objc64: UIImage imageWithContentsOfFile: /tmp/fr_inspect/Payload/Fieldrunners.app/fx_flame.png -> 64x64
+PomeHLE::objc64: UIImage CGImage receiver=0x60013bdc0 class=Some("UIImage")
+PomeHLE::objc64: UIImage imageWithCGImage: source=0x60013bdd0
+PomeHLE::arm64_session: performSelector:onThread: initWithData: receiver=0x100304328
+[gles-tex] id=56 64x64 format=0x1908 type=0x1401 ptr=0x805d5ee00 nonzero=2907 colors=1158
+initTextureFromFile: file=0x60013ae90 name="fx_flame_add.png"
+PomeHLE::objc64: UIImage imageWithContentsOfFile: /tmp/pomehle-arm64-firstgame-docs/CachedTextures/fx_flame_add.png failed
+PomeHLE::objc64: NSBundle pathForResource: "fx_flame_add" ofType: "png" -> /tmp/fr_inspect/Payload/Fieldrunners.app/fx_flame_add.png
+PomeHLE::objc64: UIImage imageWithContentsOfFile: /tmp/fr_inspect/Payload/Fieldrunners.app/fx_flame_add.png -> 64x64
+PomeHLE::objc64: UIImage CGImage receiver=0x60013c090 class=Some("UIImage")
+PomeHLE::objc64: UIImage imageWithCGImage: source=0x60013c0a0
+PomeHLE::arm64_session: performSelector:onThread: initWithData: receiver=0x100304328
+[gles-tex] id=57 64x64 format=0x1908 type=0x1401 ptr=0x805d63e00 nonzero=2713 colors=1246
+PomeHLE::objc64: NSBundle pathForResource: "fx_mortar_glow" ofType: "particle" -> /tmp/fr_inspect/Payload/Fieldrunners.app/fx_mortar_glow.particle
+PomeHLE::objc64: CXMLDocument parsed 1 nodes
+initTextureFromFile: file=0x60018e3a0 name="fx_mortar_glow.jpg"
+PomeHLE::objc64: UIImage imageWithContentsOfFile: /tmp/pomehle-arm64-firstgame-docs/CachedTextures/fx_mortar_glow.png failed
+PomeHLE::objc64: NSBundle pathForResource: "fx_mortar_glow" ofType: "jpg" -> /tmp/fr_inspect/Payload/Fieldrunners.app/fx_mortar_glow.jpg
+PomeHLE::objc64: UIImage imageWithContentsOfFile: /tmp/fr_inspect/Payload/Fieldrunners.app/fx_mortar_glow.jpg -> 128x128
+PomeHLE::objc64: UIImage CGImage receiver=0x60018fa60 class=Some("UIImage")
+PomeHLE::objc64: UIImage imageWithCGImage: source=0x60018fa70
+PomeHLE::arm64_session: performSelector:onThread: initWithData: receiver=0x100304328
+[gles-tex] id=58 128x128 format=0x1908 type=0x1401 ptr=0x805d6be00 nonzero=16384 colors=396
+initTextureFromFile: file=0x60018e460 name="fx_mortar_glow_shockwave.jpg"
+PomeHLE::objc64: UIImage imageWithContentsOfFile: /tmp/pomehle-arm64-firstgame-docs/CachedTextures/fx_mortar_glow_shockwave.png failed
+PomeHLE::objc64: NSBundle pathForResource: "fx_mortar_glow_shockwave" ofType: "jpg" -> /tmp/fr_inspect/Payload/Fieldrunners.app/fx_mortar_glow_shockwave.jpg
+PomeHLE::objc64: UIImage imageWithContentsOfFile: /tmp/fr_inspect/Payload/Fieldrunners.app/fx_mortar_glow_shockwave.jpg -> 256x256
+PomeHLE::objc64: UIImage CGImage receiver=0x60018fd50 class=Some("UIImage")
+PomeHLE::objc64: UIImage imageWithCGImage: source=0x60018fd60
+PomeHLE::arm64_session: performSelector:onThread: initWithData: receiver=0x100304328
+[gles-tex] id=59 256x256 format=0x1908 type=0x1401 ptr=0x805d8be00 nonzero=65536 colors=1610
+PomeHLE::objc64: NSBundle pathForResource: "fx_buckshot" ofType: "particle" -> /tmp/fr_inspect/Payload/Fieldrunners.app/fx_buckshot.particle
+PomeHLE::objc64: CXMLDocument parsed 1 nodes
+initTextureFromFile: file=0x6001e2010 name="fx_smoke.png"
+PomeHLE::objc64: NSBundle pathForResource: "fx_lava" ofType: "particle" -> /tmp/fr_inspect/Payload/Fieldrunners.app/fx_lava.particle
+PomeHLE::objc64: CXMLDocument parsed 1 nodes
+initTextureFromFile: file=0x600234e90 name="fx_lava.png"
+PomeHLE::objc64: UIImage imageWithContentsOfFile: /tmp/pomehle-arm64-firstgame-docs/CachedTextures/fx_lava.png failed
+PomeHLE::objc64: NSBundle pathForResource: "fx_lava" ofType: "png" -> /tmp/fr_inspect/Payload/Fieldrunners.app/fx_lava.png
+PomeHLE::objc64: UIImage imageWithContentsOfFile: /tmp/fr_inspect/Payload/Fieldrunners.app/fx_lava.png -> 256x256
+PomeHLE::objc64: UIImage CGImage receiver=0x600236280 class=Some("UIImage")
+PomeHLE::objc64: UIImage imageWithCGImage: source=0x600236290
+PomeHLE::arm64_session: performSelector:onThread: initWithData: receiver=0x100304328
+[gles-tex] id=60 256x256 format=0x1908 type=0x1401 ptr=0x805ddbe00 nonzero=34780 colors=8210
+initTextureFromFile: file=0x600234f40 name="fx_lava.png"
+PomeHLE::objc64: NSBundle pathForResource: "fx_plasma" ofType: "particle" -> /tmp/fr_inspect/Payload/Fieldrunners.app/fx_plasma.particle
+PomeHLE::objc64: CXMLDocument parsed 1 nodes
+initTextureFromFile: file=0x600288560 name="fx_plasmaball.png"
+PomeHLE::objc64: UIImage imageWithContentsOfFile: /tmp/pomehle-arm64-firstgame-docs/CachedTextures/fx_plasmaball.png failed
+PomeHLE::objc64: NSBundle pathForResource: "fx_plasmaball" ofType: "png" -> /tmp/fr_inspect/Payload/Fieldrunners.app/fx_plasmaball.png
+PomeHLE::objc64: UIImage imageWithContentsOfFile: /tmp/fr_inspect/Payload/Fieldrunners.app/fx_plasmaball.png -> 64x64
+PomeHLE::objc64: UIImage CGImage receiver=0x6002896f0 class=Some("UIImage")
+PomeHLE::objc64: UIImage imageWithCGImage: source=0x600289700
+PomeHLE::arm64_session: performSelector:onThread: initWithData: receiver=0x100304328
+[gles-tex] id=61 64x64 format=0x1908 type=0x1401 ptr=0x805e1ce00 nonzero=4096 colors=913
+PomeHLE::objc64: NSBundle pathForResource: "projectile_missile" ofType: "projectile" -> /tmp/fr_inspect/Payload/Fieldrunners.app/projectile_missile.projectile
+PomeHLE::objc64: CXMLDocument parsed 1 nodes
+PomeHLE::objc64: NSBundle pathForResource: "projectile_missile" ofType: "asc" -> /tmp/fr_inspect/Payload/Fieldrunners.app/projectile_missile.asc
+PomeHLE::objc64: NSString stringWithContentsOfFile: /tmp/fr_inspect/Payload/Fieldrunners.app/projectile_missile.asc -> 413 bytes
+PomeHLE::objc64: NSBundle pathForResource: "projectile_missile_00000" ofType: "png" -> /tmp/fr_inspect/Payload/Fieldrunners.app/projectile_missile_00000.png
+PomeHLE::objc64: NSFileManager fileAttributesAtPath: /tmp/fr_inspect/Payload/Fieldrunners.app/projectile_missile_00000.png size=11545
+initTextureFromFile: file=0x60028c3b0 name="projectile_missile_00000.png"
+PomeHLE::objc64: UIImage imageWithContentsOfFile: /tmp/pomehle-arm64-firstgame-docs/CachedTextures/projectile_missile_00000.png failed
+PomeHLE::objc64: NSBundle pathForResource: "projectile_missile_00000" ofType: "png" -> /tmp/fr_inspect/Payload/Fieldrunners.app/projectile_missile_00000.png
+PomeHLE::objc64: UIImage imageWithContentsOfFile: /tmp/fr_inspect/Payload/Fieldrunners.app/projectile_missile_00000.png -> 256x128
+PomeHLE::objc64: UIImage CGImage receiver=0x60028c7b0 class=Some("UIImage")
+PomeHLE::objc64: UIImage imageWithCGImage: source=0x60028c7c0
+PomeHLE::arm64_session: performSelector:onThread: initWithData: receiver=0x100304328
+[gles-tex] id=62 256x128 format=0x1908 type=0x1401 ptr=0x805e28e00 nonzero=32768 colors=128
+PomeHLE::objc64: NSBundle pathForResource: "projectile_lightning" ofType: "projectile" -> /tmp/fr_inspect/Payload/Fieldrunners.app/projectile_lightning.projectile
+PomeHLE::objc64: CXMLDocument parsed 1 nodes
+initTextureFromFile: file=0x60028d290 name="projectile_lightning.png"
+PomeHLE::objc64: UIImage imageWithContentsOfFile: /tmp/pomehle-arm64-firstgame-docs/CachedTextures/projectile_lightning.png failed
+PomeHLE::objc64: NSBundle pathForResource: "projectile_lightning" ofType: "png" -> /tmp/fr_inspect/Payload/Fieldrunners.app/projectile_lightning.png
+PomeHLE::objc64: UIImage imageWithContentsOfFile: /tmp/fr_inspect/Payload/Fieldrunners.app/projectile_lightning.png -> 128x32
+PomeHLE::objc64: UIImage CGImage receiver=0x60028f400 class=Some("UIImage")
+PomeHLE::objc64: UIImage imageWithCGImage: source=0x60028f410
+PomeHLE::arm64_session: performSelector:onThread: initWithData: receiver=0x100304328
+[gles-tex] id=63 128x32 format=0x1908 type=0x1401 ptr=0x805e49e00 nonzero=3552 colors=57
+PomeHLE::objc64: NSBundle pathForResource: "projectile_goo" ofType: "projectile" -> /tmp/fr_inspect/Payload/Fieldrunners.app/projectile_goo.projectile
+PomeHLE::objc64: CXMLDocument parsed 5 nodes
+PomeHLE::objc64: NSBundle pathForResource: "projectile_goo" ofType: "asc" -> /tmp/fr_inspect/Payload/Fieldrunners.app/projectile_goo.asc
+PomeHLE::objc64: NSString stringWithContentsOfFile: /tmp/fr_inspect/Payload/Fieldrunners.app/projectile_goo.asc -> 655 bytes
+PomeHLE::objc64: NSBundle pathForResource: "projectile_goo_00000" ofType: "png" -> /tmp/fr_inspect/Payload/Fieldrunners.app/projectile_goo_00000.png
+PomeHLE::objc64: NSFileManager fileAttributesAtPath: /tmp/fr_inspect/Payload/Fieldrunners.app/projectile_goo_00000.png size=12408
+initTextureFromFile: file=0x600291c80 name="projectile_goo_00000.png"
+PomeHLE::objc64: UIImage imageWithContentsOfFile: /tmp/pomehle-arm64-firstgame-docs/CachedTextures/projectile_goo_00000.png failed
+PomeHLE::objc64: NSBundle pathForResource: "projectile_goo_00000" ofType: "png" -> /tmp/fr_inspect/Payload/Fieldrunners.app/projectile_goo_00000.png
+PomeHLE::objc64: UIImage imageWithContentsOfFile: /tmp/fr_inspect/Payload/Fieldrunners.app/projectile_goo_00000.png -> 256x512
+PomeHLE::objc64: UIImage CGImage receiver=0x600292080 class=Some("UIImage")
+PomeHLE::objc64: UIImage imageWithCGImage: source=0x600292090
+PomeHLE::arm64_session: performSelector:onThread: initWithData: receiver=0x100304328
+[gles-tex] id=64 256x512 format=0x1908 type=0x1401 ptr=0x805e6de00 nonzero=8938 colors=256
+PomeHLE::objc64: NSBundle pathForResource: "projectile_mortar" ofType: "projectile" -> /tmp/fr_inspect/Payload/Fieldrunners.app/projectile_mortar.projectile
+PomeHLE::objc64: CXMLDocument parsed 1 nodes
+PomeHLE::objc64: NSBundle pathForResource: "projectile_mortar" ofType: "asc" -> /tmp/fr_inspect/Payload/Fieldrunners.app/projectile_mortar.asc
+PomeHLE::objc64: NSString stringWithContentsOfFile: /tmp/fr_inspect/Payload/Fieldrunners.app/projectile_mortar.asc -> 465 bytes
+PomeHLE::objc64: NSBundle pathForResource: "projectile_mortar_00000" ofType: "png" -> /tmp/fr_inspect/Payload/Fieldrunners.app/projectile_mortar_00000.png
+PomeHLE::objc64: NSFileManager fileAttributesAtPath: /tmp/fr_inspect/Payload/Fieldrunners.app/projectile_mortar_00000.png size=16214
+initTextureFromFile: file=0x600296930 name="projectile_mortar_00000.png"
+PomeHLE::objc64: UIImage imageWithContentsOfFile: /tmp/pomehle-arm64-firstgame-docs/CachedTextures/projectile_mortar_00000.png failed
+PomeHLE::objc64: NSBundle pathForResource: "projectile_mortar_00000" ofType: "png" -> /tmp/fr_inspect/Payload/Fieldrunners.app/projectile_mortar_00000.png
+PomeHLE::objc64: UIImage imageWithContentsOfFile: /tmp/fr_inspect/Payload/Fieldrunners.app/projectile_mortar_00000.png -> 256x256
+PomeHLE::objc64: UIImage CGImage receiver=0x600296d30 class=Some("UIImage")
+PomeHLE::objc64: UIImage imageWithCGImage: source=0x600296d40
+PomeHLE::arm64_session: performSelector:onThread: initWithData: receiver=0x100304328
+[gles-tex] id=65 256x256 format=0x1908 type=0x1401 ptr=0x805efde00 nonzero=65536 colors=128
+PomeHLE::objc64: NSBundle pathForResource: "projectile_mortar_00001" ofType: "png" -> /tmp/fr_inspect/Payload/Fieldrunners.app/projectile_mortar_00001.png
+PomeHLE::objc64: NSFileManager fileAttributesAtPath: /tmp/fr_inspect/Payload/Fieldrunners.app/projectile_mortar_00001.png size=11635
+initTextureFromFile: file=0x600297310 name="projectile_mortar_00001.png"
+PomeHLE::objc64: UIImage imageWithContentsOfFile: /tmp/pomehle-arm64-firstgame-docs/CachedTextures/projectile_mortar_00001.png failed
+PomeHLE::objc64: NSBundle pathForResource: "projectile_mortar_00001" ofType: "png" -> /tmp/fr_inspect/Payload/Fieldrunners.app/projectile_mortar_00001.png
+PomeHLE::objc64: UIImage imageWithContentsOfFile: /tmp/fr_inspect/Payload/Fieldrunners.app/projectile_mortar_00001.png -> 256x256
+PomeHLE::objc64: UIImage CGImage receiver=0x600297710 class=Some("UIImage")
+PomeHLE::objc64: UIImage imageWithCGImage: source=0x600297720
+PomeHLE::arm64_session: performSelector:onThread: initWithData: receiver=0x100304328
+[gles-tex] id=66 256x256 format=0x1908 type=0x1401 ptr=0x805f4de00 nonzero=65536 colors=128
+PomeHLE::objc64: NSBundle pathForResource: "projectile_flame" ofType: "projectile" -> /tmp/fr_inspect/Payload/Fieldrunners.app/projectile_flame.projectile
+PomeHLE::objc64: CXMLDocument parsed 5 nodes
+PomeHLE::objc64: NSBundle pathForResource: "projectile_buckshot" ofType: "projectile" -> /tmp/fr_inspect/Payload/Fieldrunners.app/projectile_buckshot.projectile
+PomeHLE::objc64: CXMLDocument parsed 5 nodes
+PomeHLE::objc64: NSBundle pathForResource: "projectile_plasma" ofType: "projectile" -> /tmp/fr_inspect/Payload/Fieldrunners.app/projectile_plasma.projectile
+PomeHLE::objc64: CXMLDocument parsed 1 nodes
+PomeHLE::objc64: NSBundle pathForResource: "projectile_plasma" ofType: "asc" -> /tmp/fr_inspect/Payload/Fieldrunners.app/projectile_plasma.asc
+PomeHLE::objc64: NSString stringWithContentsOfFile: /tmp/fr_inspect/Payload/Fieldrunners.app/projectile_plasma.asc -> 450 bytes
+PomeHLE::objc64: NSBundle pathForResource: "projectile_plasma_00000" ofType: "png" -> /tmp/fr_inspect/Payload/Fieldrunners.app/projectile_plasma_00000.png
+PomeHLE::objc64: NSFileManager fileAttributesAtPath: /tmp/fr_inspect/Payload/Fieldrunners.app/projectile_plasma_00000.png size=36882
+initTextureFromFile: file=0x60029e6d0 name="projectile_plasma_00000.png"
+PomeHLE::objc64: UIImage imageWithContentsOfFile: /tmp/pomehle-arm64-firstgame-docs/CachedTextures/projectile_plasma_00000.png failed
+PomeHLE::objc64: NSBundle pathForResource: "projectile_plasma_00000" ofType: "png" -> /tmp/fr_inspect/Payload/Fieldrunners.app/projectile_plasma_00000.png
+PomeHLE::objc64: UIImage imageWithContentsOfFile: /tmp/fr_inspect/Payload/Fieldrunners.app/projectile_plasma_00000.png -> 64x512
+PomeHLE::objc64: UIImage CGImage receiver=0x60029ead0 class=Some("UIImage")
+PomeHLE::objc64: UIImage imageWithCGImage: source=0x60029eae0
+PomeHLE::arm64_session: performSelector:onThread: initWithData: receiver=0x100304328
+[gles-tex] id=67 64x512 format=0x1908 type=0x1401 ptr=0x805f95e00 nonzero=9226 colors=7278
+PomeHLE::objc64: NSBundle pathForResource: "projectile_plasma_special" ofType: "projectile" -> /tmp/fr_inspect/Payload/Fieldrunners.app/projectile_plasma_special.projectile
+PomeHLE::objc64: CXMLDocument parsed 1 nodes
+PomeHLE::objc64: NSBundle pathForResource: "projectile_plasma_special" ofType: "asc" -> /tmp/fr_inspect/Payload/Fieldrunners.app/projectile_plasma_special.asc
+PomeHLE::objc64: NSString stringWithContentsOfFile: /tmp/fr_inspect/Payload/Fieldrunners.app/projectile_plasma_special.asc -> 491 bytes
+PomeHLE::objc64: NSBundle pathForResource: "projectile_plasma_special_00000" ofType: "png" -> /tmp/fr_inspect/Payload/Fieldrunners.app/projectile_plasma_special_00000.png
+PomeHLE::objc64: NSFileManager fileAttributesAtPath: /tmp/fr_inspect/Payload/Fieldrunners.app/projectile_plasma_special_00000.png size=40448
+initTextureFromFile: file=0x6002a28c0 name="projectile_plasma_special_00000.png"
+PomeHLE::objc64: UIImage imageWithContentsOfFile: /tmp/pomehle-arm64-firstgame-docs/CachedTextures/projectile_plasma_special_00000.png failed
+PomeHLE::objc64: NSBundle pathForResource: "projectile_plasma_special_00000" ofType: "png" -> /tmp/fr_inspect/Payload/Fieldrunners.app/projectile_plasma_special_00000.png
+PomeHLE::objc64: UIImage imageWithContentsOfFile: /tmp/fr_inspect/Payload/Fieldrunners.app/projectile_plasma_special_00000.png -> 64x512
+PomeHLE::objc64: UIImage CGImage receiver=0x6002a2cf0 class=Some("UIImage")
+PomeHLE::objc64: UIImage imageWithCGImage: source=0x6002a2d00
+PomeHLE::arm64_session: performSelector:onThread: initWithData: receiver=0x100304328
+[gles-tex] id=68 64x512 format=0x1908 type=0x1401 ptr=0x805fbde00 nonzero=9960 colors=8198
+PomeHLE::objc64: NSBundle pathForResource: "projectile_lava" ofType: "projectile" -> /tmp/fr_inspect/Payload/Fieldrunners.app/projectile_lava.projectile
+PomeHLE::objc64: CXMLDocument parsed 5 nodes
+PomeHLE::objc64: NSBundle pathForResource: "tower_gatling" ofType: "tower" -> /tmp/fr_inspect/Payload/Fieldrunners.app/tower_gatling.tower
+PomeHLE::objc64: CXMLDocument parsed 5 nodes
+PomeHLE::objc64: NSBundle pathForResource: "tower_gatling" ofType: "asc" -> /tmp/fr_inspect/Payload/Fieldrunners.app/tower_gatling.asc
+PomeHLE::objc64: NSString stringWithContentsOfFile: /tmp/fr_inspect/Payload/Fieldrunners.app/tower_gatling.asc -> 3917 bytes
+PomeHLE::objc64: NSBundle pathForResource: "tower_gatling_00000" ofType: "png" -> /tmp/fr_inspect/Payload/Fieldrunners.app/tower_gatling_00000.png
+PomeHLE::objc64: NSFileManager fileAttributesAtPath: /tmp/fr_inspect/Payload/Fieldrunners.app/tower_gatling_00000.png size=277332
+initTextureFromFile: file=0x6002a9be0 name="tower_gatling_00000.png"
+PomeHLE::objc64: UIImage imageWithContentsOfFile: /tmp/pomehle-arm64-firstgame-docs/CachedTextures/tower_gatling_00000.png failed
+PomeHLE::objc64: NSBundle pathForResource: "tower_gatling_00000" ofType: "png" -> /tmp/fr_inspect/Payload/Fieldrunners.app/tower_gatling_00000.png
+PomeHLE::objc64: UIImage imageWithContentsOfFile: /tmp/fr_inspect/Payload/Fieldrunners.app/tower_gatling_00000.png -> 1024x1024
+PomeHLE::objc64: UIImage CGImage receiver=0x6002a9fe0 class=Some("UIImage")
+PomeHLE::objc64: UIImage imageWithCGImage: source=0x6002a9ff0
+PomeHLE::arm64_session: performSelector:onThread: initWithData: receiver=0x100304328
+[gles-tex] id=69 1024x1024 format=0x1908 type=0x1401 ptr=0x8060dde00 nonzero=1048576 colors=256
+PomeHLE::objc64: NSBundle pathForResource: "tower_gatling_00001" ofType: "png" -> /tmp/fr_inspect/Payload/Fieldrunners.app/tower_gatling_00001.png
+PomeHLE::objc64: NSFileManager fileAttributesAtPath: /tmp/fr_inspect/Payload/Fieldrunners.app/tower_gatling_00001.png size=261810
+initTextureFromFile: file=0x6002ac630 name="tower_gatling_00001.png"
+PomeHLE::objc64: UIImage imageWithContentsOfFile: /tmp/pomehle-arm64-firstgame-docs/CachedTextures/tower_gatling_00001.png failed
+PomeHLE::objc64: NSBundle pathForResource: "tower_gatling_00001" ofType: "png" -> /tmp/fr_inspect/Payload/Fieldrunners.app/tower_gatling_00001.png
+PomeHLE::objc64: UIImage imageWithContentsOfFile: /tmp/fr_inspect/Payload/Fieldrunners.app/tower_gatling_00001.png -> 1024x1024
+PomeHLE::objc64: UIImage CGImage receiver=0x6002aca30 class=Some("UIImage")
+PomeHLE::objc64: UIImage imageWithCGImage: source=0x6002aca40
+PomeHLE::arm64_session: performSelector:onThread: initWithData: receiver=0x100304328
+[gles-tex] id=70 1024x1024 format=0x1908 type=0x1401 ptr=0x8065dde00 nonzero=1048576 colors=256
+initTextureFromFile: file=0x6002a5930 name="icon_gatling_tower.png"
+PomeHLE::objc64: UIImage imageWithContentsOfFile: /tmp/pomehle-arm64-firstgame-docs/CachedTextures/icon_gatling_tower.png failed
+PomeHLE::objc64: NSBundle pathForResource: "icon_gatling_tower" ofType: "png" -> /tmp/fr_inspect/Payload/Fieldrunners.app/icon_gatling_tower.png
+PomeHLE::objc64: UIImage imageWithContentsOfFile: /tmp/fr_inspect/Payload/Fieldrunners.app/icon_gatling_tower.png -> 133x117
+PomeHLE::objc64: UIImage CGImage receiver=0x6002aeaf0 class=Some("UIImage")
+PomeHLE::objc64: UIImage imageWithCGImage: source=0x6002aeb00
+PomeHLE::arm64_session: performSelector:onThread: initWithData: receiver=0x100304328
+[gles-tex] id=71 256x128 format=0x1908 type=0x1401 ptr=0x8069e19d0 nonzero=21480 colors=6498
+initTextureFromFile: file=0x6002a5a00 name="icon_gatling_tower_disabled.png"
+PomeHLE::objc64: UIImage imageWithContentsOfFile: /tmp/pomehle-arm64-firstgame-docs/CachedTextures/icon_gatling_tower_disabled.png failed
+PomeHLE::objc64: NSBundle pathForResource: "icon_gatling_tower_disabled" ofType: "png" -> /tmp/fr_inspect/Payload/Fieldrunners.app/icon_gatling_tower_disabled.png
+PomeHLE::objc64: UIImage imageWithContentsOfFile: /tmp/fr_inspect/Payload/Fieldrunners.app/icon_gatling_tower_disabled.png -> 133x117
+PomeHLE::objc64: UIImage CGImage receiver=0x6002aee00 class=Some("UIImage")
+PomeHLE::objc64: UIImage imageWithCGImage: source=0x6002aee10
+PomeHLE::arm64_session: performSelector:onThread: initWithData: receiver=0x100304328
+[gles-tex] id=72 256x128 format=0x1908 type=0x1401 ptr=0x806a055a0 nonzero=21480 colors=5411
+PomeHLE::objc64: NSBundle pathForResource: "tower_goo" ofType: "tower" -> /tmp/fr_inspect/Payload/Fieldrunners.app/tower_goo.tower
+PomeHLE::objc64: CXMLDocument parsed 5 nodes
+PomeHLE::objc64: NSBundle pathForResource: "tower_goo" ofType: "asc" -> /tmp/fr_inspect/Payload/Fieldrunners.app/tower_goo.asc
+PomeHLE::objc64: NSString stringWithContentsOfFile: /tmp/fr_inspect/Payload/Fieldrunners.app/tower_goo.asc -> 2620 bytes
+PomeHLE::objc64: NSBundle pathForResource: "tower_goo_00000" ofType: "png" -> /tmp/fr_inspect/Payload/Fieldrunners.app/tower_goo_00000.png
+PomeHLE::objc64: NSFileManager fileAttributesAtPath: /tmp/fr_inspect/Payload/Fieldrunners.app/tower_goo_00000.png size=288787
+initTextureFromFile: file=0x6002b3e90 name="tower_goo_00000.png"
+PomeHLE::objc64: UIImage imageWithContentsOfFile: /tmp/pomehle-arm64-firstgame-docs/CachedTextures/tower_goo_00000.png failed
+PomeHLE::objc64: NSBundle pathForResource: "tower_goo_00000" ofType: "png" -> /tmp/fr_inspect/Payload/Fieldrunners.app/tower_goo_00000.png
+PomeHLE::objc64: UIImage imageWithContentsOfFile: /tmp/fr_inspect/Payload/Fieldrunners.app/tower_goo_00000.png -> 1024x1024
+PomeHLE::objc64: UIImage CGImage receiver=0x6002b4250 class=Some("UIImage")
+PomeHLE::objc64: UIImage imageWithCGImage: source=0x6002b4260
+PomeHLE::arm64_session: performSelector:onThread: initWithData: receiver=0x100304328
+[gles-tex] id=73 1024x1024 format=0x1908 type=0x1401 ptr=0x806b255a0 nonzero=1048576 colors=256
+PomeHLE::objc64: NSBundle pathForResource: "tower_goo_00001" ofType: "png" -> /tmp/fr_inspect/Payload/Fieldrunners.app/tower_goo_00001.png
+PomeHLE::objc64: NSFileManager fileAttributesAtPath: /tmp/fr_inspect/Payload/Fieldrunners.app/tower_goo_00001.png size=49641
+initTextureFromFile: file=0x6002b6700 name="tower_goo_00001.png"
+PomeHLE::objc64: UIImage imageWithContentsOfFile: /tmp/pomehle-arm64-firstgame-docs/CachedTextures/tower_goo_00001.png failed
+PomeHLE::objc64: NSBundle pathForResource: "tower_goo_00001" ofType: "png" -> /tmp/fr_inspect/Payload/Fieldrunners.app/tower_goo_00001.png
+PomeHLE::objc64: UIImage imageWithContentsOfFile: /tmp/fr_inspect/Payload/Fieldrunners.app/tower_goo_00001.png -> 256x1024
+PomeHLE::objc64: UIImage CGImage receiver=0x6002b6ac0 class=Some("UIImage")
+PomeHLE::objc64: UIImage imageWithCGImage: source=0x6002b6ad0
+PomeHLE::arm64_session: performSelector:onThread: initWithData: receiver=0x100304328
+[gles-tex] id=74 256x1024 format=0x1908 type=0x1401 ptr=0x806f655a0 nonzero=262144 colors=256
+initTextureFromFile: file=0x6002af450 name="icon_goo_tower.png"
+PomeHLE::objc64: UIImage imageWithContentsOfFile: /tmp/pomehle-arm64-firstgame-docs/CachedTextures/icon_goo_tower.png failed
+PomeHLE::objc64: NSBundle pathForResource: "icon_goo_tower" ofType: "png" -> /tmp/fr_inspect/Payload/Fieldrunners.app/icon_goo_tower.png
+PomeHLE::objc64: UIImage imageWithContentsOfFile: /tmp/fr_inspect/Payload/Fieldrunners.app/icon_goo_tower.png -> 133x117
+PomeHLE::objc64: UIImage CGImage receiver=0x6002b7270 class=Some("UIImage")
+PomeHLE::objc64: UIImage imageWithCGImage: source=0x6002b7280
+PomeHLE::arm64_session: performSelector:onThread: initWithData: receiver=0x100304328
+[gles-tex] id=75 256x128 format=0x1908 type=0x1401 ptr=0x807069170 nonzero=22316 colors=6517
+initTextureFromFile: file=0x6002af520 name="icon_goo_tower_disabled.png"
+PomeHLE::objc64: UIImage imageWithContentsOfFile: /tmp/pomehle-arm64-firstgame-docs/CachedTextures/icon_goo_tower_disabled.png failed
+PomeHLE::objc64: NSBundle pathForResource: "icon_goo_tower_disabled" ofType: "png" -> /tmp/fr_inspect/Payload/Fieldrunners.app/icon_goo_tower_disabled.png
+PomeHLE::objc64: UIImage imageWithContentsOfFile: /tmp/fr_inspect/Payload/Fieldrunners.app/icon_goo_tower_disabled.png -> 133x117
+PomeHLE::objc64: UIImage CGImage receiver=0x6002b7560 class=Some("UIImage")
+PomeHLE::objc64: UIImage imageWithCGImage: source=0x6002b7570
+PomeHLE::arm64_session: performSelector:onThread: initWithData: receiver=0x100304328
+[gles-tex] id=76 256x128 format=0x1908 type=0x1401 ptr=0x80708cd40 nonzero=22316 colors=5556
+PomeHLE::objc64: NSBundle pathForResource: "tower_missile" ofType: "tower" -> /tmp/fr_inspect/Payload/Fieldrunners.app/tower_missile.tower
+PomeHLE::objc64: CXMLDocument parsed 5 nodes
+PomeHLE::objc64: NSBundle pathForResource: "tower_missile" ofType: "asc" -> /tmp/fr_inspect/Payload/Fieldrunners.app/tower_missile.asc
+PomeHLE::objc64: NSString stringWithContentsOfFile: /tmp/fr_inspect/Payload/Fieldrunners.app/tower_missile.asc -> 2503 bytes
+PomeHLE::objc64: NSBundle pathForResource: "tower_missile_00000" ofType: "png" -> /tmp/fr_inspect/Payload/Fieldrunners.app/tower_missile_00000.png
+PomeHLE::objc64: NSFileManager fileAttributesAtPath: /tmp/fr_inspect/Payload/Fieldrunners.app/tower_missile_00000.png size=191808
+initTextureFromFile: file=0x6002be560 name="tower_missile_00000.png"
+PomeHLE::objc64: UIImage imageWithContentsOfFile: /tmp/pomehle-arm64-firstgame-docs/CachedTextures/tower_missile_00000.png failed
+PomeHLE::objc64: NSBundle pathForResource: "tower_missile_00000" ofType: "png" -> /tmp/fr_inspect/Payload/Fieldrunners.app/tower_missile_00000.png
+PomeHLE::objc64: UIImage imageWithContentsOfFile: /tmp/fr_inspect/Payload/Fieldrunners.app/tower_missile_00000.png -> 1024x1024
+PomeHLE::objc64: UIImage CGImage receiver=0x6002be960 class=Some("UIImage")
+PomeHLE::objc64: UIImage imageWithCGImage: source=0x6002be970
+PomeHLE::arm64_session: performSelector:onThread: initWithData: receiver=0x100304328
+[gles-tex] id=77 1024x1024 format=0x1908 type=0x1401 ptr=0x8071acd40 nonzero=1048576 colors=256
+initTextureFromFile: file=0x6002b7ca0 name="icon_missile_tower.png"
+PomeHLE::objc64: UIImage imageWithContentsOfFile: /tmp/pomehle-arm64-firstgame-docs/CachedTextures/icon_missile_tower.png failed
+PomeHLE::objc64: NSBundle pathForResource: "icon_missile_tower" ofType: "png" -> /tmp/fr_inspect/Payload/Fieldrunners.app/icon_missile_tower.png
+PomeHLE::objc64: UIImage imageWithContentsOfFile: /tmp/fr_inspect/Payload/Fieldrunners.app/icon_missile_tower.png -> 133x117
+PomeHLE::objc64: UIImage CGImage receiver=0x6002c1530 class=Some("UIImage")
+PomeHLE::objc64: UIImage imageWithCGImage: source=0x6002c1540
+PomeHLE::arm64_session: performSelector:onThread: initWithData: receiver=0x100304328
+[gles-tex] id=78 256x128 format=0x1908 type=0x1401 ptr=0x8075b0910 nonzero=22316 colors=6460
+initTextureFromFile: file=0x6002b7d70 name="icon_missile_tower_disabled.png"
+PomeHLE::objc64: UIImage imageWithContentsOfFile: /tmp/pomehle-arm64-firstgame-docs/CachedTextures/icon_missile_tower_disabled.png failed
+PomeHLE::objc64: NSBundle pathForResource: "icon_missile_tower_disabled" ofType: "png" -> /tmp/fr_inspect/Payload/Fieldrunners.app/icon_missile_tower_disabled.png
+PomeHLE::objc64: UIImage imageWithContentsOfFile: /tmp/fr_inspect/Payload/Fieldrunners.app/icon_missile_tower_disabled.png -> 133x117
+PomeHLE::objc64: UIImage CGImage receiver=0x6002c1840 class=Some("UIImage")
+PomeHLE::objc64: UIImage imageWithCGImage: source=0x6002c1850
+PomeHLE::arm64_session: performSelector:onThread: initWithData: receiver=0x100304328
+[gles-tex] id=79 256x128 format=0x1908 type=0x1401 ptr=0x8075d44e0 nonzero=22316 colors=5519
+PomeHLE::objc64: NSBundle pathForResource: "tower_lightning" ofType: "tower" -> /tmp/fr_inspect/Payload/Fieldrunners.app/tower_lightning.tower
+PomeHLE::objc64: CXMLDocument parsed 5 nodes
+PomeHLE::objc64: NSBundle pathForResource: "tower_lightning" ofType: "asc" -> /tmp/fr_inspect/Payload/Fieldrunners.app/tower_lightning.asc
+PomeHLE::objc64: NSString stringWithContentsOfFile: /tmp/fr_inspect/Payload/Fieldrunners.app/tower_lightning.asc -> 442 bytes
+PomeHLE::objc64: NSBundle pathForResource: "tower_lightning_00000" ofType: "png" -> /tmp/fr_inspect/Payload/Fieldrunners.app/tower_lightning_00000.png
+PomeHLE::objc64: NSFileManager fileAttributesAtPath: /tmp/fr_inspect/Payload/Fieldrunners.app/tower_lightning_00000.png size=24530
+initTextureFromFile: file=0x6002c5af0 name="tower_lightning_00000.png"
+PomeHLE::objc64: UIImage imageWithContentsOfFile: /tmp/pomehle-arm64-firstgame-docs/CachedTextures/tower_lightning_00000.png failed
+PomeHLE::objc64: NSBundle pathForResource: "tower_lightning_00000" ofType: "png" -> /tmp/fr_inspect/Payload/Fieldrunners.app/tower_lightning_00000.png
+PomeHLE::objc64: UIImage imageWithContentsOfFile: /tmp/fr_inspect/Payload/Fieldrunners.app/tower_lightning_00000.png -> 128x1024
+PomeHLE::objc64: UIImage CGImage receiver=0x6002c5ef0 class=Some("UIImage")
+PomeHLE::objc64: UIImage imageWithCGImage: source=0x6002c5f00
+PomeHLE::arm64_session: performSelector:onThread: initWithData: receiver=0x100304328
+[gles-tex] id=80 128x1024 format=0x1908 type=0x1401 ptr=0x8076144e0 nonzero=131072 colors=256
+initTextureFromFile: file=0x6002c1ec0 name="icon_lightning_tower.png"
+PomeHLE::objc64: UIImage imageWithContentsOfFile: /tmp/pomehle-arm64-firstgame-docs/CachedTextures/icon_lightning_tower.png failed
+PomeHLE::objc64: NSBundle pathForResource: "icon_lightning_tower" ofType: "png" -> /tmp/fr_inspect/Payload/Fieldrunners.app/icon_lightning_tower.png
+PomeHLE::objc64: UIImage imageWithContentsOfFile: /tmp/fr_inspect/Payload/Fieldrunners.app/icon_lightning_tower.png -> 133x117
+PomeHLE::objc64: UIImage CGImage receiver=0x6002c6970 class=Some("UIImage")
+PomeHLE::objc64: UIImage imageWithCGImage: source=0x6002c6980
+PomeHLE::arm64_session: performSelector:onThread: initWithData: receiver=0x100304328
+[gles-tex] id=81 256x128 format=0x1908 type=0x1401 ptr=0x8076980b0 nonzero=22316 colors=6392
+initTextureFromFile: file=0x6002c1f90 name="icon_lightning_tower_disabled.png"
+PomeHLE::objc64: UIImage imageWithContentsOfFile: /tmp/pomehle-arm64-firstgame-docs/CachedTextures/icon_lightning_tower_disabled.png failed
+PomeHLE::objc64: NSBundle pathForResource: "icon_lightning_tower_disabled" ofType: "png" -> /tmp/fr_inspect/Payload/Fieldrunners.app/icon_lightning_tower_disabled.png
+PomeHLE::objc64: UIImage imageWithContentsOfFile: /tmp/fr_inspect/Payload/Fieldrunners.app/icon_lightning_tower_disabled.png -> 133x117
+PomeHLE::objc64: UIImage CGImage receiver=0x6002c6c80 class=Some("UIImage")
+PomeHLE::objc64: UIImage imageWithCGImage: source=0x6002c6c90
+PomeHLE::arm64_session: performSelector:onThread: initWithData: receiver=0x100304328
+[gles-tex] id=82 256x128 format=0x1908 type=0x1401 ptr=0x8076bbc80 nonzero=22316 colors=5409
+PomeHLE::objc64: NSBundle pathForResource: "game_hud_wide" ofType: "form" -> /tmp/fr_inspect/Payload/Fieldrunners.app/game_hud_wide.form
+PomeHLE::objc64: CXMLDocument parsed 26 nodes
+initTextureFromFile: file=0x6002dfb70 name="hud_configure.png"
+PomeHLE::objc64: UIImage imageWithContentsOfFile: /tmp/pomehle-arm64-firstgame-docs/CachedTextures/hud_configure.png failed
+PomeHLE::objc64: NSBundle pathForResource: "hud_configure" ofType: "png" -> /tmp/fr_inspect/Payload/Fieldrunners.app/hud_configure.png
+PomeHLE::objc64: UIImage imageWithContentsOfFile: /tmp/fr_inspect/Payload/Fieldrunners.app/hud_configure.png -> 128x128
+PomeHLE::objc64: UIImage CGImage receiver=0x6002e2d70 class=Some("UIImage")
+PomeHLE::objc64: UIImage imageWithCGImage: source=0x6002e2d80
+PomeHLE::arm64_session: performSelector:onThread: initWithData: receiver=0x100304328
+[gles-tex] id=83 128x128 format=0x1908 type=0x1401 ptr=0x8076dfc80 nonzero=14940 colors=8078
+initTextureFromFile: file=0x6002e3100 name="hud_pause.png"
+PomeHLE::objc64: UIImage imageWithContentsOfFile: /tmp/pomehle-arm64-firstgame-docs/CachedTextures/hud_pause.png failed
+PomeHLE::objc64: NSBundle pathForResource: "hud_pause" ofType: "png" -> /tmp/fr_inspect/Payload/Fieldrunners.app/hud_pause.png
+PomeHLE::objc64: UIImage imageWithContentsOfFile: /tmp/fr_inspect/Payload/Fieldrunners.app/hud_pause.png -> 128x128
+PomeHLE::objc64: UIImage CGImage receiver=0x6002e6510 class=Some("UIImage")
+PomeHLE::objc64: UIImage imageWithCGImage: source=0x6002e6520
+PomeHLE::arm64_session: performSelector:onThread: initWithData: receiver=0x100304328
+[gles-tex] id=84 128x128 format=0x1908 type=0x1401 ptr=0x8076f3c80 nonzero=6151 colors=3224
+initTextureFromFile: file=0x6002e3f60 name="hud_pause.png"
+initTextureFromFile: file=0x6002e4e00 name="hud_play.png"
+PomeHLE::objc64: UIImage imageWithContentsOfFile: /tmp/pomehle-arm64-firstgame-docs/CachedTextures/hud_play.png failed
+PomeHLE::objc64: NSBundle pathForResource: "hud_play" ofType: "png" -> /tmp/fr_inspect/Payload/Fieldrunners.app/hud_play.png
+PomeHLE::objc64: UIImage imageWithContentsOfFile: /tmp/fr_inspect/Payload/Fieldrunners.app/hud_play.png -> 128x128
+PomeHLE::objc64: UIImage CGImage receiver=0x6002e67d0 class=Some("UIImage")
+PomeHLE::objc64: UIImage imageWithCGImage: source=0x6002e67e0
+PomeHLE::arm64_session: performSelector:onThread: initWithData: receiver=0x100304328
+[gles-tex] id=85 128x128 format=0x1908 type=0x1401 ptr=0x807707c80 nonzero=4339 colors=1977
+initTextureFromFile: file=0x6002e7770 name="icon_sell.png"
+PomeHLE::objc64: UIImage imageWithContentsOfFile: /tmp/pomehle-arm64-firstgame-docs/CachedTextures/icon_sell.png failed
+PomeHLE::objc64: NSBundle pathForResource: "icon_sell" ofType: "png" -> /tmp/fr_inspect/Payload/Fieldrunners.app/icon_sell.png
+PomeHLE::objc64: UIImage imageWithContentsOfFile: /tmp/fr_inspect/Payload/Fieldrunners.app/icon_sell.png -> 133x117
+PomeHLE::objc64: UIImage CGImage receiver=0x6002eae00 class=Some("UIImage")
+PomeHLE::objc64: UIImage imageWithCGImage: source=0x6002eae10
+PomeHLE::arm64_session: performSelector:onThread: initWithData: receiver=0x100304328
+[gles-tex] id=86 256x128 format=0x1908 type=0x1401 ptr=0x80771b850 nonzero=22856 colors=6384
+initTextureFromFile: file=0x6002eb1b0 name="icon_upgrade.png"
+PomeHLE::objc64: UIImage imageWithContentsOfFile: /tmp/pomehle-arm64-firstgame-docs/CachedTextures/icon_upgrade.png failed
+PomeHLE::objc64: NSBundle pathForResource: "icon_upgrade" ofType: "png" -> /tmp/fr_inspect/Payload/Fieldrunners.app/icon_upgrade.png
+PomeHLE::objc64: UIImage imageWithContentsOfFile: /tmp/fr_inspect/Payload/Fieldrunners.app/icon_upgrade.png -> 133x117
+PomeHLE::objc64: UIImage CGImage receiver=0x6002eea10 class=Some("UIImage")
+PomeHLE::objc64: UIImage imageWithCGImage: source=0x6002eea20
+PomeHLE::arm64_session: performSelector:onThread: initWithData: receiver=0x100304328
+[gles-tex] id=87 256x128 format=0x1908 type=0x1401 ptr=0x80773f420 nonzero=22276 colors=5933
+initTextureFromFile: file=0x6002ecdb0 name="icon_upgrade_disabled.png"
+PomeHLE::objc64: UIImage imageWithContentsOfFile: /tmp/pomehle-arm64-firstgame-docs/CachedTextures/icon_upgrade_disabled.png failed
+PomeHLE::objc64: NSBundle pathForResource: "icon_upgrade_disabled" ofType: "png" -> /tmp/fr_inspect/Payload/Fieldrunners.app/icon_upgrade_disabled.png
+PomeHLE::objc64: UIImage imageWithContentsOfFile: /tmp/fr_inspect/Payload/Fieldrunners.app/icon_upgrade_disabled.png -> 133x117
+PomeHLE::objc64: UIImage CGImage receiver=0x6002eed00 class=Some("UIImage")
+PomeHLE::objc64: UIImage imageWithCGImage: source=0x6002eed10
+PomeHLE::arm64_session: performSelector:onThread: initWithData: receiver=0x100304328
+[gles-tex] id=88 256x128 format=0x1908 type=0x1401 ptr=0x807762ff0 nonzero=22316 colors=5044
+initTextureFromFile: file=0x6002ef070 name="hud_fast_forward.png"
+PomeHLE::objc64: UIImage imageWithContentsOfFile: /tmp/pomehle-arm64-firstgame-docs/CachedTextures/hud_fast_forward.png failed
+PomeHLE::objc64: NSBundle pathForResource: "hud_fast_forward" ofType: "png" -> /tmp/fr_inspect/Payload/Fieldrunners.app/hud_fast_forward.png
+PomeHLE::objc64: UIImage imageWithContentsOfFile: /tmp/fr_inspect/Payload/Fieldrunners.app/hud_fast_forward.png -> 128x128
+PomeHLE::objc64: UIImage CGImage receiver=0x6002f1840 class=Some("UIImage")
+PomeHLE::objc64: UIImage imageWithCGImage: source=0x6002f1850
+PomeHLE::arm64_session: performSelector:onThread: initWithData: receiver=0x100304328
+[gles-tex] id=89 128x128 format=0x1908 type=0x1401 ptr=0x807786ff0 nonzero=6689 colors=3107
+initTextureFromFile: file=0x6002ef230 name="hud_fast_forward_onglow.png"
+PomeHLE::objc64: UIImage imageWithContentsOfFile: /tmp/pomehle-arm64-firstgame-docs/CachedTextures/hud_fast_forward_onglow.png failed
+PomeHLE::objc64: NSBundle pathForResource: "hud_fast_forward_onglow" ofType: "png" -> /tmp/fr_inspect/Payload/Fieldrunners.app/hud_fast_forward_onglow.png
+PomeHLE::objc64: UIImage imageWithContentsOfFile: /tmp/fr_inspect/Payload/Fieldrunners.app/hud_fast_forward_onglow.png -> 128x128
+PomeHLE::objc64: UIImage CGImage receiver=0x6002f1b30 class=Some("UIImage")
+PomeHLE::objc64: UIImage imageWithCGImage: source=0x6002f1b40
+PomeHLE::arm64_session: performSelector:onThread: initWithData: receiver=0x100304328
+[gles-tex] id=90 128x128 format=0x1908 type=0x1401 ptr=0x80779aff0 nonzero=15848 colors=5291
+initTextureFromFile: file=0x6002f00e0 name="hud_fast_forward_on.png"
+PomeHLE::objc64: UIImage imageWithContentsOfFile: /tmp/pomehle-arm64-firstgame-docs/CachedTextures/hud_fast_forward_on.png failed
+PomeHLE::objc64: NSBundle pathForResource: "hud_fast_forward_on" ofType: "png" -> /tmp/fr_inspect/Payload/Fieldrunners.app/hud_fast_forward_on.png
+PomeHLE::objc64: UIImage imageWithContentsOfFile: /tmp/fr_inspect/Payload/Fieldrunners.app/hud_fast_forward_on.png -> 128x128
+PomeHLE::objc64: UIImage CGImage receiver=0x6002f1e20 class=Some("UIImage")
+PomeHLE::objc64: UIImage imageWithCGImage: source=0x6002f1e30
+PomeHLE::arm64_session: performSelector:onThread: initWithData: receiver=0x100304328
+[gles-tex] id=91 128x128 format=0x1908 type=0x1401 ptr=0x8077aeff0 nonzero=6689 colors=3107
+initTextureFromFile: file=0x6002f2180 name="button_selection_credits.png"
+initTextureFromFile: file=0x6002f4a20 name="hud_text_bubble.jpg"
+PomeHLE::objc64: UIImage imageWithContentsOfFile: /tmp/pomehle-arm64-firstgame-docs/CachedTextures/hud_text_bubble.png failed
+PomeHLE::objc64: NSBundle pathForResource: "hud_text_bubble" ofType: "jpg" -> /tmp/fr_inspect/Payload/Fieldrunners.app/hud_text_bubble.jpg
+PomeHLE::objc64: UIImage imageWithContentsOfFile: /tmp/fr_inspect/Payload/Fieldrunners.app/hud_text_bubble.jpg -> 960x540
+PomeHLE::objc64: UIImage CGImage receiver=0x6002f5c50 class=Some("UIImage")
+PomeHLE::objc64: UIImage imageWithCGImage: source=0x6002f5c60
+PomeHLE::arm64_session: performSelector:onThread: initWithData: receiver=0x100304328
+[gles-tex] id=92 1024x1024 format=0x1908 type=0x1401 ptr=0x80783d8f0 nonzero=1048576 colors=72285
+initTextureFromFile: file=0x6002f6420 name="achievement_box.png"
+PomeHLE::objc64: UIImage imageWithContentsOfFile: /tmp/pomehle-arm64-firstgame-docs/CachedTextures/achievement_box.png failed
+PomeHLE::objc64: NSBundle pathForResource: "achievement_box" ofType: "png" -> /tmp/fr_inspect/Payload/Fieldrunners.app/achievement_box.png
+PomeHLE::objc64: UIImage imageWithContentsOfFile: /tmp/fr_inspect/Payload/Fieldrunners.app/achievement_box.png -> 728x200
+PomeHLE::objc64: UIImage CGImage receiver=0x6002f8f30 class=Some("UIImage")
+PomeHLE::objc64: UIImage imageWithCGImage: source=0x6002f8f40
+PomeHLE::arm64_session: performSelector:onThread: initWithData: receiver=0x100304328
+[gles-tex] id=93 1024x256 format=0x1908 type=0x1401 ptr=0x807c611b0 nonzero=250824 colors=16424
+initTextureFromFile: file=0x6002f9120 name="hud_money.png"
+PomeHLE::objc64: UIImage imageWithContentsOfFile: /tmp/pomehle-arm64-firstgame-docs/CachedTextures/hud_money.png failed
+PomeHLE::objc64: NSBundle pathForResource: "hud_money" ofType: "png" -> /tmp/fr_inspect/Payload/Fieldrunners.app/hud_money.png
+PomeHLE::objc64: UIImage imageWithContentsOfFile: /tmp/fr_inspect/Payload/Fieldrunners.app/hud_money.png -> 90x90
+PomeHLE::objc64: UIImage CGImage receiver=0x6002f99c0 class=Some("UIImage")
+PomeHLE::objc64: UIImage imageWithCGImage: source=0x6002f99d0
+PomeHLE::arm64_session: performSelector:onThread: initWithData: receiver=0x100304328
+[gles-tex] id=94 128x128 format=0x1908 type=0x1401 ptr=0x807d63160 nonzero=15772 colors=3893
+initTextureFromFile: file=0x6002f9b20 name="hud_health.png"
+PomeHLE::objc64: UIImage imageWithContentsOfFile: /tmp/pomehle-arm64-firstgame-docs/CachedTextures/hud_health.png failed
+PomeHLE::objc64: NSBundle pathForResource: "hud_health" ofType: "png" -> /tmp/fr_inspect/Payload/Fieldrunners.app/hud_health.png
+PomeHLE::objc64: UIImage imageWithContentsOfFile: /tmp/fr_inspect/Payload/Fieldrunners.app/hud_health.png -> 90x90
+PomeHLE::objc64: UIImage CGImage receiver=0x6002fa3c0 class=Some("UIImage")
+PomeHLE::objc64: UIImage imageWithCGImage: source=0x6002fa3d0
+PomeHLE::arm64_session: performSelector:onThread: initWithData: receiver=0x100304328
+[gles-tex] id=95 128x128 format=0x1908 type=0x1401 ptr=0x807d75110 nonzero=16236 colors=3654
+initTextureFromFile: file=0x6002fa530 name="hud_clock.png"
+PomeHLE::objc64: UIImage imageWithContentsOfFile: /tmp/pomehle-arm64-firstgame-docs/CachedTextures/hud_clock.png failed
+PomeHLE::objc64: NSBundle pathForResource: "hud_clock" ofType: "png" -> /tmp/fr_inspect/Payload/Fieldrunners.app/hud_clock.png
+PomeHLE::objc64: UIImage imageWithContentsOfFile: /tmp/fr_inspect/Payload/Fieldrunners.app/hud_clock.png -> 109x109
+PomeHLE::objc64: UIImage CGImage receiver=0x6002faf20 class=Some("UIImage")
+PomeHLE::objc64: UIImage imageWithCGImage: source=0x6002faf30
+PomeHLE::arm64_session: performSelector:onThread: initWithData: receiver=0x100304328
+[gles-tex] id=96 128x128 format=0x1908 type=0x1401 ptr=0x807d87ea0 nonzero=12611 colors=3615
+initTextureFromFile: file=0x6002fb060 name="text_victory.png"
+PomeHLE::objc64: UIImage imageWithContentsOfFile: /tmp/pomehle-arm64-firstgame-docs/CachedTextures/text_victory.png failed
+PomeHLE::objc64: NSBundle pathForResource: "text_victory" ofType: "png" -> /tmp/fr_inspect/Payload/Fieldrunners.app/text_victory.png
+PomeHLE::objc64: UIImage imageWithContentsOfFile: /tmp/fr_inspect/Payload/Fieldrunners.app/text_victory.png -> 310x52
+PomeHLE::objc64: UIImage CGImage receiver=0x6002fb5b0 class=Some("UIImage")
+PomeHLE::objc64: UIImage imageWithCGImage: source=0x6002fb5c0
+PomeHLE::arm64_session: performSelector:onThread: initWithData: receiver=0x100304328
+[gles-tex] id=97 512x64 format=0x1908 type=0x1401 ptr=0x807d9bda0 nonzero=11045 colors=64
+initTextureFromFile: file=0x6002fb6f0 name="text_defeat.png"
+PomeHLE::objc64: UIImage imageWithContentsOfFile: /tmp/pomehle-arm64-firstgame-docs/CachedTextures/text_defeat.png failed
+PomeHLE::objc64: NSBundle pathForResource: "text_defeat" ofType: "png" -> /tmp/fr_inspect/Payload/Fieldrunners.app/text_defeat.png
+PomeHLE::objc64: UIImage imageWithContentsOfFile: /tmp/fr_inspect/Payload/Fieldrunners.app/text_defeat.png -> 274x51
+PomeHLE::objc64: UIImage CGImage receiver=0x6002fbc30 class=Some("UIImage")
+PomeHLE::objc64: UIImage imageWithCGImage: source=0x6002fbc40
+PomeHLE::arm64_session: performSelector:onThread: initWithData: receiver=0x100304328
+[gles-tex] id=98 512x64 format=0x1908 type=0x1401 ptr=0x807dbf330 nonzero=11871 colors=64
+PomeHLE::objc64: objc_msgSend: unrecognized selector -drawInRect:withFont:lineBreakMode:alignment: on 0x6002fbcd0 (NSString)
+PomeHLE::arm64_session: performSelector:onThread: initWithData: receiver=0x100304328
+[gles-tex] id=99 64x64 format=0x1906 type=0x1401 ptr=0x0 nonzero=4096 colors=1
+PomeHLE::objc64: objc_msgSend: unrecognized selector -drawInRect:withFont:lineBreakMode:alignment: on 0x6002fbd80 (NSString)
+PomeHLE::arm64_session: performSelector:onThread: initWithData: receiver=0x100304328
+[gles-tex] id=100 64x64 format=0x1906 type=0x1401 ptr=0x0 nonzero=4096 colors=1
+PomeHLE::objc64: objc_msgSend: unrecognized selector -drawInRect:withFont:lineBreakMode:alignment: on 0x6002fbe30 (NSString)
+PomeHLE::arm64_session: performSelector:onThread: initWithData: receiver=0x100304328
+[gles-tex] id=101 64x64 format=0x1906 type=0x1401 ptr=0x0 nonzero=4096 colors=1
+PomeHLE::objc64: objc_msgSend: unrecognized selector -drawInRect:withFont:lineBreakMode:alignment: on 0x6002fbee0 (NSString)
+PomeHLE::arm64_session: performSelector:onThread: initWithData: receiver=0x100304328
+[gles-tex] id=102 64x64 format=0x1906 type=0x1401 ptr=0x0 nonzero=4096 colors=1
+PomeHLE::objc64: objc_msgSend: unrecognized selector -localizedStringForKey:value:table: on 0x600002ff0 (NSBundle)
+PomeHLE::objc64: objc_msgSend: unrecognized selector -drawInRect:withFont:lineBreakMode:alignment: on 0x6002fc100 (NSString)
+PomeHLE::arm64_session: performSelector:onThread: initWithData: receiver=0x100304328
+[gles-tex] id=103 128x64 format=0x1906 type=0x1401 ptr=0x0 nonzero=8192 colors=1
+PomeHLE::objc64: objc_msgSend: unrecognized selector -drawInRect:withFont:lineBreakMode:alignment: on 0x6002fc1b0 (NSString)
+PomeHLE::arm64_session: performSelector:onThread: initWithData: receiver=0x100304328
+[gles-tex] id=104 128x64 format=0x1906 type=0x1401 ptr=0x0 nonzero=8192 colors=1
+PomeHLE::objc64: objc_msgSend: unrecognized selector -drawInRect:withFont:lineBreakMode:alignment: on 0x6002fc260 (NSString)
+PomeHLE::arm64_session: performSelector:onThread: initWithData: receiver=0x100304328
+[gles-tex] id=105 256x64 format=0x1906 type=0x1401 ptr=0x0 nonzero=16384 colors=1
+[arm64-window] frame=180 fb=320x480 colors=5217 calls=32715 unknown=5 gl_state=Some(((0, 0, 320, 480), 2, [0.0, 0.0, 0.0, 0.0])) forms=("game_hud", "", "loading") timers=["object=0x60001a290 target=0x60001a280 selector=0x1001fcb6f(heartBeat) interval=1.000000 next=169.293554 repeats=true valid=true", "object=0x60001a3e0 target=0x600002ed0 selector=0x1001cf5ac(updateView) interval=0.007143 next=36.115655 repeats=true valid=false", "object=0x60001b490 target=0x600002ed0 selector=0x1001cf5ac(updateView) interval=0.007143 next=168.513323 repeats=true valid=true"] first_draw=Some("glDrawArrays(mode=0x5, first=0, count=4)") timer=Some("target=0x600002ed0 selector=0x1001cf5ac object=0x60001b490 repeats=true result=0x1") draws=104:2[254,9-297,38 a1.00] 105:2[120,9-201,38 a1.00] 103:2[21,9-64,38 a1.00] 99:1[200,457-219,485 a1.00] 53:1[0,391-67,480 a0.00] 82:1[277,403-319,480 a1.00] 51:1[0,267-320,480 a0.00] 75:1[215,403-257,480 a1.00] 54:1[299,376-320,419 a0.00] 83:1[35,417-61,471 a1.00] 52:1[14,323-52,383 a0.00] 100:1[231,457-250,485 a1.00] 101:1[262,457-281,485 a1.00] 102:1[293,457-312,485 a1.00] 89:1[282,27-326,117 a1.00] 94:1[-0,0-21,48 a0.00] 95:1[299,0-320,48 a0.00] 79:1[246,403-288,480 a1.00] 84:1[3,408-35,480 a1.00] 71:1[184,403-226,480 a1.00] fbos=2:23 recent=[arrays mode=0x5 count=4 tex=51 tex2d=false texcoord=true vertex=true color=[1.0, 1.0, 1.0, 1.0] | arrays mode=0x5 count=4 tex=52 tex2d=false texcoord=true vertex=true color=[1.0, 1.0, 1.0, 1.0] | arrays mode=0x5 count=4 tex=53 tex2d=false texcoord=true vertex=true color=[1.0, 1.0, 1.0, 1.0] | arrays mode=0x5 count=4 tex=54 tex2d=false texcoord=true vertex=true color=[1.0, 1.0, 1.0, 1.0] | arrays mode=0x5 count=4 tex=71 tex2d=false texcoord=true vertex=true color=[1.0, 1.0, 1.0, 1.0] | arrays mode=0x5 count=4 tex=99 tex2d=false texcoord=true vertex=true color=[1.0, 1.0, 1.0, 1.0] | arrays mode=0x5 count=4 tex=75 tex2d=false texcoord=true vertex=true color=[1.0, 1.0, 1.0, 1.0] | arrays mode=0x5 count=4 tex=100 tex2d=false texcoord=true vertex=true color=[1.0, 1.0, 1.0, 1.0] | arrays mode=0x5 count=4 tex=79 tex2d=false texcoord=true vertex=true color=[1.0, 1.0, 1.0, 1.0] | arrays mode=0x5 count=4 tex=101 tex2d=false texcoord=true vertex=true color=[1.0, 1.0, 1.0, 1.0] | arrays mode=0x5 count=4 tex=82 tex2d=false texcoord=true vertex=true color=[1.0, 1.0, 1.0, 1.0] | arrays mode=0x5 count=4 tex=102 tex2d=false texcoord=true vertex=true color=[1.0, 1.0, 1.0, 1.0] | arrays mode=0x5 count=4 tex=83 tex2d=false texcoord=true vertex=true color=[1.0, 1.0, 1.0, 1.0] | arrays mode=0x5 count=4 tex=84 tex2d=false texcoord=true vertex=true color=[1.0, 1.0, 1.0, 1.0] | arrays mode=0x5 count=4 tex=89 tex2d=false texcoord=true vertex=true color=[1.0, 1.0, 1.0, 1.0] | arrays mode=0x5 count=4 tex=94 tex2d=false texcoord=true vertex=true color=[1.0, 1.0, 1.0, 1.0] | arrays mode=0x5 count=4 tex=95 tex2d=false texcoord=true vertex=true color=[1.0, 1.0, 1.0, 1.0] | arrays mode=0x5 count=4 tex=103 tex2d=false texcoord=true vertex=true color=[1.0, 1.0, 1.0, 1.0] | arrays mode=0x5 count=4 tex=103 tex2d=false texcoord=true vertex=true color=[1.0, 1.0, 1.0, 1.0] | arrays mode=0x5 count=4 tex=104 tex2d=false texcoord=true vertex=true color=[1.0, 1.0, 1.0, 1.0] | arrays mode=0x5 count=4 tex=104 tex2d=false texcoord=true vertex=true color=[1.0, 1.0, 1.0, 1.0] | arrays mode=0x5 count=4 tex=105 tex2d=false texcoord=true vertex=true color=[1.0, 1.0, 1.0, 1.0] | arrays mode=0x5 count=4 tex=105 tex2d=false texcoord=true vertex=true color=[1.0, 1.0, 1.0, 1.0]]
+[arm64-window] frame=240 fb=320x480 colors=5217 calls=45915 unknown=5 gl_state=Some(((0, 0, 320, 480), 2, [0.0, 0.0, 0.0, 0.0])) forms=("game_hud", "", "loading") timers=["object=0x60001a290 target=0x60001a280 selector=0x1001fcb6f(heartBeat) interval=1.000000 next=175.570161 repeats=true valid=true", "object=0x60001a3e0 target=0x600002ed0 selector=0x1001cf5ac(updateView) interval=0.007143 next=36.115655 repeats=true valid=false", "object=0x60001b490 target=0x600002ed0 selector=0x1001cf5ac(updateView) interval=0.007143 next=174.782949 repeats=true valid=true"] first_draw=Some("glDrawArrays(mode=0x5, first=0, count=4)") timer=Some("target=0x600002ed0 selector=0x1001cf5ac object=0x60001b490 repeats=true result=0x1") draws=104:2[254,9-297,38 a1.00] 105:2[120,9-201,38 a1.00] 103:2[21,9-64,38 a1.00] 99:1[200,457-219,485 a1.00] 53:1[0,391-67,480 a0.00] 82:1[277,403-319,480 a1.00] 51:1[0,267-320,480 a0.00] 75:1[215,403-257,480 a1.00] 54:1[299,376-320,419 a0.00] 83:1[35,417-61,471 a1.00] 52:1[14,323-52,383 a0.00] 100:1[231,457-250,485 a1.00] 101:1[262,457-281,485 a1.00] 102:1[293,457-312,485 a1.00] 89:1[282,27-326,117 a1.00] 94:1[-0,0-21,48 a0.00] 95:1[299,0-320,48 a0.00] 79:1[246,403-288,480 a1.00] 84:1[3,408-35,480 a1.00] 71:1[184,403-226,480 a1.00] fbos=2:23 recent=[arrays mode=0x5 count=4 tex=51 tex2d=false texcoord=true vertex=true color=[1.0, 1.0, 1.0, 1.0] | arrays mode=0x5 count=4 tex=52 tex2d=false texcoord=true vertex=true color=[1.0, 1.0, 1.0, 1.0] | arrays mode=0x5 count=4 tex=53 tex2d=false texcoord=true vertex=true color=[1.0, 1.0, 1.0, 1.0] | arrays mode=0x5 count=4 tex=54 tex2d=false texcoord=true vertex=true color=[1.0, 1.0, 1.0, 1.0] | arrays mode=0x5 count=4 tex=71 tex2d=false texcoord=true vertex=true color=[1.0, 1.0, 1.0, 1.0] | arrays mode=0x5 count=4 tex=99 tex2d=false texcoord=true vertex=true color=[1.0, 1.0, 1.0, 1.0] | arrays mode=0x5 count=4 tex=75 tex2d=false texcoord=true vertex=true color=[1.0, 1.0, 1.0, 1.0] | arrays mode=0x5 count=4 tex=100 tex2d=false texcoord=true vertex=true color=[1.0, 1.0, 1.0, 1.0] | arrays mode=0x5 count=4 tex=79 tex2d=false texcoord=true vertex=true color=[1.0, 1.0, 1.0, 1.0] | arrays mode=0x5 count=4 tex=101 tex2d=false texcoord=true vertex=true color=[1.0, 1.0, 1.0, 1.0] | arrays mode=0x5 count=4 tex=82 tex2d=false texcoord=true vertex=true color=[1.0, 1.0, 1.0, 1.0] | arrays mode=0x5 count=4 tex=102 tex2d=false texcoord=true vertex=true color=[1.0, 1.0, 1.0, 1.0] | arrays mode=0x5 count=4 tex=83 tex2d=false texcoord=true vertex=true color=[1.0, 1.0, 1.0, 1.0] | arrays mode=0x5 count=4 tex=84 tex2d=false texcoord=true vertex=true color=[1.0, 1.0, 1.0, 1.0] | arrays mode=0x5 count=4 tex=89 tex2d=false texcoord=true vertex=true color=[1.0, 1.0, 1.0, 1.0] | arrays mode=0x5 count=4 tex=94 tex2d=false texcoord=true vertex=true color=[1.0, 1.0, 1.0, 1.0] | arrays mode=0x5 count=4 tex=95 tex2d=false texcoord=true vertex=true color=[1.0, 1.0, 1.0, 1.0] | arrays mode=0x5 count=4 tex=103 tex2d=false texcoord=true vertex=true color=[1.0, 1.0, 1.0, 1.0] | arrays mode=0x5 count=4 tex=103 tex2d=false texcoord=true vertex=true color=[1.0, 1.0, 1.0, 1.0] | arrays mode=0x5 count=4 tex=104 tex2d=false texcoord=true vertex=true color=[1.0, 1.0, 1.0, 1.0] | arrays mode=0x5 count=4 tex=104 tex2d=false texcoord=true vertex=true color=[1.0, 1.0, 1.0, 1.0] | arrays mode=0x5 count=4 tex=105 tex2d=false texcoord=true vertex=true color=[1.0, 1.0, 1.0, 1.0] | arrays mode=0x5 count=4 tex=105 tex2d=false texcoord=true vertex=true color=[1.0, 1.0, 1.0, 1.0]]
+[arm64-window] frame=300 fb=320x480 colors=5217 calls=59115 unknown=5 gl_state=Some(((0, 0, 320, 480), 2, [0.0, 0.0, 0.0, 0.0])) forms=("game_hud", "", "loading") timers=["object=0x60001a290 target=0x60001a280 selector=0x1001fcb6f(heartBeat) interval=1.000000 next=181.827377 repeats=true valid=true", "object=0x60001a3e0 target=0x600002ed0 selector=0x1001cf5ac(updateView) interval=0.007143 next=36.115655 repeats=true valid=false", "object=0x60001b490 target=0x600002ed0 selector=0x1001cf5ac(updateView) interval=0.007143 next=181.077776 repeats=true valid=true"] first_draw=Some("glDrawArrays(mode=0x5, first=0, count=4)") timer=Some("target=0x600002ed0 selector=0x1001cf5ac object=0x60001b490 repeats=true result=0x1") draws=104:2[254,9-297,38 a1.00] 105:2[120,9-201,38 a1.00] 103:2[21,9-64,38 a1.00] 99:1[200,457-219,485 a1.00] 53:1[0,391-67,480 a0.00] 82:1[277,403-319,480 a1.00] 51:1[0,267-320,480 a0.00] 75:1[215,403-257,480 a1.00] 54:1[299,376-320,419 a0.00] 83:1[35,417-61,471 a1.00] 52:1[14,323-52,383 a0.00] 100:1[231,457-250,485 a1.00] 101:1[262,457-281,485 a1.00] 102:1[293,457-312,485 a1.00] 89:1[282,27-326,117 a1.00] 94:1[-0,0-21,48 a0.00] 95:1[299,0-320,48 a0.00] 79:1[246,403-288,480 a1.00] 84:1[3,408-35,480 a1.00] 71:1[184,403-226,480 a1.00] fbos=2:23 recent=[arrays mode=0x5 count=4 tex=51 tex2d=false texcoord=true vertex=true color=[1.0, 1.0, 1.0, 1.0] | arrays mode=0x5 count=4 tex=52 tex2d=false texcoord=true vertex=true color=[1.0, 1.0, 1.0, 1.0] | arrays mode=0x5 count=4 tex=53 tex2d=false texcoord=true vertex=true color=[1.0, 1.0, 1.0, 1.0] | arrays mode=0x5 count=4 tex=54 tex2d=false texcoord=true vertex=true color=[1.0, 1.0, 1.0, 1.0] | arrays mode=0x5 count=4 tex=71 tex2d=false texcoord=true vertex=true color=[1.0, 1.0, 1.0, 1.0] | arrays mode=0x5 count=4 tex=99 tex2d=false texcoord=true vertex=true color=[1.0, 1.0, 1.0, 1.0] | arrays mode=0x5 count=4 tex=75 tex2d=false texcoord=true vertex=true color=[1.0, 1.0, 1.0, 1.0] | arrays mode=0x5 count=4 tex=100 tex2d=false texcoord=true vertex=true color=[1.0, 1.0, 1.0, 1.0] | arrays mode=0x5 count=4 tex=79 tex2d=false texcoord=true vertex=true color=[1.0, 1.0, 1.0, 1.0] | arrays mode=0x5 count=4 tex=101 tex2d=false texcoord=true vertex=true color=[1.0, 1.0, 1.0, 1.0] | arrays mode=0x5 count=4 tex=82 tex2d=false texcoord=true vertex=true color=[1.0, 1.0, 1.0, 1.0] | arrays mode=0x5 count=4 tex=102 tex2d=false texcoord=true vertex=true color=[1.0, 1.0, 1.0, 1.0] | arrays mode=0x5 count=4 tex=83 tex2d=false texcoord=true vertex=true color=[1.0, 1.0, 1.0, 1.0] | arrays mode=0x5 count=4 tex=84 tex2d=false texcoord=true vertex=true color=[1.0, 1.0, 1.0, 1.0] | arrays mode=0x5 count=4 tex=89 tex2d=false texcoord=true vertex=true color=[1.0, 1.0, 1.0, 1.0] | arrays mode=0x5 count=4 tex=94 tex2d=false texcoord=true vertex=true color=[1.0, 1.0, 1.0, 1.0] | arrays mode=0x5 count=4 tex=95 tex2d=false texcoord=true vertex=true color=[1.0, 1.0, 1.0, 1.0] | arrays mode=0x5 count=4 tex=103 tex2d=false texcoord=true vertex=true color=[1.0, 1.0, 1.0, 1.0] | arrays mode=0x5 count=4 tex=103 tex2d=false texcoord=true vertex=true color=[1.0, 1.0, 1.0, 1.0] | arrays mode=0x5 count=4 tex=104 tex2d=false texcoord=true vertex=true color=[1.0, 1.0, 1.0, 1.0] | arrays mode=0x5 count=4 tex=104 tex2d=false texcoord=true vertex=true color=[1.0, 1.0, 1.0, 1.0] | arrays mode=0x5 count=4 tex=105 tex2d=false texcoord=true vertex=true color=[1.0, 1.0, 1.0, 1.0] | arrays mode=0x5 count=4 tex=105 tex2d=false texcoord=true vertex=true color=[1.0, 1.0, 1.0, 1.0]]
+[arm64-window] frame=360 fb=320x480 colors=5217 calls=72315 unknown=5 gl_state=Some(((0, 0, 320, 480), 2, [0.0, 0.0, 0.0, 0.0])) forms=("game_hud", "", "loading") timers=["object=0x60001a290 target=0x60001a280 selector=0x1001fcb6f(heartBeat) interval=1.000000 next=188.171638 repeats=true valid=true", "object=0x60001a3e0 target=0x600002ed0 selector=0x1001cf5ac(updateView) interval=0.007143 next=36.115655 repeats=true valid=false", "object=0x60001b490 target=0x600002ed0 selector=0x1001cf5ac(updateView) interval=0.007143 next=187.385956 repeats=true valid=true"] first_draw=Some("glDrawArrays(mode=0x5, first=0, count=4)") timer=Some("target=0x600002ed0 selector=0x1001cf5ac object=0x60001b490 repeats=true result=0x1") draws=104:2[254,9-297,38 a1.00] 105:2[120,9-201,38 a1.00] 103:2[21,9-64,38 a1.00] 99:1[200,457-219,485 a1.00] 53:1[0,391-67,480 a0.00] 82:1[277,403-319,480 a1.00] 51:1[0,267-320,480 a0.00] 75:1[215,403-257,480 a1.00] 54:1[299,376-320,419 a0.00] 83:1[35,417-61,471 a1.00] 52:1[14,323-52,383 a0.00] 100:1[231,457-250,485 a1.00] 101:1[262,457-281,485 a1.00] 102:1[293,457-312,485 a1.00] 89:1[282,27-326,117 a1.00] 94:1[-0,0-21,48 a0.00] 95:1[299,0-320,48 a0.00] 79:1[246,403-288,480 a1.00] 84:1[3,408-35,480 a1.00] 71:1[184,403-226,480 a1.00] fbos=2:23 recent=[arrays mode=0x5 count=4 tex=51 tex2d=false texcoord=true vertex=true color=[1.0, 1.0, 1.0, 1.0] | arrays mode=0x5 count=4 tex=52 tex2d=false texcoord=true vertex=true color=[1.0, 1.0, 1.0, 1.0] | arrays mode=0x5 count=4 tex=53 tex2d=false texcoord=true vertex=true color=[1.0, 1.0, 1.0, 1.0] | arrays mode=0x5 count=4 tex=54 tex2d=false texcoord=true vertex=true color=[1.0, 1.0, 1.0, 1.0] | arrays mode=0x5 count=4 tex=71 tex2d=false texcoord=true vertex=true color=[1.0, 1.0, 1.0, 1.0] | arrays mode=0x5 count=4 tex=99 tex2d=false texcoord=true vertex=true color=[1.0, 1.0, 1.0, 1.0] | arrays mode=0x5 count=4 tex=75 tex2d=false texcoord=true vertex=true color=[1.0, 1.0, 1.0, 1.0] | arrays mode=0x5 count=4 tex=100 tex2d=false texcoord=true vertex=true color=[1.0, 1.0, 1.0, 1.0] | arrays mode=0x5 count=4 tex=79 tex2d=false texcoord=true vertex=true color=[1.0, 1.0, 1.0, 1.0] | arrays mode=0x5 count=4 tex=101 tex2d=false texcoord=true vertex=true color=[1.0, 1.0, 1.0, 1.0] | arrays mode=0x5 count=4 tex=82 tex2d=false texcoord=true vertex=true color=[1.0, 1.0, 1.0, 1.0] | arrays mode=0x5 count=4 tex=102 tex2d=false texcoord=true vertex=true color=[1.0, 1.0, 1.0, 1.0] | arrays mode=0x5 count=4 tex=83 tex2d=false texcoord=true vertex=true color=[1.0, 1.0, 1.0, 1.0] | arrays mode=0x5 count=4 tex=84 tex2d=false texcoord=true vertex=true color=[1.0, 1.0, 1.0, 1.0] | arrays mode=0x5 count=4 tex=89 tex2d=false texcoord=true vertex=true color=[1.0, 1.0, 1.0, 1.0] | arrays mode=0x5 count=4 tex=94 tex2d=false texcoord=true vertex=true color=[1.0, 1.0, 1.0, 1.0] | arrays mode=0x5 count=4 tex=95 tex2d=false texcoord=true vertex=true color=[1.0, 1.0, 1.0, 1.0] | arrays mode=0x5 count=4 tex=103 tex2d=false texcoord=true vertex=true color=[1.0, 1.0, 1.0, 1.0] | arrays mode=0x5 count=4 tex=103 tex2d=false texcoord=true vertex=true color=[1.0, 1.0, 1.0, 1.0] | arrays mode=0x5 count=4 tex=104 tex2d=false texcoord=true vertex=true color=[1.0, 1.0, 1.0, 1.0] | arrays mode=0x5 count=4 tex=104 tex2d=false texcoord=true vertex=true color=[1.0, 1.0, 1.0, 1.0] | arrays mode=0x5 count=4 tex=105 tex2d=false texcoord=true vertex=true color=[1.0, 1.0, 1.0, 1.0] | arrays mode=0x5 count=4 tex=105 tex2d=false texcoord=true vertex=true color=[1.0, 1.0, 1.0, 1.0]]
+[arm64-window] frame=420 fb=320x480 colors=5217 calls=85515 unknown=5 gl_state=Some(((0, 0, 320, 480), 2, [0.0, 0.0, 0.0, 0.0])) forms=("game_hud", "", "loading") timers=["object=0x60001a290 target=0x60001a280 selector=0x1001fcb6f(heartBeat) interval=1.000000 next=194.457643 repeats=true valid=true", "object=0x60001a3e0 target=0x600002ed0 selector=0x1001cf5ac(updateView) interval=0.007143 next=36.115655 repeats=true valid=false", "object=0x60001b490 target=0x600002ed0 selector=0x1001cf5ac(updateView) interval=0.007143 next=193.670081 repeats=true valid=true"] first_draw=Some("glDrawArrays(mode=0x5, first=0, count=4)") timer=Some("target=0x600002ed0 selector=0x1001cf5ac object=0x60001b490 repeats=true result=0x1") draws=104:2[254,9-297,38 a1.00] 105:2[120,9-201,38 a1.00] 103:2[21,9-64,38 a1.00] 99:1[200,457-219,485 a1.00] 53:1[0,391-67,480 a0.00] 82:1[277,403-319,480 a1.00] 51:1[0,267-320,480 a0.00] 75:1[215,403-257,480 a1.00] 54:1[299,376-320,419 a0.00] 83:1[35,417-61,471 a1.00] 52:1[14,323-52,383 a0.00] 100:1[231,457-250,485 a1.00] 101:1[262,457-281,485 a1.00] 102:1[293,457-312,485 a1.00] 89:1[282,27-326,117 a1.00] 94:1[-0,0-21,48 a0.00] 95:1[299,0-320,48 a0.00] 79:1[246,403-288,480 a1.00] 84:1[3,408-35,480 a1.00] 71:1[184,403-226,480 a1.00] fbos=2:23 recent=[arrays mode=0x5 count=4 tex=51 tex2d=false texcoord=true vertex=true color=[1.0, 1.0, 1.0, 1.0] | arrays mode=0x5 count=4 tex=52 tex2d=false texcoord=true vertex=true color=[1.0, 1.0, 1.0, 1.0] | arrays mode=0x5 count=4 tex=53 tex2d=false texcoord=true vertex=true color=[1.0, 1.0, 1.0, 1.0] | arrays mode=0x5 count=4 tex=54 tex2d=false texcoord=true vertex=true color=[1.0, 1.0, 1.0, 1.0] | arrays mode=0x5 count=4 tex=71 tex2d=false texcoord=true vertex=true color=[1.0, 1.0, 1.0, 1.0] | arrays mode=0x5 count=4 tex=99 tex2d=false texcoord=true vertex=true color=[1.0, 1.0, 1.0, 1.0] | arrays mode=0x5 count=4 tex=75 tex2d=false texcoord=true vertex=true color=[1.0, 1.0, 1.0, 1.0] | arrays mode=0x5 count=4 tex=100 tex2d=false texcoord=true vertex=true color=[1.0, 1.0, 1.0, 1.0] | arrays mode=0x5 count=4 tex=79 tex2d=false texcoord=true vertex=true color=[1.0, 1.0, 1.0, 1.0] | arrays mode=0x5 count=4 tex=101 tex2d=false texcoord=true vertex=true color=[1.0, 1.0, 1.0, 1.0] | arrays mode=0x5 count=4 tex=82 tex2d=false texcoord=true vertex=true color=[1.0, 1.0, 1.0, 1.0] | arrays mode=0x5 count=4 tex=102 tex2d=false texcoord=true vertex=true color=[1.0, 1.0, 1.0, 1.0] | arrays mode=0x5 count=4 tex=83 tex2d=false texcoord=true vertex=true color=[1.0, 1.0, 1.0, 1.0] | arrays mode=0x5 count=4 tex=84 tex2d=false texcoord=true vertex=true color=[1.0, 1.0, 1.0, 1.0] | arrays mode=0x5 count=4 tex=89 tex2d=false texcoord=true vertex=true color=[1.0, 1.0, 1.0, 1.0] | arrays mode=0x5 count=4 tex=94 tex2d=false texcoord=true vertex=true color=[1.0, 1.0, 1.0, 1.0] | arrays mode=0x5 count=4 tex=95 tex2d=false texcoord=true vertex=true color=[1.0, 1.0, 1.0, 1.0] | arrays mode=0x5 count=4 tex=103 tex2d=false texcoord=true vertex=true color=[1.0, 1.0, 1.0, 1.0] | arrays mode=0x5 count=4 tex=103 tex2d=false texcoord=true vertex=true color=[1.0, 1.0, 1.0, 1.0] | arrays mode=0x5 count=4 tex=104 tex2d=false texcoord=true vertex=true color=[1.0, 1.0, 1.0, 1.0] | arrays mode=0x5 count=4 tex=104 tex2d=false texcoord=true vertex=true color=[1.0, 1.0, 1.0, 1.0] | arrays mode=0x5 count=4 tex=105 tex2d=false texcoord=true vertex=true color=[1.0, 1.0, 1.0, 1.0] | arrays mode=0x5 count=4 tex=105 tex2d=false texcoord=true vertex=true color=[1.0, 1.0, 1.0, 1.0]]
+[arm64-window] frame=480 fb=320x480 colors=5217 calls=98715 unknown=5 gl_state=Some(((0, 0, 320, 480), 2, [0.0, 0.0, 0.0, 0.0])) forms=("game_hud", "", "loading") timers=["object=0x60001a290 target=0x60001a280 selector=0x1001fcb6f(heartBeat) interval=1.000000 next=200.745622 repeats=true valid=true", "object=0x60001a3e0 target=0x600002ed0 selector=0x1001cf5ac(updateView) interval=0.007143 next=36.115655 repeats=true valid=false", "object=0x60001b490 target=0x600002ed0 selector=0x1001cf5ac(updateView) interval=0.007143 next=199.962818 repeats=true valid=true"] first_draw=Some("glDrawArrays(mode=0x5, first=0, count=4)") timer=Some("target=0x600002ed0 selector=0x1001cf5ac object=0x60001b490 repeats=true result=0x1") draws=104:2[254,9-297,38 a1.00] 105:2[120,9-201,38 a1.00] 103:2[21,9-64,38 a1.00] 99:1[200,457-219,485 a1.00] 53:1[0,391-67,480 a0.00] 82:1[277,403-319,480 a1.00] 51:1[0,267-320,480 a0.00] 75:1[215,403-257,480 a1.00] 54:1[299,376-320,419 a0.00] 83:1[35,417-61,471 a1.00] 52:1[14,323-52,383 a0.00] 100:1[231,457-250,485 a1.00] 101:1[262,457-281,485 a1.00] 102:1[293,457-312,485 a1.00] 89:1[282,27-326,117 a1.00] 94:1[-0,0-21,48 a0.00] 95:1[299,0-320,48 a0.00] 79:1[246,403-288,480 a1.00] 84:1[3,408-35,480 a1.00] 71:1[184,403-226,480 a1.00] fbos=2:23 recent=[arrays mode=0x5 count=4 tex=51 tex2d=false texcoord=true vertex=true color=[1.0, 1.0, 1.0, 1.0] | arrays mode=0x5 count=4 tex=52 tex2d=false texcoord=true vertex=true color=[1.0, 1.0, 1.0, 1.0] | arrays mode=0x5 count=4 tex=53 tex2d=false texcoord=true vertex=true color=[1.0, 1.0, 1.0, 1.0] | arrays mode=0x5 count=4 tex=54 tex2d=false texcoord=true vertex=true color=[1.0, 1.0, 1.0, 1.0] | arrays mode=0x5 count=4 tex=71 tex2d=false texcoord=true vertex=true color=[1.0, 1.0, 1.0, 1.0] | arrays mode=0x5 count=4 tex=99 tex2d=false texcoord=true vertex=true color=[1.0, 1.0, 1.0, 1.0] | arrays mode=0x5 count=4 tex=75 tex2d=false texcoord=true vertex=true color=[1.0, 1.0, 1.0, 1.0] | arrays mode=0x5 count=4 tex=100 tex2d=false texcoord=true vertex=true color=[1.0, 1.0, 1.0, 1.0] | arrays mode=0x5 count=4 tex=79 tex2d=false texcoord=true vertex=true color=[1.0, 1.0, 1.0, 1.0] | arrays mode=0x5 count=4 tex=101 tex2d=false texcoord=true vertex=true color=[1.0, 1.0, 1.0, 1.0] | arrays mode=0x5 count=4 tex=82 tex2d=false texcoord=true vertex=true color=[1.0, 1.0, 1.0, 1.0] | arrays mode=0x5 count=4 tex=102 tex2d=false texcoord=true vertex=true color=[1.0, 1.0, 1.0, 1.0] | arrays mode=0x5 count=4 tex=83 tex2d=false texcoord=true vertex=true color=[1.0, 1.0, 1.0, 1.0] | arrays mode=0x5 count=4 tex=84 tex2d=false texcoord=true vertex=true color=[1.0, 1.0, 1.0, 1.0] | arrays mode=0x5 count=4 tex=89 tex2d=false texcoord=true vertex=true color=[1.0, 1.0, 1.0, 1.0] | arrays mode=0x5 count=4 tex=94 tex2d=false texcoord=true vertex=true color=[1.0, 1.0, 1.0, 1.0] | arrays mode=0x5 count=4 tex=95 tex2d=false texcoord=true vertex=true color=[1.0, 1.0, 1.0, 1.0] | arrays mode=0x5 count=4 tex=103 tex2d=false texcoord=true vertex=true color=[1.0, 1.0, 1.0, 1.0] | arrays mode=0x5 count=4 tex=103 tex2d=false texcoord=true vertex=true color=[1.0, 1.0, 1.0, 1.0] | arrays mode=0x5 count=4 tex=104 tex2d=false texcoord=true vertex=true color=[1.0, 1.0, 1.0, 1.0] | arrays mode=0x5 count=4 tex=104 tex2d=false texcoord=true vertex=true color=[1.0, 1.0, 1.0, 1.0] | arrays mode=0x5 count=4 tex=105 tex2d=false texcoord=true vertex=true color=[1.0, 1.0, 1.0, 1.0] | arrays mode=0x5 count=4 tex=105 tex2d=false texcoord=true vertex=true color=[1.0, 1.0, 1.0, 1.0]]
+[arm64-window] frame=540 fb=320x480 colors=5217 calls=111915 unknown=5 gl_state=Some(((0, 0, 320, 480), 2, [0.0, 0.0, 0.0, 0.0])) forms=("game_hud", "", "loading") timers=["object=0x60001a290 target=0x60001a280 selector=0x1001fcb6f(heartBeat) interval=1.000000 next=207.058697 repeats=true valid=true", "object=0x60001a3e0 target=0x600002ed0 selector=0x1001cf5ac(updateView) interval=0.007143 next=36.115655 repeats=true valid=false", "object=0x60001b490 target=0x600002ed0 selector=0x1001cf5ac(updateView) interval=0.007143 next=206.279579 repeats=true valid=true"] first_draw=Some("glDrawArrays(mode=0x5, first=0, count=4)") timer=Some("target=0x600002ed0 selector=0x1001cf5ac object=0x60001b490 repeats=true result=0x1") draws=104:2[254,9-297,38 a1.00] 105:2[120,9-201,38 a1.00] 103:2[21,9-64,38 a1.00] 99:1[200,457-219,485 a1.00] 53:1[0,391-67,480 a0.00] 82:1[277,403-319,480 a1.00] 51:1[0,267-320,480 a0.00] 75:1[215,403-257,480 a1.00] 54:1[299,376-320,419 a0.00] 83:1[35,417-61,471 a1.00] 52:1[14,323-52,383 a0.00] 100:1[231,457-250,485 a1.00] 101:1[262,457-281,485 a1.00] 102:1[293,457-312,485 a1.00] 89:1[282,27-326,117 a1.00] 94:1[-0,0-21,48 a0.00] 95:1[299,0-320,48 a0.00] 79:1[246,403-288,480 a1.00] 84:1[3,408-35,480 a1.00] 71:1[184,403-226,480 a1.00] fbos=2:23 recent=[arrays mode=0x5 count=4 tex=51 tex2d=false texcoord=true vertex=true color=[1.0, 1.0, 1.0, 1.0] | arrays mode=0x5 count=4 tex=52 tex2d=false texcoord=true vertex=true color=[1.0, 1.0, 1.0, 1.0] | arrays mode=0x5 count=4 tex=53 tex2d=false texcoord=true vertex=true color=[1.0, 1.0, 1.0, 1.0] | arrays mode=0x5 count=4 tex=54 tex2d=false texcoord=true vertex=true color=[1.0, 1.0, 1.0, 1.0] | arrays mode=0x5 count=4 tex=71 tex2d=false texcoord=true vertex=true color=[1.0, 1.0, 1.0, 1.0] | arrays mode=0x5 count=4 tex=99 tex2d=false texcoord=true vertex=true color=[1.0, 1.0, 1.0, 1.0] | arrays mode=0x5 count=4 tex=75 tex2d=false texcoord=true vertex=true color=[1.0, 1.0, 1.0, 1.0] | arrays mode=0x5 count=4 tex=100 tex2d=false texcoord=true vertex=true color=[1.0, 1.0, 1.0, 1.0] | arrays mode=0x5 count=4 tex=79 tex2d=false texcoord=true vertex=true color=[1.0, 1.0, 1.0, 1.0] | arrays mode=0x5 count=4 tex=101 tex2d=false texcoord=true vertex=true color=[1.0, 1.0, 1.0, 1.0] | arrays mode=0x5 count=4 tex=82 tex2d=false texcoord=true vertex=true color=[1.0, 1.0, 1.0, 1.0] | arrays mode=0x5 count=4 tex=102 tex2d=false texcoord=true vertex=true color=[1.0, 1.0, 1.0, 1.0] | arrays mode=0x5 count=4 tex=83 tex2d=false texcoord=true vertex=true color=[1.0, 1.0, 1.0, 1.0] | arrays mode=0x5 count=4 tex=84 tex2d=false texcoord=true vertex=true color=[1.0, 1.0, 1.0, 1.0] | arrays mode=0x5 count=4 tex=89 tex2d=false texcoord=true vertex=true color=[1.0, 1.0, 1.0, 1.0] | arrays mode=0x5 count=4 tex=94 tex2d=false texcoord=true vertex=true color=[1.0, 1.0, 1.0, 1.0] | arrays mode=0x5 count=4 tex=95 tex2d=false texcoord=true vertex=true color=[1.0, 1.0, 1.0, 1.0] | arrays mode=0x5 count=4 tex=103 tex2d=false texcoord=true vertex=true color=[1.0, 1.0, 1.0, 1.0] | arrays mode=0x5 count=4 tex=103 tex2d=false texcoord=true vertex=true color=[1.0, 1.0, 1.0, 1.0] | arrays mode=0x5 count=4 tex=104 tex2d=false texcoord=true vertex=true color=[1.0, 1.0, 1.0, 1.0] | arrays mode=0x5 count=4 tex=104 tex2d=false texcoord=true vertex=true color=[1.0, 1.0, 1.0, 1.0] | arrays mode=0x5 count=4 tex=105 tex2d=false texcoord=true vertex=true color=[1.0, 1.0, 1.0, 1.0] | arrays mode=0x5 count=4 tex=105 tex2d=false texcoord=true vertex=true color=[1.0, 1.0, 1.0, 1.0]]
+[arm64-window] frame=600 fb=320x480 colors=5217 calls=125115 unknown=5 gl_state=Some(((0, 0, 320, 480), 2, [0.0, 0.0, 0.0, 0.0])) forms=("game_hud", "", "loading") timers=["object=0x60001a290 target=0x60001a280 selector=0x1001fcb6f(heartBeat) interval=1.000000 next=213.343613 repeats=true valid=true", "object=0x60001a3e0 target=0x600002ed0 selector=0x1001cf5ac(updateView) interval=0.007143 next=36.115655 repeats=true valid=false", "object=0x60001b490 target=0x600002ed0 selector=0x1001cf5ac(updateView) interval=0.007143 next=212.581564 repeats=true valid=true"] first_draw=Some("glDrawArrays(mode=0x5, first=0, count=4)") timer=Some("target=0x600002ed0 selector=0x1001cf5ac object=0x60001b490 repeats=true result=0x1") draws=104:2[254,9-297,38 a1.00] 105:2[120,9-201,38 a1.00] 103:2[21,9-64,38 a1.00] 99:1[200,457-219,485 a1.00] 53:1[0,391-67,480 a0.00] 82:1[277,403-319,480 a1.00] 51:1[0,267-320,480 a0.00] 75:1[215,403-257,480 a1.00] 54:1[299,376-320,419 a0.00] 83:1[35,417-61,471 a1.00] 52:1[14,323-52,383 a0.00] 100:1[231,457-250,485 a1.00] 101:1[262,457-281,485 a1.00] 102:1[293,457-312,485 a1.00] 89:1[282,27-326,117 a1.00] 94:1[-0,0-21,48 a0.00] 95:1[299,0-320,48 a0.00] 79:1[246,403-288,480 a1.00] 84:1[3,408-35,480 a1.00] 71:1[184,403-226,480 a1.00] fbos=2:23 recent=[arrays mode=0x5 count=4 tex=51 tex2d=false texcoord=true vertex=true color=[1.0, 1.0, 1.0, 1.0] | arrays mode=0x5 count=4 tex=52 tex2d=false texcoord=true vertex=true color=[1.0, 1.0, 1.0, 1.0] | arrays mode=0x5 count=4 tex=53 tex2d=false texcoord=true vertex=true color=[1.0, 1.0, 1.0, 1.0] | arrays mode=0x5 count=4 tex=54 tex2d=false texcoord=true vertex=true color=[1.0, 1.0, 1.0, 1.0] | arrays mode=0x5 count=4 tex=71 tex2d=false texcoord=true vertex=true color=[1.0, 1.0, 1.0, 1.0] | arrays mode=0x5 count=4 tex=99 tex2d=false texcoord=true vertex=true color=[1.0, 1.0, 1.0, 1.0] | arrays mode=0x5 count=4 tex=75 tex2d=false texcoord=true vertex=true color=[1.0, 1.0, 1.0, 1.0] | arrays mode=0x5 count=4 tex=100 tex2d=false texcoord=true vertex=true color=[1.0, 1.0, 1.0, 1.0] | arrays mode=0x5 count=4 tex=79 tex2d=false texcoord=true vertex=true color=[1.0, 1.0, 1.0, 1.0] | arrays mode=0x5 count=4 tex=101 tex2d=false texcoord=true vertex=true color=[1.0, 1.0, 1.0, 1.0] | arrays mode=0x5 count=4 tex=82 tex2d=false texcoord=true vertex=true color=[1.0, 1.0, 1.0, 1.0] | arrays mode=0x5 count=4 tex=102 tex2d=false texcoord=true vertex=true color=[1.0, 1.0, 1.0, 1.0] | arrays mode=0x5 count=4 tex=83 tex2d=false texcoord=true vertex=true color=[1.0, 1.0, 1.0, 1.0] | arrays mode=0x5 count=4 tex=84 tex2d=false texcoord=true vertex=true color=[1.0, 1.0, 1.0, 1.0] | arrays mode=0x5 count=4 tex=89 tex2d=false texcoord=true vertex=true color=[1.0, 1.0, 1.0, 1.0] | arrays mode=0x5 count=4 tex=94 tex2d=false texcoord=true vertex=true color=[1.0, 1.0, 1.0, 1.0] | arrays mode=0x5 count=4 tex=95 tex2d=false texcoord=true vertex=true color=[1.0, 1.0, 1.0, 1.0] | arrays mode=0x5 count=4 tex=103 tex2d=false texcoord=true vertex=true color=[1.0, 1.0, 1.0, 1.0] | arrays mode=0x5 count=4 tex=103 tex2d=false texcoord=true vertex=true color=[1.0, 1.0, 1.0, 1.0] | arrays mode=0x5 count=4 tex=104 tex2d=false texcoord=true vertex=true color=[1.0, 1.0, 1.0, 1.0] | arrays mode=0x5 count=4 tex=104 tex2d=false texcoord=true vertex=true color=[1.0, 1.0, 1.0, 1.0] | arrays mode=0x5 count=4 tex=105 tex2d=false texcoord=true vertex=true color=[1.0, 1.0, 1.0, 1.0] | arrays mode=0x5 count=4 tex=105 tex2d=false texcoord=true vertex=true color=[1.0, 1.0, 1.0, 1.0]]
+[arm64-window] frame=660 fb=320x480 colors=5217 calls=138315 unknown=5 gl_state=Some(((0, 0, 320, 480), 2, [0.0, 0.0, 0.0, 0.0])) forms=("game_hud", "", "loading") timers=["object=0x60001a290 target=0x60001a280 selector=0x1001fcb6f(heartBeat) interval=1.000000 next=219.659468 repeats=true valid=true", "object=0x60001a3e0 target=0x600002ed0 selector=0x1001cf5ac(updateView) interval=0.007143 next=36.115655 repeats=true valid=false", "object=0x60001b490 target=0x600002ed0 selector=0x1001cf5ac(updateView) interval=0.007143 next=218.876336 repeats=true valid=true"] first_draw=Some("glDrawArrays(mode=0x5, first=0, count=4)") timer=Some("target=0x600002ed0 selector=0x1001cf5ac object=0x60001b490 repeats=true result=0x1") draws=104:2[254,9-297,38 a1.00] 105:2[120,9-201,38 a1.00] 103:2[21,9-64,38 a1.00] 99:1[200,457-219,485 a1.00] 53:1[0,391-67,480 a0.00] 82:1[277,403-319,480 a1.00] 51:1[0,267-320,480 a0.00] 75:1[215,403-257,480 a1.00] 54:1[299,376-320,419 a0.00] 83:1[35,417-61,471 a1.00] 52:1[14,323-52,383 a0.00] 100:1[231,457-250,485 a1.00] 101:1[262,457-281,485 a1.00] 102:1[293,457-312,485 a1.00] 89:1[282,27-326,117 a1.00] 94:1[-0,0-21,48 a0.00] 95:1[299,0-320,48 a0.00] 79:1[246,403-288,480 a1.00] 84:1[3,408-35,480 a1.00] 71:1[184,403-226,480 a1.00] fbos=2:23 recent=[arrays mode=0x5 count=4 tex=51 tex2d=false texcoord=true vertex=true color=[1.0, 1.0, 1.0, 1.0] | arrays mode=0x5 count=4 tex=52 tex2d=false texcoord=true vertex=true color=[1.0, 1.0, 1.0, 1.0] | arrays mode=0x5 count=4 tex=53 tex2d=false texcoord=true vertex=true color=[1.0, 1.0, 1.0, 1.0] | arrays mode=0x5 count=4 tex=54 tex2d=false texcoord=true vertex=true color=[1.0, 1.0, 1.0, 1.0] | arrays mode=0x5 count=4 tex=71 tex2d=false texcoord=true vertex=true color=[1.0, 1.0, 1.0, 1.0] | arrays mode=0x5 count=4 tex=99 tex2d=false texcoord=true vertex=true color=[1.0, 1.0, 1.0, 1.0] | arrays mode=0x5 count=4 tex=75 tex2d=false texcoord=true vertex=true color=[1.0, 1.0, 1.0, 1.0] | arrays mode=0x5 count=4 tex=100 tex2d=false texcoord=true vertex=true color=[1.0, 1.0, 1.0, 1.0] | arrays mode=0x5 count=4 tex=79 tex2d=false texcoord=true vertex=true color=[1.0, 1.0, 1.0, 1.0] | arrays mode=0x5 count=4 tex=101 tex2d=false texcoord=true vertex=true color=[1.0, 1.0, 1.0, 1.0] | arrays mode=0x5 count=4 tex=82 tex2d=false texcoord=true vertex=true color=[1.0, 1.0, 1.0, 1.0] | arrays mode=0x5 count=4 tex=102 tex2d=false texcoord=true vertex=true color=[1.0, 1.0, 1.0, 1.0] | arrays mode=0x5 count=4 tex=83 tex2d=false texcoord=true vertex=true color=[1.0, 1.0, 1.0, 1.0] | arrays mode=0x5 count=4 tex=84 tex2d=false texcoord=true vertex=true color=[1.0, 1.0, 1.0, 1.0] | arrays mode=0x5 count=4 tex=89 tex2d=false texcoord=true vertex=true color=[1.0, 1.0, 1.0, 1.0] | arrays mode=0x5 count=4 tex=94 tex2d=false texcoord=true vertex=true color=[1.0, 1.0, 1.0, 1.0] | arrays mode=0x5 count=4 tex=95 tex2d=false texcoord=true vertex=true color=[1.0, 1.0, 1.0, 1.0] | arrays mode=0x5 count=4 tex=103 tex2d=false texcoord=true vertex=true color=[1.0, 1.0, 1.0, 1.0] | arrays mode=0x5 count=4 tex=103 tex2d=false texcoord=true vertex=true color=[1.0, 1.0, 1.0, 1.0] | arrays mode=0x5 count=4 tex=104 tex2d=false texcoord=true vertex=true color=[1.0, 1.0, 1.0, 1.0] | arrays mode=0x5 count=4 tex=104 tex2d=false texcoord=true vertex=true color=[1.0, 1.0, 1.0, 1.0] | arrays mode=0x5 count=4 tex=105 tex2d=false texcoord=true vertex=true color=[1.0, 1.0, 1.0, 1.0] | arrays mode=0x5 count=4 tex=105 tex2d=false texcoord=true vertex=true color=[1.0, 1.0, 1.0, 1.0]]
+[arm64-window] frame=720 fb=320x480 colors=5217 calls=151515 unknown=5 gl_state=Some(((0, 0, 320, 480), 2, [0.0, 0.0, 0.0, 0.0])) forms=("game_hud", "", "loading") timers=["object=0x60001a290 target=0x60001a280 selector=0x1001fcb6f(heartBeat) interval=1.000000 next=225.970518 repeats=true valid=true", "object=0x60001a3e0 target=0x600002ed0 selector=0x1001cf5ac(updateView) interval=0.007143 next=36.115655 repeats=true valid=false", "object=0x60001b490 target=0x600002ed0 selector=0x1001cf5ac(updateView) interval=0.007143 next=225.182885 repeats=true valid=true"] first_draw=Some("glDrawArrays(mode=0x5, first=0, count=4)") timer=Some("target=0x600002ed0 selector=0x1001cf5ac object=0x60001b490 repeats=true result=0x1") draws=104:2[254,9-297,38 a1.00] 105:2[120,9-201,38 a1.00] 103:2[21,9-64,38 a1.00] 99:1[200,457-219,485 a1.00] 53:1[0,391-67,480 a0.00] 82:1[277,403-319,480 a1.00] 51:1[0,267-320,480 a0.00] 75:1[215,403-257,480 a1.00] 54:1[299,376-320,419 a0.00] 83:1[35,417-61,471 a1.00] 52:1[14,323-52,383 a0.00] 100:1[231,457-250,485 a1.00] 101:1[262,457-281,485 a1.00] 102:1[293,457-312,485 a1.00] 89:1[282,27-326,117 a1.00] 94:1[-0,0-21,48 a0.00] 95:1[299,0-320,48 a0.00] 79:1[246,403-288,480 a1.00] 84:1[3,408-35,480 a1.00] 71:1[184,403-226,480 a1.00] fbos=2:23 recent=[arrays mode=0x5 count=4 tex=51 tex2d=false texcoord=true vertex=true color=[1.0, 1.0, 1.0, 1.0] | arrays mode=0x5 count=4 tex=52 tex2d=false texcoord=true vertex=true color=[1.0, 1.0, 1.0, 1.0] | arrays mode=0x5 count=4 tex=53 tex2d=false texcoord=true vertex=true color=[1.0, 1.0, 1.0, 1.0] | arrays mode=0x5 count=4 tex=54 tex2d=false texcoord=true vertex=true color=[1.0, 1.0, 1.0, 1.0] | arrays mode=0x5 count=4 tex=71 tex2d=false texcoord=true vertex=true color=[1.0, 1.0, 1.0, 1.0] | arrays mode=0x5 count=4 tex=99 tex2d=false texcoord=true vertex=true color=[1.0, 1.0, 1.0, 1.0] | arrays mode=0x5 count=4 tex=75 tex2d=false texcoord=true vertex=true color=[1.0, 1.0, 1.0, 1.0] | arrays mode=0x5 count=4 tex=100 tex2d=false texcoord=true vertex=true color=[1.0, 1.0, 1.0, 1.0] | arrays mode=0x5 count=4 tex=79 tex2d=false texcoord=true vertex=true color=[1.0, 1.0, 1.0, 1.0] | arrays mode=0x5 count=4 tex=101 tex2d=false texcoord=true vertex=true color=[1.0, 1.0, 1.0, 1.0] | arrays mode=0x5 count=4 tex=82 tex2d=false texcoord=true vertex=true color=[1.0, 1.0, 1.0, 1.0] | arrays mode=0x5 count=4 tex=102 tex2d=false texcoord=true vertex=true color=[1.0, 1.0, 1.0, 1.0] | arrays mode=0x5 count=4 tex=83 tex2d=false texcoord=true vertex=true color=[1.0, 1.0, 1.0, 1.0] | arrays mode=0x5 count=4 tex=84 tex2d=false texcoord=true vertex=true color=[1.0, 1.0, 1.0, 1.0] | arrays mode=0x5 count=4 tex=89 tex2d=false texcoord=true vertex=true color=[1.0, 1.0, 1.0, 1.0] | arrays mode=0x5 count=4 tex=94 tex2d=false texcoord=true vertex=true color=[1.0, 1.0, 1.0, 1.0] | arrays mode=0x5 count=4 tex=95 tex2d=false texcoord=true vertex=true color=[1.0, 1.0, 1.0, 1.0] | arrays mode=0x5 count=4 tex=103 tex2d=false texcoord=true vertex=true color=[1.0, 1.0, 1.0, 1.0] | arrays mode=0x5 count=4 tex=103 tex2d=false texcoord=true vertex=true color=[1.0, 1.0, 1.0, 1.0] | arrays mode=0x5 count=4 tex=104 tex2d=false texcoord=true vertex=true color=[1.0, 1.0, 1.0, 1.0] | arrays mode=0x5 count=4 tex=104 tex2d=false texcoord=true vertex=true color=[1.0, 1.0, 1.0, 1.0] | arrays mode=0x5 count=4 tex=105 tex2d=false texcoord=true vertex=true color=[1.0, 1.0, 1.0, 1.0] | arrays mode=0x5 count=4 tex=105 tex2d=false texcoord=true vertex=true color=[1.0, 1.0, 1.0, 1.0]]
+[arm64-window] frame=780 fb=320x480 colors=5217 calls=164715 unknown=5 gl_state=Some(((0, 0, 320, 480), 2, [0.0, 0.0, 0.0, 0.0])) forms=("game_hud", "", "loading") timers=["object=0x60001a290 target=0x60001a280 selector=0x1001fcb6f(heartBeat) interval=1.000000 next=232.244414 repeats=true valid=true", "object=0x60001a3e0 target=0x600002ed0 selector=0x1001cf5ac(updateView) interval=0.007143 next=36.115655 repeats=true valid=false", "object=0x60001b490 target=0x600002ed0 selector=0x1001cf5ac(updateView) interval=0.007143 next=231.465419 repeats=true valid=true"] first_draw=Some("glDrawArrays(mode=0x5, first=0, count=4)") timer=Some("target=0x600002ed0 selector=0x1001cf5ac object=0x60001b490 repeats=true result=0x1") draws=104:2[254,9-297,38 a1.00] 105:2[120,9-201,38 a1.00] 103:2[21,9-64,38 a1.00] 99:1[200,457-219,485 a1.00] 53:1[0,391-67,480 a0.00] 82:1[277,403-319,480 a1.00] 51:1[0,267-320,480 a0.00] 75:1[215,403-257,480 a1.00] 54:1[299,376-320,419 a0.00] 83:1[35,417-61,471 a1.00] 52:1[14,323-52,383 a0.00] 100:1[231,457-250,485 a1.00] 101:1[262,457-281,485 a1.00] 102:1[293,457-312,485 a1.00] 89:1[282,27-326,117 a1.00] 94:1[-0,0-21,48 a0.00] 95:1[299,0-320,48 a0.00] 79:1[246,403-288,480 a1.00] 84:1[3,408-35,480 a1.00] 71:1[184,403-226,480 a1.00] fbos=2:23 recent=[arrays mode=0x5 count=4 tex=51 tex2d=false texcoord=true vertex=true color=[1.0, 1.0, 1.0, 1.0] | arrays mode=0x5 count=4 tex=52 tex2d=false texcoord=true vertex=true color=[1.0, 1.0, 1.0, 1.0] | arrays mode=0x5 count=4 tex=53 tex2d=false texcoord=true vertex=true color=[1.0, 1.0, 1.0, 1.0] | arrays mode=0x5 count=4 tex=54 tex2d=false texcoord=true vertex=true color=[1.0, 1.0, 1.0, 1.0] | arrays mode=0x5 count=4 tex=71 tex2d=false texcoord=true vertex=true color=[1.0, 1.0, 1.0, 1.0] | arrays mode=0x5 count=4 tex=99 tex2d=false texcoord=true vertex=true color=[1.0, 1.0, 1.0, 1.0] | arrays mode=0x5 count=4 tex=75 tex2d=false texcoord=true vertex=true color=[1.0, 1.0, 1.0, 1.0] | arrays mode=0x5 count=4 tex=100 tex2d=false texcoord=true vertex=true color=[1.0, 1.0, 1.0, 1.0] | arrays mode=0x5 count=4 tex=79 tex2d=false texcoord=true vertex=true color=[1.0, 1.0, 1.0, 1.0] | arrays mode=0x5 count=4 tex=101 tex2d=false texcoord=true vertex=true color=[1.0, 1.0, 1.0, 1.0] | arrays mode=0x5 count=4 tex=82 tex2d=false texcoord=true vertex=true color=[1.0, 1.0, 1.0, 1.0] | arrays mode=0x5 count=4 tex=102 tex2d=false texcoord=true vertex=true color=[1.0, 1.0, 1.0, 1.0] | arrays mode=0x5 count=4 tex=83 tex2d=false texcoord=true vertex=true color=[1.0, 1.0, 1.0, 1.0] | arrays mode=0x5 count=4 tex=84 tex2d=false texcoord=true vertex=true color=[1.0, 1.0, 1.0, 1.0] | arrays mode=0x5 count=4 tex=89 tex2d=false texcoord=true vertex=true color=[1.0, 1.0, 1.0, 1.0] | arrays mode=0x5 count=4 tex=94 tex2d=false texcoord=true vertex=true color=[1.0, 1.0, 1.0, 1.0] | arrays mode=0x5 count=4 tex=95 tex2d=false texcoord=true vertex=true color=[1.0, 1.0, 1.0, 1.0] | arrays mode=0x5 count=4 tex=103 tex2d=false texcoord=true vertex=true color=[1.0, 1.0, 1.0, 1.0] | arrays mode=0x5 count=4 tex=103 tex2d=false texcoord=true vertex=true color=[1.0, 1.0, 1.0, 1.0] | arrays mode=0x5 count=4 tex=104 tex2d=false texcoord=true vertex=true color=[1.0, 1.0, 1.0, 1.0] | arrays mode=0x5 count=4 tex=104 tex2d=false texcoord=true vertex=true color=[1.0, 1.0, 1.0, 1.0] | arrays mode=0x5 count=4 tex=105 tex2d=false texcoord=true vertex=true color=[1.0, 1.0, 1.0, 1.0] | arrays mode=0x5 count=4 tex=105 tex2d=false texcoord=true vertex=true color=[1.0, 1.0, 1.0, 1.0]]
+[arm64-window] frame=840 fb=320x480 colors=5217 calls=177915 unknown=5 gl_state=Some(((0, 0, 320, 480), 2, [0.0, 0.0, 0.0, 0.0])) forms=("game_hud", "", "loading") timers=["object=0x60001a290 target=0x60001a280 selector=0x1001fcb6f(heartBeat) interval=1.000000 next=238.674828 repeats=true valid=true", "object=0x60001a3e0 target=0x600002ed0 selector=0x1001cf5ac(updateView) interval=0.007143 next=36.115655 repeats=true valid=false", "object=0x60001b490 target=0x600002ed0 selector=0x1001cf5ac(updateView) interval=0.007143 next=237.898860 repeats=true valid=true"] first_draw=Some("glDrawArrays(mode=0x5, first=0, count=4)") timer=Some("target=0x600002ed0 selector=0x1001cf5ac object=0x60001b490 repeats=true result=0x1") draws=104:2[254,9-297,38 a1.00] 105:2[120,9-201,38 a1.00] 103:2[21,9-64,38 a1.00] 99:1[200,457-219,485 a1.00] 53:1[0,391-67,480 a0.00] 82:1[277,403-319,480 a1.00] 51:1[0,267-320,480 a0.00] 75:1[215,403-257,480 a1.00] 54:1[299,376-320,419 a0.00] 83:1[35,417-61,471 a1.00] 52:1[14,323-52,383 a0.00] 100:1[231,457-250,485 a1.00] 101:1[262,457-281,485 a1.00] 102:1[293,457-312,485 a1.00] 89:1[282,27-326,117 a1.00] 94:1[-0,0-21,48 a0.00] 95:1[299,0-320,48 a0.00] 79:1[246,403-288,480 a1.00] 84:1[3,408-35,480 a1.00] 71:1[184,403-226,480 a1.00] fbos=2:23 recent=[arrays mode=0x5 count=4 tex=51 tex2d=false texcoord=true vertex=true color=[1.0, 1.0, 1.0, 1.0] | arrays mode=0x5 count=4 tex=52 tex2d=false texcoord=true vertex=true color=[1.0, 1.0, 1.0, 1.0] | arrays mode=0x5 count=4 tex=53 tex2d=false texcoord=true vertex=true color=[1.0, 1.0, 1.0, 1.0] | arrays mode=0x5 count=4 tex=54 tex2d=false texcoord=true vertex=true color=[1.0, 1.0, 1.0, 1.0] | arrays mode=0x5 count=4 tex=71 tex2d=false texcoord=true vertex=true color=[1.0, 1.0, 1.0, 1.0] | arrays mode=0x5 count=4 tex=99 tex2d=false texcoord=true vertex=true color=[1.0, 1.0, 1.0, 1.0] | arrays mode=0x5 count=4 tex=75 tex2d=false texcoord=true vertex=true color=[1.0, 1.0, 1.0, 1.0] | arrays mode=0x5 count=4 tex=100 tex2d=false texcoord=true vertex=true color=[1.0, 1.0, 1.0, 1.0] | arrays mode=0x5 count=4 tex=79 tex2d=false texcoord=true vertex=true color=[1.0, 1.0, 1.0, 1.0] | arrays mode=0x5 count=4 tex=101 tex2d=false texcoord=true vertex=true color=[1.0, 1.0, 1.0, 1.0] | arrays mode=0x5 count=4 tex=82 tex2d=false texcoord=true vertex=true color=[1.0, 1.0, 1.0, 1.0] | arrays mode=0x5 count=4 tex=102 tex2d=false texcoord=true vertex=true color=[1.0, 1.0, 1.0, 1.0] | arrays mode=0x5 count=4 tex=83 tex2d=false texcoord=true vertex=true color=[1.0, 1.0, 1.0, 1.0] | arrays mode=0x5 count=4 tex=84 tex2d=false texcoord=true vertex=true color=[1.0, 1.0, 1.0, 1.0] | arrays mode=0x5 count=4 tex=89 tex2d=false texcoord=true vertex=true color=[1.0, 1.0, 1.0, 1.0] | arrays mode=0x5 count=4 tex=94 tex2d=false texcoord=true vertex=true color=[1.0, 1.0, 1.0, 1.0] | arrays mode=0x5 count=4 tex=95 tex2d=false texcoord=true vertex=true color=[1.0, 1.0, 1.0, 1.0] | arrays mode=0x5 count=4 tex=103 tex2d=false texcoord=true vertex=true color=[1.0, 1.0, 1.0, 1.0] | arrays mode=0x5 count=4 tex=103 tex2d=false texcoord=true vertex=true color=[1.0, 1.0, 1.0, 1.0] | arrays mode=0x5 count=4 tex=104 tex2d=false texcoord=true vertex=true color=[1.0, 1.0, 1.0, 1.0] | arrays mode=0x5 count=4 tex=104 tex2d=false texcoord=true vertex=true color=[1.0, 1.0, 1.0, 1.0] | arrays mode=0x5 count=4 tex=105 tex2d=false texcoord=true vertex=true color=[1.0, 1.0, 1.0, 1.0] | arrays mode=0x5 count=4 tex=105 tex2d=false texcoord=true vertex=true color=[1.0, 1.0, 1.0, 1.0]]
+[arm64-window] frame=900 fb=320x480 colors=5217 calls=191115 unknown=5 gl_state=Some(((0, 0, 320, 480), 2, [0.0, 0.0, 0.0, 0.0])) forms=("game_hud", "", "loading") timers=["object=0x60001a290 target=0x60001a280 selector=0x1001fcb6f(heartBeat) interval=1.000000 next=244.995788 repeats=true valid=true", "object=0x60001a3e0 target=0x600002ed0 selector=0x1001cf5ac(updateView) interval=0.007143 next=36.115655 repeats=true valid=false", "object=0x60001b490 target=0x600002ed0 selector=0x1001cf5ac(updateView) interval=0.007143 next=244.419571 repeats=true valid=true"] first_draw=Some("glDrawArrays(mode=0x5, first=0, count=4)") timer=Some("target=0x600002ed0 selector=0x1001cf5ac object=0x60001b490 repeats=true result=0x1") draws=104:2[254,9-297,38 a1.00] 105:2[120,9-201,38 a1.00] 103:2[21,9-64,38 a1.00] 99:1[200,457-219,485 a1.00] 53:1[0,391-67,480 a0.00] 82:1[277,403-319,480 a1.00] 51:1[0,267-320,480 a0.00] 75:1[215,403-257,480 a1.00] 54:1[299,376-320,419 a0.00] 83:1[35,417-61,471 a1.00] 52:1[14,323-52,383 a0.00] 100:1[231,457-250,485 a1.00] 101:1[262,457-281,485 a1.00] 102:1[293,457-312,485 a1.00] 89:1[282,27-326,117 a1.00] 94:1[-0,0-21,48 a0.00] 95:1[299,0-320,48 a0.00] 79:1[246,403-288,480 a1.00] 84:1[3,408-35,480 a1.00] 71:1[184,403-226,480 a1.00] fbos=2:23 recent=[arrays mode=0x5 count=4 tex=51 tex2d=false texcoord=true vertex=true color=[1.0, 1.0, 1.0, 1.0] | arrays mode=0x5 count=4 tex=52 tex2d=false texcoord=true vertex=true color=[1.0, 1.0, 1.0, 1.0] | arrays mode=0x5 count=4 tex=53 tex2d=false texcoord=true vertex=true color=[1.0, 1.0, 1.0, 1.0] | arrays mode=0x5 count=4 tex=54 tex2d=false texcoord=true vertex=true color=[1.0, 1.0, 1.0, 1.0] | arrays mode=0x5 count=4 tex=71 tex2d=false texcoord=true vertex=true color=[1.0, 1.0, 1.0, 1.0] | arrays mode=0x5 count=4 tex=99 tex2d=false texcoord=true vertex=true color=[1.0, 1.0, 1.0, 1.0] | arrays mode=0x5 count=4 tex=75 tex2d=false texcoord=true vertex=true color=[1.0, 1.0, 1.0, 1.0] | arrays mode=0x5 count=4 tex=100 tex2d=false texcoord=true vertex=true color=[1.0, 1.0, 1.0, 1.0] | arrays mode=0x5 count=4 tex=79 tex2d=false texcoord=true vertex=true color=[1.0, 1.0, 1.0, 1.0] | arrays mode=0x5 count=4 tex=101 tex2d=false texcoord=true vertex=true color=[1.0, 1.0, 1.0, 1.0] | arrays mode=0x5 count=4 tex=82 tex2d=false texcoord=true vertex=true color=[1.0, 1.0, 1.0, 1.0] | arrays mode=0x5 count=4 tex=102 tex2d=false texcoord=true vertex=true color=[1.0, 1.0, 1.0, 1.0] | arrays mode=0x5 count=4 tex=83 tex2d=false texcoord=true vertex=true color=[1.0, 1.0, 1.0, 1.0] | arrays mode=0x5 count=4 tex=84 tex2d=false texcoord=true vertex=true color=[1.0, 1.0, 1.0, 1.0] | arrays mode=0x5 count=4 tex=89 tex2d=false texcoord=true vertex=true color=[1.0, 1.0, 1.0, 1.0] | arrays mode=0x5 count=4 tex=94 tex2d=false texcoord=true vertex=true color=[1.0, 1.0, 1.0, 1.0] | arrays mode=0x5 count=4 tex=95 tex2d=false texcoord=true vertex=true color=[1.0, 1.0, 1.0, 1.0] | arrays mode=0x5 count=4 tex=103 tex2d=false texcoord=true vertex=true color=[1.0, 1.0, 1.0, 1.0] | arrays mode=0x5 count=4 tex=103 tex2d=false texcoord=true vertex=true color=[1.0, 1.0, 1.0, 1.0] | arrays mode=0x5 count=4 tex=104 tex2d=false texcoord=true vertex=true color=[1.0, 1.0, 1.0, 1.0] | arrays mode=0x5 count=4 tex=104 tex2d=false texcoord=true vertex=true color=[1.0, 1.0, 1.0, 1.0] | arrays mode=0x5 count=4 tex=105 tex2d=false texcoord=true vertex=true color=[1.0, 1.0, 1.0, 1.0] | arrays mode=0x5 count=4 tex=105 tex2d=false texcoord=true vertex=true color=[1.0, 1.0, 1.0, 1.0]]

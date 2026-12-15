@@ -16,6 +16,9 @@ use crate::mem::{ConstPtr, GuestUSize, Mem, MutPtr, Ptr, SafeRead, SafeWrite};
 // Import functions from C++
 use PomeHLE_dynarmic_wrapper::*;
 
+/// Experimental ARM64 CPU path. See `src/cpu/arm64.rs`.
+pub mod arm64;
+
 type VAddr = u32;
 pub type CpuContext = PomeHLE_DynarmicContext;
 
@@ -188,7 +191,7 @@ impl Drop for Cpu {
 }
 
 /// Why CPU execution ended.
-#[derive(Debug)]
+#[derive(Debug, Clone, PartialEq)]
 pub enum CpuState {
     /// Execution halted due to using up all remaining ticks (normal execution)
     /// or after the single instruction was executed (step execution).
@@ -208,6 +211,10 @@ pub enum CpuError {
     UndefinedInstruction,
     /// Breakpoint (`bkpt` instruction).
     Breakpoint,
+    /// The AArch64 backend hit an instruction it asked the host to interpret.
+    /// Only the experimental ARM64 path produces this; the 32-bit path aborts
+    /// in this situation, as before.
+    InterpreterFallback,
 }
 
 impl Cpu {

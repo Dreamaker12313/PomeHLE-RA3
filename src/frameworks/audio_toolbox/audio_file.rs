@@ -1452,25 +1452,40 @@ pub fn AudioFileGetProperty(
                     let estimated_duration = audio_file.estimated_duration();
                     env.mem.write(out_property_data.cast(), estimated_duration);
                 }
-                // kAudioFilePropertyPacketTableInfo
-                // Возвращает AudioFilePacketTableInfo:
-                //   mNumberValidFrames = packet_count * frames_per_packet
-                // mPrimingFrames = 0 (нет данных об encoder delay)
-                // mRemainderFrames = 0 (нет данных о
-                // хвостовом паддинге) Сумма трёх
-                // полей == total frames, что соответствует
-                // требованию Apple: sum == total frames in all
-                // packets.
+                // CAF AAC packet tables report valid frames separately from
+                // decoder priming and trailing padding.
                 kAudioFilePropertyPacketTableInfo => {
                     let AudioDescription {
-                        frames_per_packet, ..
+                        format,
+                        frames_per_packet,
+                        ..
                     } = audio_file.audio_description();
-                    let valid_frames =
-                        (audio_file.packet_count() as i64).saturating_mul(frames_per_packet as i64);
+                    let (priming_frames, valid_frames, remainder_frames) =
+                        if matches!(format, crate::audio::AudioFormat::Mpeg4Aac) {
+                            let Some(info) =
+                                audio_file.aac_frame_range().ok().and_then(|(p, v, r)| {
+                                    Some((
+                                        i32::try_from(p).ok()?,
+                                        i64::try_from(v).ok()?,
+                                        i32::try_from(r).ok()?,
+                                    ))
+                                })
+                            else {
+                                return kAudioFileInvalidFileError;
+                            };
+                            info
+                        } else {
+                            (
+                                0,
+                                (audio_file.packet_count() as i64)
+                                    .saturating_mul(frames_per_packet as i64),
+                                0,
+                            )
+                        };
                     let info = AudioFilePacketTableInfo {
                         number_valid_frames: valid_frames,
-                        priming_frames: 0,
-                        remainder_frames: 0,
+                        priming_frames,
+                        remainder_frames,
                     };
                     env.mem.write(out_property_data.cast(), info);
                 }

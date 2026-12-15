@@ -35,7 +35,8 @@ fn main() {
     let dynarmic_root = workspace_root.join("vendor/dynarmic");
 
     let mut build = cmake::Config::new(&dynarmic_root);
-    build.define("DYNARMIC_FRONTENDS", "A32"); // We don't need 64-bit
+    // A32 is the shipping path; A64 is the experimental ARM64 path.
+    build.define("DYNARMIC_FRONTENDS", "A32;A64");
     build.define("DYNARMIC_WARNINGS_AS_ERRORS", "OFF");
     build.define("DYNARMIC_TESTS", "OFF");
     build.define("DYNARMIC_USE_BUNDLED_EXTERNALS", "ON");
@@ -127,9 +128,11 @@ fn main() {
 
     cc::Build::new()
         .file(package_root.join("lib.cpp"))
+        .file(package_root.join("lib64.cpp"))
         .cpp(true)
         .std("c++17")
         .include(dynarmic_out.join("include"))
         .compile("dynarmic_wrapper");
     rerun_if_changed(&package_root.join("lib.cpp"));
+    rerun_if_changed(&package_root.join("lib64.cpp"));
 }

@@ -183,6 +183,12 @@ impl GdbServer {
                 self.send_packet(format!("T0bthread:{:x};", env.current_thread + 1).as_str());
                 // SIGSEGV
             }
+            // The ARM64 backend reports instructions it could not translate
+            // the same way GDB reports an illegal instruction.
+            Some(CpuError::InterpreterFallback) => {
+                self.send_packet(format!("T04thread:{:x};", env.current_thread + 1).as_str());
+                // SIGILL
+            }
         }
 
         'packet_loop: loop {

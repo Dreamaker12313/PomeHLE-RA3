@@ -230,6 +230,11 @@ pub const CLASSES: ClassExports = objc_classes! {
     log_dbg!("becomeFirstResponder");
 
     if env.objc.borrow::<UITextFieldHostObject>(this).editing {
+        // On Android, the user can dismiss the soft keyboard (e.g. via Back)
+        // without triggering `resignFirstResponder`. Re-assert text input so
+        // tapping the field or calling `becomeFirstResponder` again reopens
+        // the keyboard instead of getting stuck with `editing == true`.
+        env.on_parent_stack_in_coroutine(|window, _| window.start_text_input());
         return true;
     }
 
@@ -322,7 +327,20 @@ pub fn handle_text(env: &mut Environment, text_field: id, text: String) {
     // SDL_TEXTINPUT can deliver more than one character per event: Android
     // IMEs commit a whole word (or a composed sequence) at once, so accept any
     // non-empty string here rather than assuming a single UTF-16 unit.
+    // On Android, soft keyboards with multi-line InputConnection often commit
+    // `"\n"` / `"\r"` instead of sending KEYCODE_ENTER; for single-line
+    // UITextField, treat that as pressing Return.
     if text.is_empty() {
+        return;
+    }
+    let (text, has_return) = match text.find(['\n', '\r']) {
+        Some(idx) => (text[..idx].to_string(), true),
+        None => (text, false),
+    };
+    if text.is_empty() {
+        if has_return {
+            handle_return(env, text_field);
+        }
         return;
     }
     let txt = ns_string::from_rust_string(env, text);
@@ -370,6 +388,9 @@ pub fn handle_text(env: &mut Environment, text_field: id, text: String) {
         release(env, new_text);
     }
     release(env, txt);
+    if has_return {
+        handle_return(env, text_field);
+    }
 }
 
 pub fn handle_backspace(env: &mut Environment, text_field: id) {
