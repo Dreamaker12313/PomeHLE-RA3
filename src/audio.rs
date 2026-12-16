@@ -60,7 +60,15 @@ pub struct AudioDescription {
     pub bits_per_channel: u32,
 }
 
-pub struct AudioFile(AudioFileInner, Vec<(u32, Vec<u8>)>);
+pub struct AudioFile(AudioFileInner, Vec<(u32, Vec<u8>)>, AudioContainer);
+
+/// The input container is independent of the decoded sample format.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum AudioContainer {
+    Wave,
+    Caf,
+    Other,
+}
 
 /// Preserve CAF metadata verbatim. Chunk headers are big endian, but payloads
 /// are opaque to AudioFileGetUserData (some games write little-endian markers).
@@ -99,6 +107,10 @@ enum AudioFileInner {
 }
 
 impl AudioFile {
+    pub(crate) fn container(&self) -> AudioContainer {
+        self.2
+    }
+
     pub fn open_for_reading<P: AsRef<GuestPath>>(
         path: P,
         fs: &Fs,
@@ -166,7 +178,11 @@ impl AudioFile {
             if matches!(spec.bits_per_sample, 8 | 16)
                 && spec.sample_format == hound::SampleFormat::Int
             {
-                return Ok(AudioFile(AudioFileInner::Wave(reader), user_data));
+                return Ok(AudioFile(
+                    AudioFileInner::Wave(reader),
+                    user_data,
+                    AudioContainer::Wave,
+                ));
             }
             // Convert 24-bit/32-bit int and 32-bit float WAVs to 16-bit PCM.
             let pcm_bytes: Option<Vec<u8>> = match (spec.sample_format, spec.bits_per_sample) {
@@ -198,6 +214,7 @@ impl AudioFile {
                         channels: u32::from(spec.channels),
                     }),
                     user_data,
+                    AudioContainer::Wave,
                 ));
             }
             return Err(AudioFileOpenError::FileDecodeError);
@@ -212,7 +229,11 @@ impl AudioFile {
                 Err(bytes) => {
                     if let Ok(pcm) = symphonia_formats::decode_symphonia_to_pcm(Cursor::new(bytes))
                     {
-                        Ok(AudioFile(AudioFileInner::Symphonia(pcm), user_data))
+                        Ok(AudioFile(
+                            AudioFileInner::Symphonia(pcm),
+                            user_data,
+                            AudioContainer::Caf,
+                        ))
                     } else {
                         Err(AudioFileOpenError::FileDecodeError)
                     }
@@ -237,9 +258,14 @@ impl AudioFile {
                     magic_cookie,
                 }),
                 user_data,
+                AudioContainer::Other,
             ))
         } else if let Ok(pcm) = symphonia_formats::decode_symphonia_to_pcm(Cursor::new(bytes)) {
-            Ok(AudioFile(AudioFileInner::Symphonia(pcm), user_data))
+            Ok(AudioFile(
+                AudioFileInner::Symphonia(pcm),
+                user_data,
+                AudioContainer::Other,
+            ))
         } else {
             Err(AudioFileOpenError::FileDecodeError)
         }
@@ -534,6 +560,7 @@ impl AudioFile {
                 magic_cookie,
             }),
             caf_user_data(&bytes),
+            AudioContainer::Caf,
         ))
     }
 
@@ -659,6 +686,7 @@ impl AudioFile {
                 magic_cookie: Vec::new(),
             }),
             Vec::new(),
+            AudioContainer::Other,
         ))
     }
 

@@ -538,6 +538,33 @@ pub const CLASSES: ClassExports = objc_classes! {
     msg![env; this dataUsingEncoding:encoding allowLossyConversion:false]
 }
 
+- (bool)canBeConvertedToEncoding:(NSStringEncoding)encoding {
+    match encoding {
+        NSUTF8StringEncoding
+        | NSUnicodeStringEncoding
+        | NSUTF16BigEndianStringEncoding
+        | NSUTF16LittleEndianStringEncoding
+        | NSUTF32StringEncoding => true,
+        NSASCIIStringEncoding => to_rust_string(env, this).is_ascii(),
+        NSISOLatin1StringEncoding => to_rust_string(env, this)
+            .chars()
+            .all(|c| (c as u32) <= 0xFF),
+        NSEUCKRStringEncoding => !EUC_KR.encode(&to_rust_string(env, this)).2,
+        NSEUCCNStringEncoding => !GBK.encode(&to_rust_string(env, this)).2,
+        NSGB18030StringEncoding => !GB18030.encode(&to_rust_string(env, this)).2,
+        NSShiftJISStringEncoding => !SHIFT_JIS.encode(&to_rust_string(env, this)).2,
+        NSWindowsCP1252StringEncoding => !WINDOWS_1252.encode(&to_rust_string(env, this)).2,
+        _ => {
+            log!(
+                "Warning: [(NSString*){:?} canBeConvertedToEncoding:{:#x}] unhandled encoding, returning false",
+                this,
+                encoding
+            );
+            false
+        }
+    }
+}
+
 // These are the two methods that have to be overridden by subclasses, so these
 // implementations don't have to care about foreign subclasses.
 - (NSUInteger)length {

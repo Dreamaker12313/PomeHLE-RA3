@@ -1123,8 +1123,12 @@ unsafe fn composite_layer_recursive(
         }
     }
 
-    // Update texture with CGImageRef or CGContextRef pixels, if any
-    if need_update {
+    // Update texture with CGImageRef or CGContextRef pixels, if any.
+    // Skip when `presented_pixels` is present on a `CAEAGLLayer`, otherwise a
+    // stale `CGContextRef` backing store (e.g. from an initial
+    // `displayIfNeeded` call) would overwrite the freshly uploaded OpenGL ES
+    // frame with black.
+    if need_update && host_obj.presented_pixels.is_none() {
         if host_obj.contents != nil {
             let image = cg_image::borrow_image(&env.objc, host_obj.contents);
 
@@ -1210,16 +1214,18 @@ unsafe fn composite_layer_recursive(
         // need their UVs flipped.
         gles.BindBuffer(
             gles11::ARRAY_BUFFER,
-            if host_obj.contents != nil || host_obj.cg_context.is_some() {
-                misc.basic_square_buffer
-            } else {
+            if host_obj.presented_pixels.is_some() {
                 misc.flipped_square_buffer
+            } else {
+                misc.basic_square_buffer
             },
         );
         gles.TexCoordPointer(2, gles11::FLOAT, 0, 0 as *const GLvoid);
-        // Opaque EAGL layers ignore framebuffer alpha. Do this during
-        // sampling instead of rewriting every pixel on the CPU each frame.
-        let ignore_texture_alpha = host_obj.opaque && host_obj.presented_pixels.is_some();
+        // Opaque EAGL layers ignore framebuffer alpha. When blending is
+        // disabled (`draw_opaque`), alpha is already ignored without needing
+        // `GL_COMBINE` (which some mobile ES 1.1 drivers mishandle).
+        let ignore_texture_alpha =
+            !draw_opaque && host_obj.opaque && host_obj.presented_pixels.is_some();
         if ignore_texture_alpha {
             gles.TexEnvi(
                 gles11::TEXTURE_ENV,
@@ -1436,5 +1442,15 @@ unsafe fn upload_rgba8_pixels(gles: &mut dyn GLES, pixels: &[u8], dimensions: (u
         gles11::TEXTURE_2D,
         gles11::TEXTURE_MAG_FILTER,
         gles11::LINEAR as _,
+    );
+    gles.TexParameteri(
+        gles11::TEXTURE_2D,
+        gles11::TEXTURE_WRAP_S,
+        gles11::CLAMP_TO_EDGE as _,
+    );
+    gles.TexParameteri(
+        gles11::TEXTURE_2D,
+        gles11::TEXTURE_WRAP_T,
+        gles11::CLAMP_TO_EDGE as _,
     );
 }

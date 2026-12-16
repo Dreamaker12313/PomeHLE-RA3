@@ -2485,7 +2485,10 @@ fn invalidate_present_cache_for_context(context_token: usize) {
 unsafe fn ensure_present_program(gles: &mut dyn GLES) -> Option<PresentProgram> {
     use crate::gles::gles2_raw as gles2;
     if let Some(p) = PRESENT_PROGRAM.with(|c| c.get()) {
-        return Some(p);
+        if gles.IsProgram(p.program) != 0 {
+            return Some(p);
+        }
+        PRESENT_PROGRAM.with(|c| c.set(None));
     }
 
     let vs_src = b"\
@@ -2596,7 +2599,85 @@ unsafe fn ensure_present_program(gles: &mut dyn GLES) -> Option<PresentProgram> 
 /// v-sync and never does this churn. Caching the objects per thread and reusing
 /// them every frame removes that churn entirely.
 unsafe fn ensure_present_objects(gles: &mut dyn GLES) -> PresentObjects {
-    if let Some(o) = PRESENT_OBJECTS.with(|c| c.get()) {
+    #[rustfmt::skip]
+    const VERTS: [f32; 24] = [
+        -1.0, -1.0, 0.0, 0.0,
+         1.0, -1.0, 1.0, 0.0,
+        -1.0,  1.0, 0.0, 1.0,
+         1.0, -1.0, 1.0, 0.0,
+         1.0,  1.0, 1.0, 1.0,
+        -1.0,  1.0, 0.0, 1.0,
+    ];
+    let verts_bytes = std::mem::size_of_val(&VERTS) as GLint;
+
+    if let Some(mut o) = PRESENT_OBJECTS.with(|c| c.get()) {
+        let mut updated = false;
+        // Guard against guest apps that bulk-delete or clobber low GL object
+        // IDs (e.g. buffer 1) allocated by the presenter in the shared context.
+        let vbo_valid = if gles.IsBuffer(o.quad_vbo) != 0 {
+            let mut size: GLint = 0;
+            gles.BindBuffer(crate::gles::gles2_raw::ARRAY_BUFFER, o.quad_vbo);
+            gles.GetBufferParameteriv(
+                crate::gles::gles2_raw::ARRAY_BUFFER,
+                crate::gles::gles2_raw::BUFFER_SIZE,
+                &mut size,
+            );
+            size == verts_bytes
+        } else {
+            false
+        };
+        if !vbo_valid {
+            let mut quad_vbo: GLuint = 0;
+            gles.GenBuffers(1, &mut quad_vbo);
+            gles.BindBuffer(crate::gles::gles2_raw::ARRAY_BUFFER, quad_vbo);
+            gles.BufferData(
+                crate::gles::gles2_raw::ARRAY_BUFFER,
+                verts_bytes as isize,
+                VERTS.as_ptr().cast(),
+                crate::gles::gles2_raw::STATIC_DRAW,
+            );
+            o.quad_vbo = quad_vbo;
+            updated = true;
+        }
+        if gles.IsTexture(o.texture) == 0 {
+            let mut texture: GLuint = 0;
+            gles.GenTextures(1, &mut texture);
+            gles.ActiveTexture(crate::gles::gles2_raw::TEXTURE0);
+            gles.BindTexture(crate::gles::gles2_raw::TEXTURE_2D, texture);
+            gles.TexParameteri(
+                crate::gles::gles2_raw::TEXTURE_2D,
+                crate::gles::gles2_raw::TEXTURE_MIN_FILTER,
+                crate::gles::gles2_raw::LINEAR as _,
+            );
+            gles.TexParameteri(
+                crate::gles::gles2_raw::TEXTURE_2D,
+                crate::gles::gles2_raw::TEXTURE_MAG_FILTER,
+                crate::gles::gles2_raw::LINEAR as _,
+            );
+            gles.TexParameteri(
+                crate::gles::gles2_raw::TEXTURE_2D,
+                crate::gles::gles2_raw::TEXTURE_WRAP_S,
+                crate::gles::gles2_raw::CLAMP_TO_EDGE as _,
+            );
+            gles.TexParameteri(
+                crate::gles::gles2_raw::TEXTURE_2D,
+                crate::gles::gles2_raw::TEXTURE_WRAP_T,
+                crate::gles::gles2_raw::CLAMP_TO_EDGE as _,
+            );
+            o.texture = texture;
+            PRESENT_TEXTURE_SIZE.with(|cell| cell.set(None));
+            updated = true;
+        }
+        if gles.IsFramebuffer(o.framebuffer) == 0 {
+            let mut framebuffer: GLuint = 0;
+            gles.GenFramebuffers(1, &mut framebuffer);
+            o.framebuffer = framebuffer;
+            PRESENT_SOURCE_RENDERBUFFER.with(|cell| cell.set(0));
+            updated = true;
+        }
+        if updated {
+            PRESENT_OBJECTS.with(|c| c.set(Some(o)));
+        }
         return o;
     }
 
@@ -2607,19 +2688,10 @@ unsafe fn ensure_present_objects(gles: &mut dyn GLES) -> PresentObjects {
     let mut quad_vbo: GLuint = 0;
     gles.GenBuffers(1, &mut quad_vbo);
     gles.BindBuffer(crate::gles::gles2_raw::ARRAY_BUFFER, quad_vbo);
-    #[rustfmt::skip]
-    let verts: [f32; 24] = [
-        -1.0, -1.0, 0.0, 0.0,
-         1.0, -1.0, 1.0, 0.0,
-        -1.0,  1.0, 0.0, 1.0,
-         1.0, -1.0, 1.0, 0.0,
-         1.0,  1.0, 1.0, 1.0,
-        -1.0,  1.0, 0.0, 1.0,
-    ];
     gles.BufferData(
         crate::gles::gles2_raw::ARRAY_BUFFER,
-        std::mem::size_of_val(&verts) as isize,
-        verts.as_ptr().cast(),
+        verts_bytes as isize,
+        VERTS.as_ptr().cast(),
         crate::gles::gles2_raw::STATIC_DRAW,
     );
     gles.ActiveTexture(crate::gles::gles2_raw::TEXTURE0);

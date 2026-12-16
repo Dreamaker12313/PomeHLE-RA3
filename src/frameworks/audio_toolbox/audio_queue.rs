@@ -93,6 +93,12 @@ struct AudioQueueHostObject {
     al_unused_buffers: Vec<ALuint>,
     aq_is_running_proc: Option<AudioQueuePropertyListenerProc>,
     aq_is_running_user_data: Option<MutVoidPtr>,
+    /// Set when the running state changed and the
+    /// `kAudioQueueProperty_IsRunning` listener still has to be called. Core
+    /// Audio delivers property listener callbacks from the queue's run loop,
+    /// not from inside the call that changed the property, so the
+    /// notification is only queued here and `handle_audio_queue` delivers it.
+    pending_is_running_notification: bool,
     is_running_handler: bool,
     offline_render: Option<OfflineRenderState>,
     timeline_generation: u64,
@@ -223,6 +229,30 @@ pub fn AudioQueueNewOutput(
 
     let mut format = env.mem.read(in_format);
     let requested_format_id = format.format_id;
+    {
+        // Copy out of the packed struct: formatting a field in place would
+        // take a reference to an unaligned field.
+        let (flags, channels, bits, bpf, bpp, fpp, rate) = (
+            format.format_flags,
+            format.channels_per_frame,
+            format.bits_per_channel,
+            format.bytes_per_frame,
+            format.bytes_per_packet,
+            format.frames_per_packet,
+            format.sample_rate,
+        );
+        log!(
+            "[AQ-PROBE] NewOutput format_id={} flags={:#x} channels={} bits={} bytes_per_frame={} bytes_per_packet={} frames_per_packet={} sample_rate={}",
+            debug_fourcc(format.format_id),
+            flags,
+            channels,
+            bits,
+            bpf,
+            bpp,
+            fpp,
+            rate
+        );
+    }
     if env.bundle.bundle_identifier().starts_with("com.ea.candcra")
         && format.format_id == fourcc(b".mp3")
     {
@@ -259,6 +289,7 @@ pub fn AudioQueueNewOutput(
         al_unused_buffers: Vec::new(),
         aq_is_running_proc: None,
         aq_is_running_user_data: None,
+        pending_is_running_notification: false,
         is_running_handler: false,
         offline_render: None,
         timeline_generation: 0,
@@ -532,6 +563,12 @@ fn AudioQueueRemovePropertyListener(
     return_if_null!(in_aq);
 
     if in_id == kAudioQueueProperty_IsRunning {
+        // The running state may have changed while this listener was still
+        // registered, e.g. an app that stops a queue and then unregisters its
+        // listener in the same function. Deliver that change first, otherwise
+        // the app never hears about it.
+        deliver_pending_is_running_notification(env, in_aq);
+
         let host_object = State::get(&mut env.framework_state)
             .audio_queues
             .get_mut(&in_aq)
@@ -1306,6 +1343,10 @@ fn unqueue_buffers<F: FnMut(ALuint)>(al_source: ALuint, context: &OpenAL<'_>, mu
 /// For use by `NSRunLoop`: check the status of an audio queue, recycle buffers,
 /// call callbacks, push new buffers etc.
 pub fn handle_audio_queue(env: &mut Environment, in_aq: AudioQueueRef) {
+    // Property listener callbacks are delivered from the run loop, so this
+    // happens before any of the early returns below.
+    deliver_pending_is_running_notification(env, in_aq);
+
     // Offline-render and unstarted queues don't use OpenAL; bail out before
     // acquiring the OpenAL context.
     {
@@ -1453,16 +1494,45 @@ fn AudioQueuePrime(
     }
 }
 
+/// Record that the queue's running state changed. The listener is not called
+/// here: Core Audio delivers property listener callbacks from the audio
+/// queue's run loop, so calling it synchronously would run app code inside
+/// whatever the app was doing when it started or stopped the queue (e.g. while
+/// it is iterating its own player list). `handle_audio_queue` delivers it.
 fn notify_aq_is_running(env: &mut Environment, in_aq: AudioQueueRef) {
-    let host_object = State::get(&mut env.framework_state)
+    let Some(host_object) = State::get(&mut env.framework_state)
         .audio_queues
         .get_mut(&in_aq)
-        .unwrap();
+    else {
+        return;
+    };
+    if host_object.aq_is_running_proc.is_some() {
+        host_object.pending_is_running_notification = true;
+    }
+}
 
-    if let (Some(in_proc), Some(in_user_data)) = (
-        host_object.aq_is_running_proc,
-        host_object.aq_is_running_user_data,
-    ) {
+/// Deliver a queued `kAudioQueueProperty_IsRunning` notification, if any.
+/// A listener removed since the state change is not called, and neither is a
+/// queue that no longer exists.
+fn deliver_pending_is_running_notification(env: &mut Environment, in_aq: AudioQueueRef) {
+    let (in_proc, in_user_data) = {
+        let Some(host_object) = State::get(&mut env.framework_state)
+            .audio_queues
+            .get_mut(&in_aq)
+        else {
+            return;
+        };
+        if !host_object.pending_is_running_notification {
+            return;
+        }
+        host_object.pending_is_running_notification = false;
+        (
+            host_object.aq_is_running_proc,
+            host_object.aq_is_running_user_data,
+        )
+    };
+
+    if let (Some(in_proc), Some(in_user_data)) = (in_proc, in_user_data) {
         <GuestFunction as CallFromHost<(), (MutVoidPtr, Ptr<OpaqueAudioQueue, true>, u32)>>::
         call_from_host(
             &in_proc, env, (in_user_data, in_aq, kAudioQueueProperty_IsRunning)
@@ -1485,8 +1555,10 @@ pub fn AudioQueueStart(
             .get_mut(&in_aq)
             .unwrap();
         if host_object.offline_render.is_some() {
-            host_object.is_running = AudioQueueIsRunning::Running;
-            notify_aq_is_running(env, in_aq);
+            if host_object.is_running != AudioQueueIsRunning::Running {
+                host_object.is_running = AudioQueueIsRunning::Running;
+                notify_aq_is_running(env, in_aq);
+            }
             return 0;
         }
     }
@@ -1498,6 +1570,7 @@ pub fn AudioQueueStart(
 
     let host_object = state.audio_queues.get_mut(&in_aq).unwrap();
 
+    let started = host_object.is_running != AudioQueueIsRunning::Running;
     host_object.is_running = AudioQueueIsRunning::Running;
 
     if is_decodable_queue_format(&host_object.format) {
@@ -1519,7 +1592,9 @@ pub fn AudioQueueStart(
         );
     }
 
-    notify_aq_is_running(env, in_aq);
+    if started {
+        notify_aq_is_running(env, in_aq);
+    }
 
     0 // success
 }
@@ -1557,12 +1632,18 @@ fn finish_stopping_audio_queue(env: &mut Environment, in_aq: AudioQueueRef) {
     // of an asynchronous stop, where the audio queue stopping is triggered by
     // the OpenAL queue stopping.
     AudioQueueReset(env, in_aq);
-    State::get(&mut env.framework_state)
+    let host_object = State::get(&mut env.framework_state)
         .audio_queues
         .get_mut(&in_aq)
-        .unwrap()
-        .is_running = AudioQueueIsRunning::Stopped;
-    notify_aq_is_running(env, in_aq);
+        .unwrap();
+    // The listener is only told about a change of the property, so stopping a
+    // queue that is already stopped (e.g. after AudioQueuePause) must not
+    // deliver another notification.
+    let stopped = host_object.is_running != AudioQueueIsRunning::Stopped;
+    host_object.is_running = AudioQueueIsRunning::Stopped;
+    if stopped {
+        notify_aq_is_running(env, in_aq);
+    }
 }
 
 pub fn AudioQueueStop(env: &mut Environment, in_aq: AudioQueueRef, in_immediate: bool) -> OSStatus {

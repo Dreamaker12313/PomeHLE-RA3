@@ -15,11 +15,18 @@ use crate::{msg, msg_class};
 type NSURLRequestCachePolicy = NSUInteger;
 const NSURLRequestUseProtocolCachePolicy: NSURLRequestCachePolicy = 0;
 
+type NSURLRequestNetworkServiceType = NSUInteger;
+const NSURLNetworkServiceTypeDefault: NSURLRequestNetworkServiceType = 0;
+
 struct NSURLRequestHostObject {
     /// `NSURL*`
     url: id,
+    /// `NSURL*`
+    main_document_url: id,
     cache_policy: NSURLRequestCachePolicy,
     timeout_interval: NSTimeInterval,
+    network_service_type: NSURLRequestNetworkServiceType,
+    allows_cellular_access: bool,
     should_handle_cookies: bool,
     should_use_pipelining: bool,
     // Request components
@@ -45,8 +52,11 @@ pub const CLASSES: ClassExports = objc_classes! {
     let http_header_fields: id = msg_class![env; NSMutableDictionary new];
     let host_object = Box::new(NSURLRequestHostObject {
         url: nil,
+        main_document_url: nil,
         cache_policy: NSURLRequestUseProtocolCachePolicy,
         timeout_interval: 60.0,
+        network_service_type: NSURLNetworkServiceTypeDefault,
+        allows_cellular_access: true,
         should_handle_cookies: true,
         should_use_pipelining: false,
         http_method: ns_string::get_static_str(env, "GET"),
@@ -119,6 +129,15 @@ pub const CLASSES: ClassExports = objc_classes! {
 - (id)URL {
     env.objc.borrow::<NSURLRequestHostObject>(this).url
 }
+- (id)mainDocumentURL {
+    env.objc.borrow::<NSURLRequestHostObject>(this).main_document_url
+}
+- (NSURLRequestNetworkServiceType)networkServiceType {
+    env.objc.borrow::<NSURLRequestHostObject>(this).network_service_type
+}
+- (bool)allowsCellularAccess {
+    env.objc.borrow::<NSURLRequestHostObject>(this).allows_cellular_access
+}
 - (id)HTTPMethod {
     env.objc.borrow::<NSURLRequestHostObject>(this).http_method
 }
@@ -151,8 +170,11 @@ pub const CLASSES: ClassExports = objc_classes! {
     let copy: id = msg![env; class alloc];
     let (
         url,
+        main_document_url,
         cache_policy,
         timeout_interval,
+        network_service_type,
+        allows_cellular_access,
         should_handle_cookies,
         should_use_pipelining,
         http_method,
@@ -162,8 +184,11 @@ pub const CLASSES: ClassExports = objc_classes! {
         let host = env.objc.borrow::<NSURLRequestHostObject>(this);
         (
             host.url,
+            host.main_document_url,
             host.cache_policy,
             host.timeout_interval,
+            host.network_service_type,
+            host.allows_cellular_access,
             host.should_handle_cookies,
             host.should_use_pipelining,
             host.http_method,
@@ -172,6 +197,11 @@ pub const CLASSES: ClassExports = objc_classes! {
         )
     };
     let url_copy: id = if url != nil { msg![env; url copy] } else { nil };
+    let main_doc_copy: id = if main_document_url != nil {
+        msg![env; main_document_url copy]
+    } else {
+        nil
+    };
     let method_copy: id = if http_method != nil { msg![env; http_method copy] } else { nil };
     let body_copy: id = if http_body != nil { msg![env; http_body copy] } else { nil };
     let headers_copy: id = if http_header_fields != nil {
@@ -182,8 +212,11 @@ pub const CLASSES: ClassExports = objc_classes! {
     let (old_method, old_headers) = {
         let dst = env.objc.borrow_mut::<NSURLRequestHostObject>(copy);
         dst.url = url_copy;
+        dst.main_document_url = main_doc_copy;
         dst.cache_policy = cache_policy;
         dst.timeout_interval = timeout_interval;
+        dst.network_service_type = network_service_type;
+        dst.allows_cellular_access = allows_cellular_access;
         dst.should_handle_cookies = should_handle_cookies;
         dst.should_use_pipelining = should_use_pipelining;
         let old_method = std::mem::replace(&mut dst.http_method, method_copy);
@@ -201,8 +234,11 @@ pub const CLASSES: ClassExports = objc_classes! {
     let copy: id = msg![env; class alloc];
     let (
         url,
+        main_document_url,
         cache_policy,
         timeout_interval,
+        network_service_type,
+        allows_cellular_access,
         should_handle_cookies,
         should_use_pipelining,
         http_method,
@@ -212,8 +248,11 @@ pub const CLASSES: ClassExports = objc_classes! {
         let host = env.objc.borrow::<NSURLRequestHostObject>(this);
         (
             host.url,
+            host.main_document_url,
             host.cache_policy,
             host.timeout_interval,
+            host.network_service_type,
+            host.allows_cellular_access,
             host.should_handle_cookies,
             host.should_use_pipelining,
             host.http_method,
@@ -222,6 +261,11 @@ pub const CLASSES: ClassExports = objc_classes! {
         )
     };
     let url_copy: id = if url != nil { msg![env; url copy] } else { nil };
+    let main_doc_copy: id = if main_document_url != nil {
+        msg![env; main_document_url copy]
+    } else {
+        nil
+    };
     let method_copy: id = if http_method != nil { msg![env; http_method copy] } else { nil };
     let body_copy: id = if http_body != nil { msg![env; http_body copy] } else { nil };
     let headers_copy: id = if http_header_fields != nil {
@@ -232,8 +276,11 @@ pub const CLASSES: ClassExports = objc_classes! {
     let (old_method, old_headers) = {
         let dst = env.objc.borrow_mut::<NSURLRequestHostObject>(copy);
         dst.url = url_copy;
+        dst.main_document_url = main_doc_copy;
         dst.cache_policy = cache_policy;
         dst.timeout_interval = timeout_interval;
+        dst.network_service_type = network_service_type;
+        dst.allows_cellular_access = allows_cellular_access;
         dst.should_handle_cookies = should_handle_cookies;
         dst.should_use_pipelining = should_use_pipelining;
         let old_method = std::mem::replace(&mut dst.http_method, method_copy);
@@ -250,12 +297,14 @@ pub const CLASSES: ClassExports = objc_classes! {
     log_dbg!("[(NSURLRequest*){:?} dealloc]", this);
     let &NSURLRequestHostObject {
         url,
+        main_document_url,
         http_method,
         http_body,
         http_header_fields,
         ..
     } = env.objc.borrow(this);
     release(env, url);
+    release(env, main_document_url);
     release(env, http_method);
     release(env, http_body);
     release(env, http_header_fields);
@@ -272,6 +321,27 @@ pub const CLASSES: ClassExports = objc_classes! {
 
 - (())setCachePolicy:(NSURLRequestCachePolicy)cache_policy {
     env.objc.borrow_mut::<NSURLRequestHostObject>(this).cache_policy = cache_policy;
+}
+
+- (())setNetworkServiceType:(NSURLRequestNetworkServiceType)network_service_type {
+    env.objc.borrow_mut::<NSURLRequestHostObject>(this).network_service_type =
+        network_service_type;
+}
+
+- (())setAllowsCellularAccess:(bool)allows_cellular_access {
+    env.objc.borrow_mut::<NSURLRequestHostObject>(this).allows_cellular_access =
+        allows_cellular_access;
+}
+
+- (())setMainDocumentURL:(id)url { // NSURL *
+    let url_copy = if url != nil {
+        msg![env; url copy]
+    } else {
+        nil
+    };
+    let host_obj = env.objc.borrow_mut::<NSURLRequestHostObject>(this);
+    let old_url = std::mem::replace(&mut host_obj.main_document_url, url_copy);
+    release(env, old_url);
 }
 
 - (())setHTTPShouldHandleCookies:(bool)should_handle_cookies {

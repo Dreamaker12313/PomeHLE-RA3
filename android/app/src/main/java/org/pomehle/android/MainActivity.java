@@ -128,6 +128,7 @@ public class MainActivity extends SDLActivity {
             return;
         }
         hideSystemBars();
+        org.libsdl.app.PomeHleTextEdit.install(this);
         if (mLayout != null && mSurface != null) {
             gameMenu = new GameMenu(this, mLayout, mSurface);
         }

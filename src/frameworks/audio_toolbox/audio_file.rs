@@ -1340,6 +1340,17 @@ fn AudioFileGetPropertyInfo(
     kAudioFileSuccess
 }
 
+// Some clients select their playback engine from both ffmt and dfmt.
+// A WAV is still a WAV when its samples have been converted to PCM16.
+fn readable_file_type(file: &audio::AudioFile) -> AudioFileTypeID {
+    match file.container() {
+        audio::AudioContainer::Wave => kAudioFileWaveType,
+        audio::AudioContainer::Caf => kAudioFileCAFType,
+        // Preserve the existing fallback for containers not yet identified.
+        audio::AudioContainer::Other => kAudioFileCAFType,
+    }
+}
+
 pub fn AudioFileGetProperty(
     env: &mut Environment,
     in_audio_file: AudioFileID,
@@ -1503,15 +1514,8 @@ pub fn AudioFileGetProperty(
                     write_frame_to_packet(env, out_property_data.cast(), frames_per_packet);
                 }
                 kAudioFilePropertyFileFormat => {
-                    let bundle_id = env.bundle.bundle_identifier();
-                    if bundle_id.starts_with("com.ea.mirrorsedge.bv")
-                        || bundle_id.starts_with("com.ea.mirrorsedge.inc")
-                    {
-                        log!("Applying game-specific hack for Mirror's Edge: returning WAVE for kAudioFilePropertyFileFormat in AudioFileGetProperty()");
-                        env.mem.write(out_property_data.cast(), fourcc(b"WAVE"));
-                    } else {
-                        env.mem.write(out_property_data.cast(), kAudioFileCAFType);
-                    }
+                    env.mem
+                        .write(out_property_data.cast(), readable_file_type(audio_file));
                 }
                 _ => return kAudioFileUnsupportedPropertyError,
             }
@@ -2242,10 +2246,28 @@ mod output_file_tests {
         let (format, expected) = pcm16_mono();
         let encoded = encode_audio_file(file_type, &format, &expected).unwrap();
         let mut decoded = audio::AudioFile::read_from_vec(encoded).unwrap();
+        assert_eq!(readable_file_type(&decoded), file_type);
         assert_eq!(decoded.byte_count(), expected.len() as u64);
         let mut actual = vec![0; expected.len()];
         assert_eq!(decoded.read_bytes(0, &mut actual).unwrap(), expected.len());
         assert_eq!(actual, expected);
+    }
+
+    #[test]
+    fn converted_wave_keeps_its_container() {
+        let (mut format, _) = pcm16_mono();
+        format.bits_per_channel = 32;
+        format.bytes_per_frame = 4;
+        format.bytes_per_packet = 4;
+        format.format_flags = kAudioFormatFlagIsFloat | kAudioFormatFlagIsPacked;
+        let data = [0.5f32, -0.5]
+            .into_iter()
+            .flat_map(f32::to_le_bytes)
+            .collect::<Vec<_>>();
+        let encoded = encode_audio_file(kAudioFileWaveType, &format, &data).unwrap();
+        let decoded = audio::AudioFile::read_from_vec(encoded).unwrap();
+        assert_eq!(readable_file_type(&decoded), kAudioFileWaveType);
+        assert_eq!(decoded.audio_description().bits_per_channel, 16);
     }
 
     #[test]

@@ -37,6 +37,25 @@ const HEAP_LIMIT: u64 = HEAP_BASE + 0x1000_0000;
 /// `__NSCFConstantString`: isa (8), flags (4+4), cString (8), length (8).
 const CFSTRING_CSTRING_OFFSET: u64 = 16;
 
+/// Largest byte count a single `memset`/`memcpy` call may move. A guest that
+/// computes a bogus length from a missing API would otherwise overwrite a
+/// large part of the address space; refusing the call keeps the damage local
+/// and leaves a trace line to investigate.
+const LIBC_LENGTH_LIMIT: u64 = 64 * 1024 * 1024;
+
+fn libc_trace(name: &str, detail: &str) {
+    use std::sync::atomic::{AtomicU32, Ordering};
+    static BUDGET: AtomicU32 = AtomicU32::new(64);
+    if std::env::var_os("POMEHLE_ARM64_LIBC_TRACE").is_none() {
+        return;
+    }
+    let remaining = BUDGET.load(Ordering::Relaxed);
+    if remaining > 0 {
+        BUDGET.store(remaining - 1, Ordering::Relaxed);
+        log!("arm64 libc: {name} {detail}");
+    }
+}
+
 // `sysctl(3)` name components, matching `sys/sysctl.h`.
 const CTL_KERN: i32 = 1;
 const CTL_HW: i32 = 6;
@@ -209,6 +228,168 @@ struct BitmapContext64 {
     height: usize,
     data: u64,
     bytes_per_row: usize,
+    /// Bytes per pixel implied by the guest's `bitsPerComponent`,
+    /// `bytesPerRow` and colour space: 1 for an 8-bit gray context, 4 for
+    /// 8-bit-per-component RGBA. Text rendering in iOS apps goes through an
+    /// 8-bit gray bitmap, so assuming RGBA here overflows the guest's buffer.
+    bytes_per_pixel: usize,
+    /// Current transformation matrix in Core Graphics' row-vector form
+    /// `(a, b, c, d, tx, ty)`, i.e.
+    /// `(x, y) -> (a*x + c*y + tx, b*x + d*y + ty)`.
+    ctm: [f64; 6],
+    /// Fill colour components (red, green, blue, alpha), each in `0.0..=1.0`.
+    fill_color: [f32; 4],
+}
+
+/// Map a `UILineBreakMode` to the wrap mode `font.rs` understands.
+fn wrap_mode(line_break_mode: u64) -> crate::font::WrapMode {
+    match line_break_mode {
+        // UILineBreakModeCharacterWrap
+        1 => crate::font::WrapMode::Char,
+        // Word wrap, clip and the truncation modes all fall back to word
+        // wrapping, matching the 32-bit path.
+        _ => crate::font::WrapMode::Word,
+    }
+}
+
+/// Concatenate `inner` onto `current` the way Core Graphics does. Both are in
+/// row-vector form `(a, b, c, d, tx, ty)`, i.e. a point maps to
+/// `(a*x + c*y + tx, b*x + d*y + ty)`. A transform passed to
+/// `CGContextTranslateCTM` and friends applies to user space *before* the
+/// existing matrix, so the product is `inner × current`.
+fn concat_ctm(current: [f64; 6], inner: [f64; 6]) -> [f64; 6] {
+    let [a, b, c, d, tx, ty] = current;
+    let [ia, ib, ic, id, itx, ity] = inner;
+    [
+        ia * a + ib * c,
+        ia * b + ib * d,
+        ic * a + id * c,
+        ic * b + id * d,
+        tx + itx * a + ity * c,
+        ty + itx * b + ity * d,
+    ]
+}
+
+/// Composite one rasterised glyph into a bitmap buffer. The glyph rectangle is
+/// in user space (points, y growing downwards as `font.rs` assumes); `ctm`
+/// maps it into device pixels, which is what lets an app flip the context
+/// before drawing text.
+#[allow(clippy::too_many_arguments)]
+fn blit_glyph(
+    pixels: &mut [u8],
+    bytes_per_row: usize,
+    bytes_per_pixel: usize,
+    width: usize,
+    height: usize,
+    ctm: [f64; 6],
+    glyph: &crate::font::RasterGlyph<'_>,
+    fill: [f32; 4],
+    clip: Option<[f64; 4]>,
+) {
+    let [a, b, c, d, tx, ty] = ctm;
+    let determinant = a * d - b * c;
+    if !determinant.is_finite() || determinant.abs() < 1e-12 {
+        return;
+    }
+    let (origin_x, origin_y) = glyph.origin();
+    let (glyph_width, glyph_height) = glyph.dimensions();
+    if glyph_width <= 0 || glyph_height <= 0 {
+        return;
+    }
+    let raster_scale = glyph.pixels_per_point() as f64;
+    if raster_scale <= 0.0 {
+        return;
+    }
+    let glyph_x0 = origin_x as f64;
+    let glyph_y0 = origin_y as f64;
+    let mut user_x0 = glyph_x0;
+    let mut user_y0 = glyph_y0;
+    let mut user_x1 = glyph_x0 + glyph_width as f64 / raster_scale;
+    let mut user_y1 = glyph_y0 + glyph_height as f64 / raster_scale;
+    if let Some([clip_x0, clip_y0, clip_x1, clip_y1]) = clip {
+        user_x0 = user_x0.max(clip_x0);
+        user_y0 = user_y0.max(clip_y0);
+        user_x1 = user_x1.min(clip_x1);
+        user_y1 = user_y1.min(clip_y1);
+    }
+    if user_x1 <= user_x0 || user_y1 <= user_y0 {
+        return;
+    }
+
+    let mut min_x = f64::INFINITY;
+    let mut max_x = f64::NEG_INFINITY;
+    let mut min_y = f64::INFINITY;
+    let mut max_y = f64::NEG_INFINITY;
+    for (user_x, user_y) in [
+        (user_x0, user_y0),
+        (user_x1, user_y0),
+        (user_x0, user_y1),
+        (user_x1, user_y1),
+    ] {
+        let device_x = a * user_x + c * user_y + tx;
+        let device_y = b * user_x + d * user_y + ty;
+        min_x = min_x.min(device_x);
+        max_x = max_x.max(device_x);
+        min_y = min_y.min(device_y);
+        max_y = max_y.max(device_y);
+    }
+    let x_start = min_x.floor().max(0.0) as usize;
+    let x_end = max_x.ceil().min(width as f64).max(0.0) as usize;
+    let y_start = min_y.floor().max(0.0) as usize;
+    let y_end = max_y.ceil().min(height as f64).max(0.0) as usize;
+    if x_start >= x_end || y_start >= y_end {
+        return;
+    }
+
+    let inverse_a = d / determinant;
+    let inverse_b = -b / determinant;
+    let inverse_c = -c / determinant;
+    let inverse_d = a / determinant;
+    for pixel_y in y_start..y_end {
+        // Core Graphics puts the origin in the bottom-left corner while the
+        // rows stay in top-to-bottom order, exactly as the 32-bit drawer does
+        // in `CGBitmapContextData::put_pixel`.
+        let row = height - 1 - pixel_y;
+        for pixel_x in x_start..x_end {
+            let device_x = pixel_x as f64 + 0.5 - tx;
+            let device_y = pixel_y as f64 + 0.5 - ty;
+            let user_x = inverse_a * device_x + inverse_c * device_y;
+            let user_y = inverse_b * device_x + inverse_d * device_y;
+            // Sampling always refers to the unclipped glyph origin so that
+            // clipping trims pixels instead of squashing the glyph.
+            let sample_x = ((user_x - glyph_x0) * raster_scale).floor() as i32;
+            let sample_y = ((user_y - glyph_y0) * raster_scale).floor() as i32;
+            let coverage = glyph.pixel_at((sample_x, sample_y));
+            if coverage <= 0.0 {
+                continue;
+            }
+            let offset = row * bytes_per_row + pixel_x * bytes_per_pixel;
+            if offset + bytes_per_pixel > pixels.len() {
+                continue;
+            }
+            let alpha = (coverage * fill[3]).clamp(0.0, 1.0);
+            if bytes_per_pixel == 1 {
+                let destination = pixels[offset] as f32 / 255.0;
+                let source = fill[0].clamp(0.0, 1.0);
+                pixels[offset] = ((destination + (source - destination) * alpha) * 255.0)
+                    .round()
+                    .clamp(0.0, 255.0) as u8;
+            } else {
+                for channel in 0..3 {
+                    let destination = pixels[offset + channel] as f32 / 255.0;
+                    let source = fill[channel].clamp(0.0, 1.0);
+                    pixels[offset + channel] = ((destination + (source - destination) * alpha)
+                        * 255.0)
+                        .round()
+                        .clamp(0.0, 255.0) as u8;
+                }
+                let destination = pixels[offset + 3] as f32 / 255.0;
+                pixels[offset + 3] = ((destination + (1.0 - destination) * alpha) * 255.0)
+                    .round()
+                    .clamp(0.0, 255.0) as u8;
+            }
+        }
+    }
 }
 
 #[derive(Debug)]
@@ -216,6 +397,15 @@ struct GuestFile {
     data: Vec<u8>,
     pos: usize,
     writable: bool,
+}
+
+/// A `CFBinaryHeap` kept on the host: the values plus the guest comparison
+/// callback and its context, so the heap order is the guest's own order.
+#[derive(Debug, Default)]
+struct GuestBinaryHeap {
+    values: Vec<u64>,
+    compare: u64,
+    context: u64,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -274,6 +464,21 @@ pub struct Arm64Session {
     /// instead of being run on real host threads.
     pending_threads: Vec<(u64, u64, u64)>,
     pending_thread_objects: Vec<u64>,
+    /// Blocks queued by `dispatch_async`, run on the next run-loop tick.
+    pending_blocks: VecDeque<u64>,
+    /// `-performSelector:withObject:afterDelay:` work: target, selector,
+    /// argument and the monotonic time it becomes due.
+    pending_performs: Vec<(u64, u64, u64, f64)>,
+    /// Whether the post-launch Foundation/UIKit gap fillers answer. Off by
+    /// default: see `objc64::is_deep_foundation_method`.
+    deep_foundation: bool,
+    /// True while a `dispatch_async` block runs. The prototype has one guest
+    /// CPU, so async work is serialised onto it, but it still models a
+    /// non-main queue for code that checks.
+    in_deferred_work: bool,
+    /// How many `dispatch_once` and queued blocks have actually run.
+    once_blocks_run: usize,
+    blocks_run: usize,
     finished_threads: std::collections::HashSet<u64>,
     /// NSThread target/selector/object triples, populated by
     /// -initWithTarget:selector:object: and consumed by -start.
@@ -282,10 +487,25 @@ pub struct Arm64Session {
     next_file: u64,
     bitmap_contexts: std::collections::HashMap<u64, BitmapContext64>,
     next_bitmap_context: u64,
+    /// `UIGraphicsPushContext` / `UIGraphicsPopContext` stack. The top entry
+    /// is what `UIGraphicsGetCurrentContext` and `-drawInRect:...` target.
+    graphics_contexts: Vec<u64>,
+    /// Rasterisers are expensive to build, so one per font family name.
+    font_cache: std::collections::HashMap<String, crate::font::Font>,
+    /// Colour space handles created by `_CGColorSpaceCreateDeviceGray`.
+    gray_color_spaces: std::collections::HashSet<u64>,
+    next_color_space: u64,
+    /// Saved graphics states from `_CGContextSaveGState`, innermost last.
+    graphics_states: Vec<(u64, [f64; 6], [f32; 4])>,
+    /// `NSString` drawing calls that reached a bitmap context, and 8-bit gray
+    /// contexts created. Both stay at zero when the text path is missing,
+    /// which is what leaves HUD digits blank.
+    pub text_draws: usize,
+    pub gray_bitmap_contexts: usize,
     /// `CFBinaryHeap` objects handed out by `CFBinaryHeapCreate`. The heap is
     /// opaque to the guest, so the handle is a synthetic address and the values
     /// live on the host. See the `_CFBinaryHeap*` arms in `dispatch_svc`.
-    binary_heaps: std::collections::HashMap<u64, Vec<u64>>,
+    binary_heaps: std::collections::HashMap<u64, GuestBinaryHeap>,
     next_binary_heap: u64,
     /// Vector arguments captured by `objc_msgSend` and consumed by the next
     /// guest-method call. ARM64 passes FP arguments in v0-v7 independently
@@ -305,6 +525,10 @@ pub struct Arm64Session {
     /// is included in the error so the first bad call is identifiable.
     guest_depth: usize,
     recent_selectors: VecDeque<String>,
+    /// The most recent messages that returned nil to a non-nil receiver.
+    /// A guest that dereferences such a result halts on a small address, and
+    /// the selector that produced it is the useful half of the story.
+    nil_sends: VecDeque<String>,
     /// Diagnostic only: when set, every tower-placement related guest message
     /// is printed with its integer arguments, vector arguments and result.
     /// Off by default; probes enable it around the drag they are inspecting.
@@ -412,6 +636,25 @@ impl Arm64Session {
         ] {
             objc.register_hle_class(name, superclass)?;
         }
+        // Foundation classes whose HLE implementations were added with the
+        // post-launch deep layer. They stay unregistered by default so the
+        // verified launch path sees the same stub classes it always did.
+        let deep_foundation = matches!(
+            std::env::var("POMEHLE_ARM64_DEEP_FOUNDATION").as_deref(),
+            Ok("1")
+        );
+        if deep_foundation {
+            for (name, superclass) in [
+                ("NSUUID", "NSObject"),
+                ("NSTimeZone", "NSObject"),
+                ("UIColor", "NSObject"),
+                ("NSOperationQueue", "NSObject"),
+                ("NSDateFormatter", "NSObject"),
+                ("NSMutableString", "NSString"),
+            ] {
+                objc.register_hle_class(name, Some(superclass))?;
+            }
+        }
 
         // Classes must exist before binding: otherwise `_OBJC_CLASS_$_Foo`
         // would resolve to a stub and every classref in the image would point
@@ -456,6 +699,10 @@ impl Arm64Session {
             None => SymbolResolution::Trampoline,
         })?;
         objc.refresh_superclasses(&mem)?;
+        // Non-fragile ivar offsets are relative to the superclass size the
+        // linker saw; libobjc slides them when realizing the class. Do the
+        // same here after superclass pointers are bound.
+        objc.realize_class_layout(&mut mem)?;
 
         mem.map_zeroed_range(STACK_BASE, STACK_SIZE)
             .map_err(|e| format!("Could not map guest stack: {e}"))?;
@@ -496,12 +743,25 @@ impl Arm64Session {
             stop_after_ui_main: false,
             pending_threads: Vec::new(),
             pending_thread_objects: Vec::new(),
+            pending_blocks: VecDeque::new(),
+            pending_performs: Vec::new(),
+            deep_foundation: std::env::var("POMEHLE_ARM64_DEEP_FOUNDATION").as_deref() == Ok("1"),
+            in_deferred_work: false,
+            once_blocks_run: 0,
+            blocks_run: 0,
             finished_threads: std::collections::HashSet::new(),
             threads: std::collections::HashMap::new(),
             files: std::collections::HashMap::new(),
             next_file: 0x0f00_0000_0000,
             bitmap_contexts: std::collections::HashMap::new(),
             next_bitmap_context: 0x0e00_0000_0000,
+            graphics_contexts: Vec::new(),
+            font_cache: std::collections::HashMap::new(),
+            gray_color_spaces: std::collections::HashSet::new(),
+            next_color_space: 0x0d00_0000_0000,
+            graphics_states: Vec::new(),
+            text_draws: 0,
+            gray_bitmap_contexts: 0,
             binary_heaps: std::collections::HashMap::new(),
             next_binary_heap: 0x0b00_0000_0000,
             guest_call_vectors: [[0; 2]; 8],
@@ -512,6 +772,7 @@ impl Arm64Session {
             active_touch: None,
             guest_depth: 0,
             recent_selectors: VecDeque::new(),
+            nil_sends: VecDeque::new(),
             watch_calls: false,
             watch_lines: 0,
             last_svc_lr: 0,
@@ -590,6 +851,188 @@ impl Arm64Session {
         }
         let result = result?;
         Ok(Some(result))
+    }
+
+    /// The raw text of an Info.plist key, for the selectors that need the
+    /// string rather than an object.
+    fn bundle_info_string(&self, key: &str) -> Option<String> {
+        let bundle = self.objc.bundle_directory()?;
+        let path = std::path::Path::new(bundle).join("Info.plist");
+        let plist = plist::Value::from_file(path).ok()?;
+        plist
+            .as_dictionary()?
+            .get(key)?
+            .as_string()
+            .map(str::to_string)
+    }
+
+    /// String entries of the app's Info.plist, for `-localizedInfoDictionary:`.
+    fn bundle_info_string_entries(&self) -> Vec<(String, String)> {
+        let Some(bundle) = self.objc.bundle_directory() else {
+            return Vec::new();
+        };
+        let path = std::path::Path::new(bundle).join("Info.plist");
+        let Ok(plist) = plist::Value::from_file(path) else {
+            return Vec::new();
+        };
+        let Some(dict) = plist.as_dictionary() else {
+            return Vec::new();
+        };
+        let mut entries: Vec<(String, String)> = dict
+            .iter()
+            .filter_map(|(key, value)| {
+                value
+                    .as_string()
+                    .map(|text| (key.clone(), text.to_string()))
+            })
+            .collect();
+        entries.sort_by(|left, right| left.0.cmp(&right.0));
+        entries
+    }
+
+    /// `-localizedInfoDictionary:`: there is no `InfoPlist.strings` lookup in
+    /// the prototype, so the base Info.plist strings are returned as the
+    /// localized table, which is what the API falls back to when an app has
+    /// no localizations.
+    fn bundle_localized_info_dictionary(&mut self) -> Result<u64, String> {
+        let entries = self.bundle_info_string_entries();
+        self.objc
+            .alloc_dictionary_from_strings(&mut self.mem, &entries)
+    }
+
+    /// `-objectForInfoDictionaryKey:`: read a value out of the app's
+    /// Info.plist. Strings, integers and booleans become the matching object;
+    /// anything else reports nil rather than a half-built container.
+    fn bundle_info_value(&mut self, key: &str) -> Result<u64, String> {
+        let Some(bundle) = self.objc.bundle_directory().map(str::to_string) else {
+            return Ok(0);
+        };
+        let path = std::path::Path::new(&bundle).join("Info.plist");
+        let Ok(plist) = plist::Value::from_file(&path) else {
+            return Ok(0);
+        };
+        let Some(value) = plist.as_dictionary().and_then(|dict| dict.get(key)) else {
+            return Ok(0);
+        };
+        if let Some(text) = value.as_string() {
+            return self.objc.alloc_string(&mut self.mem, text);
+        }
+        if let Some(number) = value.as_signed_integer() {
+            return self.objc.alloc_number(&mut self.mem, number.max(0) as u64);
+        }
+        if let Some(flag) = value.as_boolean() {
+            return self.objc.alloc_number(&mut self.mem, flag as u64);
+        }
+        Ok(0)
+    }
+
+    /// Run the blocks `dispatch_async` queued since the last tick. Only the
+    /// blocks that were already queued run, so a block that queues another one
+    /// waits for the next tick the way it would for the next run-loop turn.
+    pub fn run_pending_blocks(&mut self) -> Result<usize, String> {
+        let queued = self.pending_blocks.len();
+        for _ in 0..queued {
+            let Some(block) = self.pending_blocks.pop_front() else {
+                break;
+            };
+            let previous = self.in_deferred_work;
+            self.in_deferred_work = true;
+            let result = self.invoke_block(block);
+            self.in_deferred_work = previous;
+            result?;
+        }
+        Ok(queued)
+    }
+
+    /// Send the `-performSelector:withObject:afterDelay:` messages that are
+    /// due. They are queued by the message path and fire from the run-loop
+    /// tick, never inside the call that scheduled them.
+    pub fn fire_due_performs(&mut self) -> Result<usize, String> {
+        let now = self.timer_now();
+        let mut due = Vec::new();
+        let mut waiting = Vec::new();
+        for entry in std::mem::take(&mut self.pending_performs) {
+            if entry.3 <= now {
+                due.push(entry);
+            } else {
+                waiting.push(entry);
+            }
+        }
+        self.pending_performs = waiting;
+        for (target, selector, object, _) in &due {
+            self.trace.push(format!(
+                "delayed perform target={target:#x} selector={selector:#x} object={object:#x}"
+            ));
+            self.send(*target, *selector, &[*object])?;
+        }
+        Ok(due.len())
+    }
+
+    /// Variadic arguments of an ObjC call live on the guest stack starting at
+    /// the caller's SP. Reads up to `limit` slots, stopping at the nil
+    /// terminator.
+    fn stack_arguments(&self, limit: usize) -> Vec<u64> {
+        let mut values = Vec::new();
+        for index in 0..limit {
+            let value =
+                read_u64(&self.mem, self.cpu.sp().wrapping_add(index as u64 * 8)).unwrap_or(0);
+            if value == 0 {
+                break;
+            }
+            values.push(value);
+        }
+        values
+    }
+
+    /// Run a block's invoke function. A block takes the block itself as its
+    /// first argument; everything else it needs was captured into the block.
+    fn invoke_block(&mut self, block: u64) -> Result<u64, String> {
+        let invoke = read_u64(&self.mem, block.wrapping_add(16)).unwrap_or(0);
+        if invoke == 0 {
+            return Ok(0);
+        }
+        self.blocks_run += 1;
+        self.trace
+            .push(format!("block invoked block={block:#x} invoke={invoke:#x}"));
+        self.call_guest(invoke, &[block])
+    }
+
+    /// Copy a block to the guest heap the way `_Block_copy` does, so a queued
+    /// block outlives its caller's frame. The descriptor's `size` field covers
+    /// the whole block. Captured objects are not run through a copy helper:
+    /// this runtime never deallocates, so the references stay valid.
+    fn copy_block(&mut self, block: u64) -> Result<u64, String> {
+        let descriptor = read_u64(&self.mem, block.wrapping_add(24)).unwrap_or(0);
+        let declared = if descriptor != 0 {
+            read_u64(&self.mem, descriptor.wrapping_add(8)).unwrap_or(0)
+        } else {
+            0
+        };
+        let size = if (32..=0x10000).contains(&declared) {
+            declared
+        } else {
+            64
+        };
+        let bytes = self
+            .mem
+            .read_bytes(block, size as usize)
+            .ok_or_else(|| format!("block {block:#x} is not mapped"))?;
+        let copy = self.alloc_heap(size, 16)?;
+        self.mem
+            .write_bytes(copy, &bytes)
+            .ok_or_else(|| format!("could not copy block {block:#x} to {copy:#x}"))?;
+        Ok(copy)
+    }
+
+    /// The app delegate `UIApplicationMain` created, for tests that read its
+    /// properties through the real message path.
+    pub fn delegate(&self) -> Option<u64> {
+        self.delegate
+    }
+
+    /// `(dispatch_once blocks run, queued blocks run)`.
+    pub fn block_counts(&self) -> (usize, usize) {
+        (self.once_blocks_run, self.blocks_run)
     }
 
     pub fn render_one_frame(&mut self) -> Result<Option<String>, String> {
@@ -735,6 +1178,8 @@ impl Arm64Session {
     /// schedules its own update/render timers.
     pub fn tick(&mut self) -> Result<(), String> {
         self.run_pending_thread()?;
+        self.run_pending_blocks()?;
+        self.fire_due_performs()?;
         self.fire_due_timers()?;
         Ok(())
     }
@@ -1092,7 +1537,13 @@ impl Arm64Session {
     ) -> Result<u64, String> {
         let selector_name = read_cstr(&self.mem, selector)?;
         if std::env::var("POMEHLE_ARM64_SELECTOR_TRACE").as_deref() == Ok("1") {
-            self.recent_selectors.push_back(selector_name.clone());
+            let class = self
+                .objc
+                .object_class(receiver)
+                .map(str::to_string)
+                .unwrap_or_else(|| "?".into());
+            self.recent_selectors
+                .push_back(format!("-[{class} {selector_name}] on {receiver:#x}"));
             while self.recent_selectors.len() > 40 {
                 self.recent_selectors.pop_front();
             }
@@ -1163,7 +1614,11 @@ impl Arm64Session {
             } else {
                 "Helvetica".into()
             };
-            let size = f32::from_bits(self.cpu.vector_reg(0)[0] as u32);
+            // A CGFloat argument arrives as a double in d0. Taking the low
+            // 32 bits of its bit pattern and reinterpreting them as a float
+            // yields 0.0 for every ordinary size, which made every font
+            // zero-sized.
+            let size = f64::from_bits(self.cpu.vector_reg(0)[0]) as f32;
             return self.objc.alloc_font(&mut self.mem, &name, size);
         }
         if selector_name == "pointSize" {
@@ -1529,6 +1984,9 @@ impl Arm64Session {
             self.finished_threads.insert(receiver);
             return result;
         }
+        if let Some(result) = self.text_selector(receiver, &selector_name, args)? {
+            return Ok(result);
+        }
         if selector_name == "detachNewThreadSelector:toTarget:withObject:" {
             let thread_selector = args.first().copied().unwrap_or(0);
             let target = args.get(1).copied().unwrap_or(0);
@@ -1545,6 +2003,11 @@ impl Arm64Session {
             let Some(&target) = args.first() else {
                 return Ok(0);
             };
+            // `NSSelectorFromString(nil)` yields a NULL selector; messaging it
+            // must do nothing rather than dispatch an empty selector name.
+            if target == 0 {
+                return Ok(0);
+            }
             let target_name = read_cstr(&self.mem, target)?;
             if target_name == "performSelector:" {
                 return Ok(0);
@@ -1574,6 +2037,260 @@ impl Arm64Session {
             self.trace
                 .push(format!("performSelector:{target_name} -> {result:?}"));
             return result;
+        }
+        let receiver_class = self
+            .objc
+            .object_class(receiver)
+            .map(str::to_string)
+            .or_else(|| {
+                self.objc
+                    .class_name_for_address(receiver)
+                    .map(str::to_string)
+            });
+        // `-rangeOfString:` returns an NSRange in x0/x1. The generic native
+        // return path only carries x0, so compute it here where both return
+        // registers can be written. Offsets are UTF-16 code units like
+        // NSString's. The deep layer gates it to keep the verified launch
+        // path byte-for-byte unchanged.
+        if self.deep_foundation
+            && selector_name == "rangeOfString:"
+            && receiver_class
+                .as_deref()
+                .is_some_and(|class| class.contains("String"))
+        {
+            let haystack = self
+                .objc
+                .read_string_object(&self.mem, receiver)?
+                .unwrap_or_default();
+            let needle = self
+                .objc
+                .read_string_object(&self.mem, args.first().copied().unwrap_or(0))?
+                .unwrap_or_default();
+            let (location, length) = match haystack.find(&needle) {
+                Some(byte_pos) => (
+                    haystack[..byte_pos].encode_utf16().count() as u64,
+                    needle.encode_utf16().count() as u64,
+                ),
+                None => (i64::MAX as u64, 0),
+            };
+            self.cpu.set_reg(1, length);
+            return Ok(location);
+        }
+        if receiver_class.as_deref() == Some("NSUserDefaults") {
+            let key = args.first().copied().unwrap_or(0);
+            match selector_name.as_str() {
+                "setDouble:forKey:" => {
+                    let value = f64::from_bits(self.guest_call_vectors[0][0]);
+                    crate::objc64::defaults_set_double(
+                        &mut self.objc,
+                        &mut self.mem,
+                        receiver,
+                        key,
+                        value,
+                    )?;
+                    return Ok(0);
+                }
+                "setFloat:forKey:" => {
+                    let value = f32::from_bits(self.guest_call_vectors[0][0] as u32) as f64;
+                    crate::objc64::defaults_set_double(
+                        &mut self.objc,
+                        &mut self.mem,
+                        receiver,
+                        key,
+                        value,
+                    )?;
+                    return Ok(0);
+                }
+                "doubleForKey:" => {
+                    let value =
+                        crate::objc64::defaults_double(&self.objc, &self.mem, receiver, key)?;
+                    self.cpu.set_vector_reg(0, [value.to_bits(), 0]);
+                    return Ok(0);
+                }
+                "floatForKey:" => {
+                    let value =
+                        crate::objc64::defaults_double(&self.objc, &self.mem, receiver, key)?;
+                    self.cpu
+                        .set_vector_reg(0, [(value as f32).to_bits() as u64, 0]);
+                    return Ok(0);
+                }
+                _ => {}
+            }
+        }
+        // StoreKit purchases cannot work in the emulator, so the queue must
+        // report that it cannot make payments instead of being unrecognized.
+        if selector_name == "canMakePayments" && receiver_class.as_deref() == Some("SKPaymentQueue")
+        {
+            return Ok(0);
+        }
+        // `+[NSThread isMainThread]` has to distinguish the run loop from a
+        // queued block: analytics code asserts it is off the main thread.
+        if self.deep_foundation
+            && selector_name == "isMainThread"
+            && receiver_class.as_deref() == Some("NSThread")
+        {
+            return Ok(!self.in_deferred_work as u64);
+        }
+        // `-batteryLevel` returns a float, so it has to be answered in s0
+        // rather than through the native-method path. -1.0 is "unknown",
+        // which is what a device without a battery reports.
+        if self.deep_foundation
+            && selector_name == "batteryLevel"
+            && receiver_class.as_deref() == Some("UIDevice")
+        {
+            self.cpu.set_vector_reg(0, [(-1.0f32).to_bits() as u64, 0]);
+            return Ok(0);
+        }
+        // `-initWithObjects:` is variadic: the nil-terminated object list is on
+        // the guest stack, not in the argument registers.
+        if self.deep_foundation
+            && selector_name == "initWithObjects:"
+            && matches!(
+                receiver_class.as_deref(),
+                Some("NSArray") | Some("NSMutableArray")
+            )
+        {
+            let objects = self.stack_arguments(256);
+            self.objc.array_init_with_objects(receiver, &objects);
+            return Ok(receiver);
+        }
+        if self.deep_foundation
+            && selector_name == "objectForInfoDictionaryKey:"
+            && receiver_class.as_deref() == Some("NSBundle")
+        {
+            let key = self
+                .objc
+                .read_string_object(&self.mem, args.first().copied().unwrap_or(0))?
+                .unwrap_or_default();
+            return self.bundle_info_value(&key);
+        }
+        if self.deep_foundation && receiver_class.as_deref() == Some("NSBundle") {
+            match selector_name.as_str() {
+                "bundleIdentifier" => return self.bundle_info_value("CFBundleIdentifier"),
+                "localizedInfoDictionary" => return self.bundle_localized_info_dictionary(),
+                "executablePath" => {
+                    let Some(bundle) = self.objc.bundle_directory().map(str::to_string) else {
+                        return Ok(0);
+                    };
+                    let Some(name) = self.bundle_info_string("CFBundleExecutable") else {
+                        return Ok(0);
+                    };
+                    let path = format!("{bundle}/{name}");
+                    return self.objc.alloc_string(&mut self.mem, &path);
+                }
+                _ => {}
+            }
+        }
+        // Cancelling a delayed perform has to drop it from the queue, not just
+        // acknowledge the message.
+        if self.deep_foundation
+            && selector_name == "cancelPreviousPerformRequestsWithTarget:selector:object:"
+        {
+            let target = args.first().copied().unwrap_or(0);
+            let target_selector = args.get(1).copied().unwrap_or(0);
+            let object = args.get(2).copied().unwrap_or(0);
+            self.pending_performs
+                .retain(|(queued_target, queued_selector, queued_object, _)| {
+                    !(*queued_target == target
+                        && (target_selector == 0 || *queued_selector == target_selector)
+                        && (object == 0 || *queued_object == object))
+                });
+            return Ok(0);
+        }
+        if self.deep_foundation && receiver_class.as_deref() == Some("NSFileManager") {
+            match selector_name.as_str() {
+                // NSDocumentDirectory only; any other directory is reported as
+                // "no URLs", which is what the real API answers for a
+                // directory the app does not have.
+                "URLsForDirectory:inDomains:" => {
+                    let directory = args.first().copied().unwrap_or(0);
+                    if directory != 9 {
+                        return self.objc.alloc_array_from(&mut self.mem, Vec::new());
+                    }
+                    let documents = std::env::var("POMEHLE_ARM64_DOCUMENTS")
+                        .unwrap_or_else(|_| "/tmp/pomehle-arm64-documents".into());
+                    let url = self.objc.alloc_file_url(&mut self.mem, &documents)?;
+                    return self.objc.alloc_array_from(&mut self.mem, vec![url]);
+                }
+                // Deleting is confined to the guest's documents directory so a
+                // guest cannot remove anything else on the host.
+                "removeItemAtPath:error:" => {
+                    let path = self
+                        .objc
+                        .read_string_object(&self.mem, args.first().copied().unwrap_or(0))?
+                        .unwrap_or_default();
+                    let documents = std::env::var("POMEHLE_ARM64_DOCUMENTS")
+                        .unwrap_or_else(|_| "/tmp/pomehle-arm64-documents".into());
+                    let root = std::fs::canonicalize(&documents).ok();
+                    let target = std::fs::canonicalize(&path).ok();
+                    let inside = match (&root, &target) {
+                        (Some(root), Some(target)) => target.starts_with(root),
+                        _ => false,
+                    };
+                    if !inside {
+                        self.trace.push(format!(
+                            "removeItemAtPath: refused {path} (outside documents)"
+                        ));
+                        return Ok(0);
+                    }
+                    let target = target.unwrap();
+                    let removed = if target.is_dir() {
+                        std::fs::remove_dir_all(&target)
+                    } else {
+                        std::fs::remove_file(&target)
+                    };
+                    self.trace
+                        .push(format!("removeItemAtPath: {path} -> {removed:?}"));
+                    return Ok(removed.is_ok() as u64);
+                }
+                // The emulator has no file-system attribute model, so this
+                // reports "no information" the way the real API does for a
+                // path it cannot describe.
+                "attributesOfFileSystemForPath:error:" => {
+                    let path = self
+                        .objc
+                        .read_string_object(&self.mem, args.first().copied().unwrap_or(0))?
+                        .unwrap_or_default();
+                    self.trace
+                        .push(format!("attributesOfFileSystemForPath: {path} -> nil"));
+                    return Ok(0);
+                }
+                "contentsOfDirectoryAtPath:error:" => {
+                    let path = self
+                        .objc
+                        .read_string_object(&self.mem, args.first().copied().unwrap_or(0))?
+                        .unwrap_or_default();
+                    let entries = std::fs::read_dir(&path);
+                    if let Ok(entries) = entries {
+                        let mut names: Vec<String> = entries
+                            .filter_map(|entry| entry.ok())
+                            .filter_map(|entry| entry.file_name().into_string().ok())
+                            .collect();
+                        names.sort();
+                        let mut objects = Vec::new();
+                        for name in names {
+                            objects.push(self.objc.alloc_string(&mut self.mem, &name)?);
+                        }
+                        return self.objc.alloc_array_from(&mut self.mem, objects);
+                    }
+                    return Ok(0);
+                }
+                _ => {}
+            }
+        }
+        // Delayed performs are queued and fired by the run-loop tick; the
+        // delay is a double, so it arrives in d0.
+        if self.deep_foundation && selector_name == "performSelector:withObject:afterDelay:" {
+            let target_selector = args.first().copied().unwrap_or(0);
+            let object = args.get(1).copied().unwrap_or(0);
+            let delay = f64::from_bits(self.guest_call_vectors[0][0]);
+            let due = self.timer_now() + delay.max(0.0);
+            self.pending_performs
+                .push((receiver, target_selector, object, due));
+            self.trace.push(format!(
+                "performSelector:withObject:afterDelay: queued selector={target_selector:#x} delay={delay:.3}"
+            ));
+            return Ok(0);
         }
         if selector_name == "numberWithFloat:" {
             let bits = self.guest_call_vectors[0][0] as u32;
@@ -1838,8 +2555,41 @@ impl Arm64Session {
                 }
                 CpuState::Normal => continue,
                 other => {
+                    // The last host calls are what a halt is usually about, so
+                    // they travel with the error instead of only living in the
+                    // session trace.
+                    let tail: Vec<&str> = self
+                        .trace
+                        .iter()
+                        .rev()
+                        .take(12)
+                        .map(String::as_str)
+                        .collect();
+                    let recent: Vec<&str> = self
+                        .recent_selectors
+                        .iter()
+                        .rev()
+                        .take(16)
+                        .map(String::as_str)
+                        .collect();
+                    let nil_tail: Vec<&str> = self
+                        .nil_sends
+                        .iter()
+                        .rev()
+                        .take(12)
+                        .map(String::as_str)
+                        .collect();
+                    let fault = match crate::cpu::arm64::last_memory_fault() {
+                        Some((addr, kind)) => format!("; last fault: {kind} at {addr:#x}"),
+                        None => String::new(),
+                    };
+                    let insn = self
+                        .mem
+                        .read_bytes(self.cpu.pc(), 4)
+                        .map(|bytes| u32::from_le_bytes([bytes[0], bytes[1], bytes[2], bytes[3]]))
+                        .unwrap_or(0);
                     return Err(format!(
-                        "Guest execution halted at {pc_before:#x} (now {:#x}, lr {:#x}, sp {:#x}, x0 {:#x}, x19 {:#x}, x22 {:#x}): {other:?}",
+                        "Guest execution halted at {pc_before:#x} (now {:#x}, lr {:#x}, sp {:#x}, x0 {:#x}, x19 {:#x}, x22 {:#x}): {other:?}; insn at pc {insn:#010x}{fault}; last host calls: {tail:?}; last messages: {recent:?}; last nil sends: {nil_tail:?}",
                         self.cpu.pc(),
                         self.cpu.reg(30),
                         self.cpu.sp(),
@@ -1858,11 +2608,14 @@ impl Arm64Session {
     /// make the host allocate an arbitrary amount of memory.
     fn fill_guest_pattern(&mut self, destination: u64, pattern: &[u8], length: u64, name: &str) {
         const CHUNK: u64 = 1 << 20;
-        const MAX_LENGTH: u64 = 1 << 30;
+        libc_trace(name, &format!("dst={destination:#x} len={length:#x}"));
         if length == 0 || pattern.is_empty() {
             return;
         }
-        let length = length.min(MAX_LENGTH);
+        if length > LIBC_LENGTH_LIMIT {
+            log!("arm64 {name}: refusing implausible length {length:#x} at {destination:#x}");
+            return;
+        }
         let mut offset = 0u64;
         while offset < length {
             let size = (length - offset).min(CHUNK) as usize;
@@ -1880,6 +2633,269 @@ impl Arm64Session {
             }
             offset += size as u64;
         }
+    }
+
+    /// Runs a `CFBinaryHeap`'s guest comparison callback and returns its
+    /// `CFComparisonResult` (-1, 0 or 1). A callback that fails to run keeps
+    /// the heap in insertion order rather than aborting the guest.
+    fn heap_compare(&mut self, heap: &GuestBinaryHeap, left: u64, right: u64) -> i64 {
+        match self.call_guest(heap.compare, &[left, right, heap.context]) {
+            Ok(result) => result as i64,
+            Err(error) => {
+                log!("arm64 CFBinaryHeap: comparison callback failed: {error}");
+                0
+            }
+        }
+    }
+
+    /// Map an iOS font family name onto the Liberation rasteriser that stands
+    /// in for it. Unknown names fall back to the sans face rather than
+    /// failing, because a missing glyph is preferable to a missing label.
+    fn font_for_name(&mut self, name: &str) -> crate::font::Font {
+        if let Some(font) = self.font_cache.get(name) {
+            return font.clone();
+        }
+        let bold = name.contains("Bold");
+        let italic = name.contains("Italic") || name.contains("Oblique");
+        let mono = name.starts_with("Courier") || name.starts_with("AmericanTypewriter");
+        let serif = name.starts_with("Times") || name.starts_with("Georgia");
+        let font = match (mono, serif, bold, italic) {
+            (true, _, false, false) => crate::font::Font::mono_regular(),
+            (true, _, true, false) => crate::font::Font::mono_bold(),
+            (true, _, false, true) => crate::font::Font::mono_italic(),
+            (true, _, true, true) => crate::font::Font::mono_bold_italic(),
+            (false, true, false, false) => crate::font::Font::serif_regular(),
+            (false, true, true, false) => crate::font::Font::serif_bold(),
+            (false, true, false, true) => crate::font::Font::serif_italic(),
+            (false, true, true, true) => crate::font::Font::serif_bold_italic(),
+            (false, false, false, false) => crate::font::Font::sans_regular(),
+            (false, false, true, false) => crate::font::Font::sans_bold(),
+            (false, false, false, true) => crate::font::Font::sans_italic(),
+            (false, false, true, true) => crate::font::Font::sans_bold_italic(),
+        };
+        self.font_cache.insert(name.to_string(), font.clone());
+        font
+    }
+
+    /// Draw `text` into a bitmap context, honouring its current transform,
+    /// fill colour and pixel format. Mirrors `ui_font::draw_in_rect` on the
+    /// 32-bit side: the alignment offset moves the origin inside the rect and
+    /// the rect doubles as the clipping region.
+    fn draw_text_in_rect(
+        &mut self,
+        context: u64,
+        font_address: u64,
+        text: &str,
+        rect: (f32, f32, f32, f32),
+        line_break_mode: u64,
+        alignment: u64,
+    ) -> Result<(f32, f32), String> {
+        let Some((font_name, font_size)) = self.objc.font(font_address) else {
+            log!("arm64 text: font {font_address:#x} is not a UIFont");
+            return Ok((0.0, 0.0));
+        };
+        let font_name = font_name.to_string();
+        let Some(bitmap) = self.bitmap_contexts.get(&context) else {
+            return Ok((0.0, 0.0));
+        };
+        let (width, height, data, bytes_per_row, bytes_per_pixel, ctm, fill_color) = (
+            bitmap.width,
+            bitmap.height,
+            bitmap.data,
+            bitmap.bytes_per_row,
+            bitmap.bytes_per_pixel,
+            bitmap.ctm,
+            bitmap.fill_color,
+        );
+        if width == 0 || height == 0 || rect.2 <= 0.0 || rect.3 <= 0.0 {
+            return Ok((0.0, 0.0));
+        }
+        let font = self.font_for_name(&font_name);
+        let wrap = Some((rect.2, wrap_mode(line_break_mode)));
+        let (text_width, text_height) = font.calculate_text_size(font_size, text, wrap);
+        let (offset_x, alignment) = match alignment {
+            1 => (rect.2 / 2.0, crate::font::TextAlignment::Center),
+            2 => (rect.2, crate::font::TextAlignment::Right),
+            _ => (0.0, crate::font::TextAlignment::Left),
+        };
+        let origin = (rect.0 + offset_x, rect.1);
+        let clip = Some([
+            rect.0 as f64,
+            rect.1 as f64,
+            (rect.0 + rect.2) as f64,
+            (rect.1 + rect.3) as f64,
+        ]);
+        // Glyphs are rasterised at the context's scale, clamped the same way
+        // the 32-bit path does.
+        let raster_scale = (ctm[0].hypot(ctm[1]).max(ctm[2].hypot(ctm[3])) as f32).clamp(1.0, 4.0);
+        let mut pixels = self
+            .mem
+            .read_bytes(data, bytes_per_row * height)
+            .ok_or("text drawing could not read the bitmap context")?;
+        font.draw(
+            (font_size, raster_scale),
+            text,
+            origin,
+            wrap,
+            alignment,
+            |glyph| {
+                blit_glyph(
+                    &mut pixels,
+                    bytes_per_row,
+                    bytes_per_pixel,
+                    width,
+                    height,
+                    ctm,
+                    &glyph,
+                    fill_color,
+                    clip,
+                );
+            },
+        );
+        let lit = pixels.iter().filter(|&&pixel| pixel > 0).count();
+        log!(
+            "arm64 text: wrote {lit} lit bytes into {width}x{height} ({} bpp, stride {bytes_per_row})",
+            bytes_per_pixel
+        );
+        self.mem
+            .write_bytes(data, &pixels)
+            .ok_or("text drawing could not write the bitmap context")?;
+        self.text_draws += 1;
+        Ok((text_width, text_height))
+    }
+
+    /// Size `text` would occupy, matching `ui_font::size_with_font`.
+    fn measure_text(
+        &mut self,
+        font_address: u64,
+        text: &str,
+        constrained: Option<(f32, u64)>,
+    ) -> (f32, f32) {
+        let Some((font_name, font_size)) = self.objc.font(font_address) else {
+            return (0.0, 0.0);
+        };
+        let font_name = font_name.to_string();
+        let font = self.font_for_name(&font_name);
+        let wrap = constrained.map(|(width, mode)| (width, wrap_mode(mode)));
+        font.calculate_text_size(font_size, text, wrap)
+    }
+
+    /// `UIFont` and the `NSString` drawing and measuring selectors. These need
+    /// the SIMD argument registers and the bitmap context table, so they are
+    /// handled here rather than in `Objc64Runtime::call_native`, which only
+    /// sees the integer registers.
+    fn text_selector(
+        &mut self,
+        receiver: u64,
+        selector_name: &str,
+        args: &[u64],
+    ) -> Result<Option<u64>, String> {
+        let v0 = f64::from_bits(self.guest_call_vectors[0][0]);
+        let v1 = f64::from_bits(self.guest_call_vectors[1][0]);
+        let v2 = f64::from_bits(self.guest_call_vectors[2][0]);
+        let v3 = f64::from_bits(self.guest_call_vectors[3][0]);
+        let first = args.first().copied().unwrap_or(0);
+        let second = args.get(1).copied().unwrap_or(0);
+        let third = args.get(2).copied().unwrap_or(0);
+        // Only handle these on HLE strings. A guest class that overrides one
+        // of them has to keep its own implementation, so fall through to the
+        // normal dispatch when the receiver is something else.
+        let text = match selector_name {
+            "drawInRect:withFont:lineBreakMode:alignment:"
+            | "drawInRect:withFont:"
+            | "drawInRect:withFont:lineBreakMode:"
+            | "drawAtPoint:withFont:"
+            | "sizeWithFont:"
+            | "sizeWithFont:constrainedToSize:"
+            | "sizeWithFont:constrainedToSize:lineBreakMode:" => {
+                match self.objc.read_string_object(&self.mem, receiver)? {
+                    Some(text) => text,
+                    None => return Ok(None),
+                }
+            }
+            _ => String::new(),
+        };
+        match selector_name {
+            "drawInRect:withFont:lineBreakMode:alignment:" => {
+                let context = self.graphics_contexts.last().copied().unwrap_or(0);
+                log!(
+                    "arm64 text: drawInRect text={text:?} font={:?} context={context:#x} rect=({v0:.1},{v1:.1},{v2:.1},{v3:.1}) mode={second} align={third}",
+                    self.objc.font(first)
+                );
+                let size = self.draw_text_in_rect(
+                    context,
+                    first,
+                    &text,
+                    (v0 as f32, v1 as f32, v2 as f32, v3 as f32),
+                    second,
+                    third,
+                )?;
+                self.set_cg_size_return(size);
+                Ok(Some(0))
+            }
+            "drawInRect:withFont:" => {
+                let context = self.graphics_contexts.last().copied().unwrap_or(0);
+                let size = self.draw_text_in_rect(
+                    context,
+                    first,
+                    &text,
+                    (v0 as f32, v1 as f32, v2 as f32, v3 as f32),
+                    0,
+                    0,
+                )?;
+                self.set_cg_size_return(size);
+                Ok(Some(0))
+            }
+            "drawInRect:withFont:lineBreakMode:" => {
+                let context = self.graphics_contexts.last().copied().unwrap_or(0);
+                let size = self.draw_text_in_rect(
+                    context,
+                    first,
+                    &text,
+                    (v0 as f32, v1 as f32, v2 as f32, v3 as f32),
+                    second,
+                    0,
+                )?;
+                self.set_cg_size_return(size);
+                Ok(Some(0))
+            }
+            "drawAtPoint:withFont:" => {
+                let context = self.graphics_contexts.last().copied().unwrap_or(0);
+                let size = self.draw_text_in_rect(
+                    context,
+                    first,
+                    &text,
+                    (v0 as f32, v1 as f32, f32::MAX, f32::MAX),
+                    0,
+                    0,
+                )?;
+                self.set_cg_size_return(size);
+                Ok(Some(0))
+            }
+            "sizeWithFont:" => {
+                let size = self.measure_text(first, &text, None);
+                self.set_cg_size_return(size);
+                Ok(Some(0))
+            }
+            "sizeWithFont:constrainedToSize:" => {
+                let size = self.measure_text(first, &text, Some((v0 as f32, 0)));
+                self.set_cg_size_return(size);
+                Ok(Some(0))
+            }
+            "sizeWithFont:constrainedToSize:lineBreakMode:" => {
+                let size = self.measure_text(first, &text, Some((v0 as f32, second)));
+                self.set_cg_size_return(size);
+                Ok(Some(0))
+            }
+            _ => Ok(None),
+        }
+    }
+
+    /// Return a `CGSize` the way the Apple ARM64 ABI does: the two components
+    /// go in `d0` and `d1`, not in `x0`.
+    fn set_cg_size_return(&mut self, (width, height): (f32, f32)) {
+        self.cpu.set_vector_reg(0, [(width as f64).to_bits(), 0]);
+        self.cpu.set_vector_reg(1, [(height as f64).to_bits(), 0]);
     }
 
     fn dispatch_svc(&mut self, index: u32, pc: u64) -> Result<(), String> {
@@ -1909,15 +2925,38 @@ impl Arm64Session {
                     return Ok(());
                 }
                 let selector = self.cpu.reg(1);
+                if selector == 0 {
+                    // A NULL selector is not a message; real code paths reach
+                    // this through `performSelector:` with a nil selector.
+                    self.cpu.set_reg(0, 0);
+                    return Ok(());
+                }
                 let args: Vec<u64> = (2..8).map(|index| self.cpu.reg(index)).collect();
                 self.guest_call_vectors = std::array::from_fn(|index| self.cpu.vector_reg(index));
                 let result = self.send(receiver, selector, &args)?;
                 self.guest_call_vectors = [[0; 2]; 8];
+                if result == 0 {
+                    let name = read_cstr(&self.mem, selector).unwrap_or_default();
+                    let class = self.objc.object_class(receiver).unwrap_or("?");
+                    let lr = self.last_svc_lr;
+                    self.nil_sends
+                        .push_back(format!("-[{class} {name}] on {receiver:#x} at lr {lr:#x}"));
+                    while self.nil_sends.len() > 24 {
+                        self.nil_sends.pop_front();
+                    }
+                }
                 if let Ok(name) = read_cstr(&self.mem, selector) {
                     // Float/double returns use the low vector register, not x0.
                     if name == "floatValue" {
                         self.cpu.set_vector_reg(0, [result & 0xffff_ffff, 0]);
-                    } else if name == "doubleValue" {
+                    } else if matches!(
+                        name.as_str(),
+                        "doubleValue"
+                            | "timeIntervalSinceReferenceDate"
+                            | "timeIntervalSince1970"
+                            | "timeIntervalSinceDate:"
+                            | "timeIntervalSinceNow"
+                    ) {
                         self.cpu.set_vector_reg(0, [result, 0]);
                     }
                 }
@@ -1926,19 +2965,36 @@ impl Arm64Session {
             "_CFBinaryHeapCreate" => {
                 // CFBinaryHeapRef CFBinaryHeapCreate(CFAllocatorRef allocator,
                 //     CFIndex capacity, const CFBinaryHeapCallBacks *callBacks,
-                //     void *compareContext);
+                //     const CFBinaryHeapCompareContext *compareContext);
                 //
-                // Values are kept in insertion order and
-                // `CFBinaryHeapGetMinimum` returns the oldest one, like the
-                // 32-bit implementation in
-                // frameworks/core_foundation/cf_binary_heap.rs: the guest's
-                // comparison callback is not executed from host code, so a
-                // heap behaves as a FIFO. That is enough for the priority
-                // queues this path has met (a breadth-first search still finds
-                // a path), and keeps both architectures on the same behaviour.
+                // `CFBinaryHeapCallBacks` is `{ CFIndex version; retain;
+                // release; copyDescription; compare; }`, so the comparison
+                // callback is the fifth field, 32 bytes into the struct. The
+                // callback receives the `info` pointer of the compare context
+                // as its third argument. Fieldrunners' path finder creates its
+                // heap with a real comparison callback and no context.
+                let callbacks = self.cpu.reg(2);
+                let context_ptr = self.cpu.reg(3);
+                let compare = if callbacks != 0 {
+                    read_u64(&self.mem, callbacks + 32).unwrap_or(0)
+                } else {
+                    0
+                };
+                let context = if context_ptr != 0 {
+                    read_u64(&self.mem, context_ptr + 8).unwrap_or(0)
+                } else {
+                    0
+                };
                 let handle = self.next_binary_heap;
                 self.next_binary_heap += 0x40;
-                self.binary_heaps.insert(handle, Vec::new());
+                self.binary_heaps.insert(
+                    handle,
+                    GuestBinaryHeap {
+                        values: Vec::new(),
+                        compare,
+                        context,
+                    },
+                );
                 self.cpu.set_reg(0, handle);
             }
             "_CFBinaryHeapAddValue" => {
@@ -1946,14 +3002,33 @@ impl Arm64Session {
                 //     const void *value);
                 let heap = self.cpu.reg(0);
                 let value = self.cpu.reg(1);
-                if let Some(values) = self.binary_heaps.get_mut(&heap) {
-                    values.push(value);
+                let Some(mut data) = self.binary_heaps.remove(&heap) else {
+                    return Ok(());
+                };
+                data.values.push(value);
+                if data.compare != 0 {
+                    let mut index = data.values.len() - 1;
+                    while index > 0 {
+                        let parent = (index - 1) / 2;
+                        let child_value = data.values[index];
+                        let parent_value = data.values[parent];
+                        if self.heap_compare(&data, child_value, parent_value) < 0 {
+                            data.values.swap(index, parent);
+                            index = parent;
+                        } else {
+                            break;
+                        }
+                    }
                 }
+                self.binary_heaps.insert(heap, data);
             }
             "_CFBinaryHeapGetCount" => {
                 // CFIndex CFBinaryHeapGetCount(CFBinaryHeapRef heap);
                 let heap = self.cpu.reg(0);
-                let count = self.binary_heaps.get(&heap).map_or(0, Vec::len);
+                let count = self
+                    .binary_heaps
+                    .get(&heap)
+                    .map_or(0, |data| data.values.len());
                 self.cpu.set_reg(0, count as u64);
             }
             "_CFBinaryHeapGetMinimum" => {
@@ -1962,24 +3037,55 @@ impl Arm64Session {
                 let value = self
                     .binary_heaps
                     .get(&heap)
-                    .and_then(|values| values.first().copied())
+                    .and_then(|data| data.values.first().copied())
                     .unwrap_or(0);
                 self.cpu.set_reg(0, value);
             }
             "_CFBinaryHeapRemoveMinimum" | "_CFBinaryHeapRemoveMinimumValue" => {
                 // void CFBinaryHeapRemoveMinimum(CFBinaryHeapRef heap);
                 let heap = self.cpu.reg(0);
-                if let Some(values) = self.binary_heaps.get_mut(&heap) {
-                    if !values.is_empty() {
-                        values.remove(0);
+                let Some(mut data) = self.binary_heaps.remove(&heap) else {
+                    return Ok(());
+                };
+                if let Some(last) = data.values.pop() {
+                    if !data.values.is_empty() {
+                        data.values[0] = last;
+                        if data.compare != 0 {
+                            let mut index = 0;
+                            loop {
+                                let left = index * 2 + 1;
+                                let right = left + 1;
+                                let mut smallest = index;
+                                if left < data.values.len() {
+                                    let candidate = data.values[left];
+                                    let current = data.values[smallest];
+                                    if self.heap_compare(&data, candidate, current) < 0 {
+                                        smallest = left;
+                                    }
+                                }
+                                if right < data.values.len() {
+                                    let candidate = data.values[right];
+                                    let current = data.values[smallest];
+                                    if self.heap_compare(&data, candidate, current) < 0 {
+                                        smallest = right;
+                                    }
+                                }
+                                if smallest == index {
+                                    break;
+                                }
+                                data.values.swap(index, smallest);
+                                index = smallest;
+                            }
+                        }
                     }
                 }
+                self.binary_heaps.insert(heap, data);
             }
             "_CFBinaryHeapRemoveAllValues" => {
                 // void CFBinaryHeapRemoveAllValues(CFBinaryHeapRef heap);
                 let heap = self.cpu.reg(0);
-                if let Some(values) = self.binary_heaps.get_mut(&heap) {
-                    values.clear();
+                if let Some(data) = self.binary_heaps.get_mut(&heap) {
+                    data.values.clear();
                 }
             }
             "_atoi" => {
@@ -2010,12 +3116,27 @@ impl Arm64Session {
                 self.cpu.set_reg(0, array);
             }
             "_NSSelectorFromString" => {
+                // Foundation returns a NULL selector for a nil string; the
+                // 32-bit path does the same.
+                if self.cpu.reg(0) == 0 {
+                    self.cpu.set_reg(0, 0);
+                    return Ok(());
+                }
                 let text = self
                     .objc
                     .read_string_object(&self.mem, self.cpu.reg(0))?
                     .unwrap_or_default();
                 let selector = self.objc.intern_selector(&mut self.mem, &text)?;
                 self.cpu.set_reg(0, selector);
+            }
+            "_CFAbsoluteTimeGetCurrent" => {
+                // Seconds since 2001-01-01 00:00:00 UTC, returned in d0.
+                let unix = std::time::SystemTime::now()
+                    .duration_since(std::time::UNIX_EPOCH)
+                    .map(|elapsed| elapsed.as_secs_f64())
+                    .unwrap_or(0.0);
+                let value = unix - 978_307_200.0;
+                self.cpu.set_vector_reg(0, [value.to_bits(), 0]);
             }
             "_NSStringFromSelector" => {
                 let selector = self.cpu.reg(0);
@@ -2045,6 +3166,19 @@ impl Arm64Session {
                 let address = self.alloc_heap(self.cpu.reg(0), 16)?;
                 self.cpu.set_reg(0, address);
             }
+            "_calloc" => {
+                // `calloc(nmemb, size)`. Fieldrunners allocates its 8-bit gray
+                // text bitmap with this and passes the result to
+                // `CGBitmapContextCreate`, so returning zero made the guest
+                // hand the renderer a null texture source and every label
+                // disappeared even though the glyphs were rasterised.
+                let count = self.cpu.reg(0);
+                let size = self.cpu.reg(1);
+                // The bump allocator only ever hands out freshly mapped,
+                // zero-filled pages, so no explicit clearing is needed.
+                let address = self.alloc_heap(count.saturating_mul(size), 16)?;
+                self.cpu.set_reg(0, address);
+            }
             "_free" | "__ZdlPv" => {
                 self.cpu.set_reg(0, 0);
             }
@@ -2069,11 +3203,17 @@ impl Arm64Session {
             "_memcpy" | "_memmove" | "___memcpy_chk" => {
                 let destination = self.cpu.reg(0);
                 let source = self.cpu.reg(1);
-                let length = self.cpu.reg(2) as usize;
-                if length > 0 {
+                let length = self.cpu.reg(2);
+                libc_trace(
+                    &name,
+                    &format!("dst={destination:#x} src={source:#x} len={length:#x}"),
+                );
+                if length > LIBC_LENGTH_LIMIT {
+                    log!("arm64 {name}: refusing implausible length {length:#x}");
+                } else if length > 0 {
                     // `read_bytes` copies before `write_bytes` overwrites, so
                     // this is also correct for the overlapping `memmove` case.
-                    match self.mem.read_bytes(source, length) {
+                    match self.mem.read_bytes(source, length as usize) {
                         Some(bytes) => {
                             if self.mem.write_bytes(destination, &bytes).is_none() {
                                 log!("arm64 {name}: destination {destination:#x} is unmapped");
@@ -2093,6 +3233,7 @@ impl Arm64Session {
                     }
                     length += 1;
                 }
+                libc_trace(&name, &format!("s={start:#x} -> {length}"));
                 self.cpu.set_reg(0, length);
             }
             "_strcmp" => {
@@ -2112,6 +3253,7 @@ impl Arm64Session {
                     }
                     offset += 1;
                 }
+                libc_trace(&name, &format!("a={left:#x} b={right:#x} -> {result}"));
                 self.cpu.set_reg(0, result as u64);
             }
             "_objc_alloc" | "_objc_alloc_init" => {
@@ -2429,12 +3571,33 @@ impl Arm64Session {
                 let data = self.cpu.reg(0);
                 let width = self.cpu.reg(1).min(8192) as usize;
                 let height = self.cpu.reg(2).min(8192) as usize;
-                let bytes_per_row = self.cpu.reg(4).max((width * 4) as u64) as usize;
+                let bits_per_component = self.cpu.reg(3) as usize;
+                let guest_bytes_per_row = self.cpu.reg(4) as usize;
+                let color_space = self.cpu.reg(5);
+                // iOS renders text into an 8-bit gray bitmap whose stride is
+                // exactly `width` bytes. Honouring the guest's stride keeps the
+                // writes inside the buffer it `calloc`'d; assuming RGBA wrote
+                // four times past the end.
+                let bytes_per_pixel =
+                    if bits_per_component == 8 && self.gray_color_spaces.contains(&color_space) {
+                        1
+                    } else {
+                        4
+                    };
+                let minimum_stride = width * bytes_per_pixel;
+                let bytes_per_row = if guest_bytes_per_row >= minimum_stride {
+                    guest_bytes_per_row
+                } else {
+                    minimum_stride
+                };
                 let data = if data != 0 {
                     data
                 } else {
                     self.alloc_heap((bytes_per_row * height) as u64, 16)?
                 };
+                if bytes_per_pixel == 1 {
+                    self.gray_bitmap_contexts += 1;
+                }
                 let context = self.next_bitmap_context;
                 self.next_bitmap_context += 0x40;
                 self.bitmap_contexts.insert(
@@ -2444,6 +3607,9 @@ impl Arm64Session {
                         height,
                         data,
                         bytes_per_row,
+                        bytes_per_pixel,
+                        ctm: [1.0, 0.0, 0.0, 1.0, 0.0, 0.0],
+                        fill_color: [0.0, 0.0, 0.0, 1.0],
                     },
                 );
                 self.cpu.set_reg(0, context);
@@ -2454,20 +3620,33 @@ impl Arm64Session {
                     self.cpu.set_reg(0, 0);
                     return Ok(());
                 };
-                let (width, height, data, bytes_per_row) = (
+                let (width, height, data, bytes_per_row, bytes_per_pixel) = (
                     bitmap.width,
                     bitmap.height,
                     bitmap.data,
                     bitmap.bytes_per_row,
+                    bitmap.bytes_per_pixel,
                 );
                 let mut pixels = vec![0u8; width * height * 4];
                 for row in 0..height {
                     let source = data + (row * bytes_per_row) as u64;
                     let slice = self
                         .mem
-                        .read_bytes(source, width * 4)
+                        .read_bytes(source, width * bytes_per_pixel)
                         .ok_or("CGBitmapContextCreateImage read failed")?;
-                    pixels[row * width * 4..(row + 1) * width * 4].copy_from_slice(&slice);
+                    for column in 0..width {
+                        let destination = (row * width + column) * 4;
+                        if bytes_per_pixel == 1 {
+                            let gray = slice[column];
+                            pixels[destination] = gray;
+                            pixels[destination + 1] = gray;
+                            pixels[destination + 2] = gray;
+                            pixels[destination + 3] = 255;
+                        } else {
+                            pixels[destination..destination + 4]
+                                .copy_from_slice(&slice[column * 4..column * 4 + 4]);
+                        }
+                    }
                 }
                 self.cpu.set_reg(
                     0,
@@ -2478,6 +3657,12 @@ impl Arm64Session {
                         pixels,
                     )?,
                 );
+            }
+            "_CGColorSpaceCreateDeviceGray" => {
+                let handle = self.next_color_space;
+                self.next_color_space += 0x40;
+                self.gray_color_spaces.insert(handle);
+                self.cpu.set_reg(0, handle);
             }
             "_CGContextClearRect" => {
                 let context = self.cpu.reg(0);
@@ -2503,15 +3688,40 @@ impl Arm64Session {
                         let source_height = info.height as usize;
                         let source_pixels = info.pixels.clone();
                         let mut target = vec![0u8; bitmap.bytes_per_row * bitmap.height];
+                        let bytes_per_pixel = bitmap.bytes_per_pixel;
                         for y in 0..target_height {
+                            // Source rows are copied top-to-bottom: the
+                            // guest composites cached textures into these
+                            // bitmaps with an already flipped CTM, so the
+                            // destination keeps the source's row order.
+                            let row = y;
                             let sy = y * source_height / target_height.max(1);
                             for x in 0..target_width {
                                 let sx = x * source_width / target_width.max(1);
                                 let source = (sy * source_width + sx) * 4;
-                                let dest = y * bitmap.bytes_per_row + x * 4;
-                                if source + 4 <= source_pixels.len() && dest + 4 <= target.len() {
-                                    target[dest..dest + 4]
-                                        .copy_from_slice(&source_pixels[source..source + 4]);
+                                if source + 4 > source_pixels.len() {
+                                    continue;
+                                }
+                                if bytes_per_pixel == 1 {
+                                    let red = source_pixels[source] as u32;
+                                    let green = source_pixels[source + 1] as u32;
+                                    let blue = source_pixels[source + 2] as u32;
+                                    let alpha = source_pixels[source + 3] as u32;
+                                    // Luminance weighted by coverage, so a
+                                    // transparent source leaves the gray
+                                    // target untouched.
+                                    let gray =
+                                        ((red * 77 + green * 150 + blue * 29) / 256).min(255) as u8;
+                                    let dest = row * bitmap.bytes_per_row + x;
+                                    if dest < target.len() {
+                                        target[dest] = ((gray as u32 * alpha) / 255) as u8;
+                                    }
+                                } else {
+                                    let dest = row * bitmap.bytes_per_row + x * 4;
+                                    if dest + 4 <= target.len() {
+                                        target[dest..dest + 4]
+                                            .copy_from_slice(&source_pixels[source..source + 4]);
+                                    }
                                 }
                             }
                         }
@@ -2522,16 +3732,196 @@ impl Arm64Session {
                 }
                 self.cpu.set_reg(0, 0);
             }
-            "_CGContextConcatCTM" | "_CGContextSaveGState" | "_CGContextRestoreGState" => {
+            "_CGContextConcatCTM" => {
+                let context = self.cpu.reg(0);
+                let matrix = [
+                    f64::from_bits(self.cpu.vector_reg(0)[0]),
+                    f64::from_bits(self.cpu.vector_reg(1)[0]),
+                    f64::from_bits(self.cpu.vector_reg(2)[0]),
+                    f64::from_bits(self.cpu.vector_reg(3)[0]),
+                    f64::from_bits(self.cpu.vector_reg(4)[0]),
+                    f64::from_bits(self.cpu.vector_reg(5)[0]),
+                ];
+                if let Some(bitmap) = self.bitmap_contexts.get_mut(&context) {
+                    bitmap.ctm = concat_ctm(bitmap.ctm, matrix);
+                }
                 self.cpu.set_reg(0, 0);
             }
+            "_CGContextSaveGState" => {
+                let context = self.cpu.reg(0);
+                if let Some(bitmap) = self.bitmap_contexts.get(&context) {
+                    self.graphics_states
+                        .push((context, bitmap.ctm, bitmap.fill_color));
+                }
+                self.cpu.set_reg(0, 0);
+            }
+            "_CGContextRestoreGState" => {
+                let context = self.cpu.reg(0);
+                if let Some(position) = self
+                    .graphics_states
+                    .iter()
+                    .rposition(|(saved, _, _)| *saved == context)
+                {
+                    let (_, ctm, fill_color) = self.graphics_states.remove(position);
+                    if let Some(bitmap) = self.bitmap_contexts.get_mut(&context) {
+                        bitmap.ctm = ctm;
+                        bitmap.fill_color = fill_color;
+                    }
+                }
+                self.cpu.set_reg(0, 0);
+            }
+            "_CGContextTranslateCTM" => {
+                let context = self.cpu.reg(0);
+                let tx = f64::from_bits(self.cpu.vector_reg(0)[0]);
+                let ty = f64::from_bits(self.cpu.vector_reg(1)[0]);
+                if let Some(bitmap) = self.bitmap_contexts.get_mut(&context) {
+                    bitmap.ctm = concat_ctm(bitmap.ctm, [1.0, 0.0, 0.0, 1.0, tx, ty]);
+                }
+                self.cpu.set_reg(0, 0);
+            }
+            "_CGContextScaleCTM" => {
+                let context = self.cpu.reg(0);
+                let sx = f64::from_bits(self.cpu.vector_reg(0)[0]);
+                let sy = f64::from_bits(self.cpu.vector_reg(1)[0]);
+                if let Some(bitmap) = self.bitmap_contexts.get_mut(&context) {
+                    bitmap.ctm = concat_ctm(bitmap.ctm, [sx, 0.0, 0.0, sy, 0.0, 0.0]);
+                }
+                self.cpu.set_reg(0, 0);
+            }
+            "_CGContextRotateCTM" => {
+                let context = self.cpu.reg(0);
+                let angle = f64::from_bits(self.cpu.vector_reg(0)[0]);
+                let (sin, cos) = angle.sin_cos();
+                if let Some(bitmap) = self.bitmap_contexts.get_mut(&context) {
+                    bitmap.ctm = concat_ctm(bitmap.ctm, [cos, sin, -sin, cos, 0.0, 0.0]);
+                }
+                self.cpu.set_reg(0, 0);
+            }
+            "_CGContextSetGrayFillColor" => {
+                let context = self.cpu.reg(0);
+                let gray = f64::from_bits(self.cpu.vector_reg(0)[0]) as f32;
+                let alpha = f64::from_bits(self.cpu.vector_reg(1)[0]) as f32;
+                if let Some(bitmap) = self.bitmap_contexts.get_mut(&context) {
+                    bitmap.fill_color = [gray, gray, gray, alpha];
+                }
+                self.cpu.set_reg(0, 0);
+            }
+            "_CGContextSetGrayStrokeColor" => {
+                self.cpu.set_reg(0, 0);
+            }
+            "_CGContextSetRGBFillColor" => {
+                let context = self.cpu.reg(0);
+                let red = f64::from_bits(self.cpu.vector_reg(0)[0]) as f32;
+                let green = f64::from_bits(self.cpu.vector_reg(1)[0]) as f32;
+                let blue = f64::from_bits(self.cpu.vector_reg(2)[0]) as f32;
+                let alpha = f64::from_bits(self.cpu.vector_reg(3)[0]) as f32;
+                if let Some(bitmap) = self.bitmap_contexts.get_mut(&context) {
+                    bitmap.fill_color = [red, green, blue, alpha];
+                }
+                self.cpu.set_reg(0, 0);
+            }
+            "_CGContextSetFillColorWithColor" => {
+                let context = self.cpu.reg(0);
+                // A CGColorRef is opaque to us; the ARM64 prototype has no
+                // colour object model yet, so leave the previous fill in place
+                // instead of clearing it.
+                let _ = context;
+                self.cpu.set_reg(0, 0);
+            }
+            "_CGContextSetTextMatrix" | "_CGContextSetTextPosition" => {
+                // The prototype lays text out with its own metrics; the text
+                // matrix and position only matter for Core Text, which no
+                // supported app uses here.
+                self.cpu.set_reg(0, 0);
+            }
+            "_UIGraphicsPushContext" => {
+                let context = self.cpu.reg(0);
+                if context != 0 {
+                    self.graphics_contexts.push(context);
+                }
+                self.cpu.set_reg(0, 0);
+            }
+            "_UIGraphicsPopContext" => {
+                self.graphics_contexts.pop();
+                self.cpu.set_reg(0, 0);
+            }
+            "_UIGraphicsGetCurrentContext" => {
+                self.cpu
+                    .set_reg(0, self.graphics_contexts.last().copied().unwrap_or(0));
+            }
+            "_UIGraphicsBeginImageContext" | "_UIGraphicsBeginImageContextWithOptions" => {
+                // The size is a CGSize in d0/d1; `BeginImageContext` passes
+                // nothing in the integer registers beyond it.
+                let width = f64::from_bits(self.cpu.vector_reg(0)[0]);
+                let height = f64::from_bits(self.cpu.vector_reg(1)[0]);
+                let (width, height) = (
+                    (width.round().max(1.0) as usize).min(4096),
+                    (height.round().max(1.0) as usize).min(4096),
+                );
+                let bytes_per_row = width * 4;
+                let data = self.alloc_heap((bytes_per_row * height) as u64, 16)?;
+                let context = self.next_bitmap_context;
+                self.next_bitmap_context += 0x40;
+                self.bitmap_contexts.insert(
+                    context,
+                    BitmapContext64 {
+                        width,
+                        height,
+                        data,
+                        bytes_per_row,
+                        bytes_per_pixel: 4,
+                        ctm: [1.0, 0.0, 0.0, 1.0, 0.0, 0.0],
+                        fill_color: [0.0, 0.0, 0.0, 1.0],
+                    },
+                );
+                self.graphics_contexts.push(context);
+                self.cpu.set_reg(0, 0);
+            }
+            "_UIGraphicsEndImageContext" => {
+                self.graphics_contexts.pop();
+                self.cpu.set_reg(0, 0);
+            }
+            "_UIGraphicsGetImageFromCurrentImageContext" => {
+                let context = self.graphics_contexts.last().copied().unwrap_or(0);
+                let image = match self.bitmap_contexts.get(&context) {
+                    Some(bitmap) => {
+                        let (width, height, data, bytes_per_row) = (
+                            bitmap.width,
+                            bitmap.height,
+                            bitmap.data,
+                            bitmap.bytes_per_row,
+                        );
+                        let mut pixels = vec![0u8; width * height * 4];
+                        for row in 0..height {
+                            let slice = self
+                                .mem
+                                .read_bytes(data + (row * bytes_per_row) as u64, width * 4)
+                                .ok_or("UIGraphicsGetImageFromCurrentImageContext read failed")?;
+                            pixels[row * width * 4..(row + 1) * width * 4].copy_from_slice(&slice);
+                        }
+                        Some(self.objc.alloc_image_with(
+                            &mut self.mem,
+                            width as u32,
+                            height as u32,
+                            pixels,
+                        )?)
+                    }
+                    None => None,
+                };
+                self.cpu.set_reg(0, image.unwrap_or(0));
+            }
             "_CGContextRelease" => {
-                self.bitmap_contexts.remove(&self.cpu.reg(0));
+                let context = self.cpu.reg(0);
+                self.bitmap_contexts.remove(&context);
+                self.graphics_contexts.retain(|&current| current != context);
                 self.cpu.set_reg(0, 0);
             }
             "_CGAffineTransformIsIdentity" => self.cpu.set_reg(0, 1),
             "_CGColorSpaceCreateDeviceRGB" => self.cpu.set_reg(0, 1),
-            "_CGColorSpaceRelease" => self.cpu.set_reg(0, 0),
+            "_CGColorSpaceRelease" => {
+                self.gray_color_spaces.remove(&self.cpu.reg(0));
+                self.cpu.set_reg(0, 0);
+            }
             "_CGImageGetWidth" => {
                 let image = self.objc.image_info(self.cpu.reg(0));
                 self.cpu
@@ -2600,9 +3990,180 @@ impl Arm64Session {
                 // success.
                 self.cpu.set_reg(0, u64::MAX);
             }
+            // libm. Apple's ARM64 ABI passes and returns floating point
+            // arguments in the SIMD registers: `d0` for double and `s0` for
+            // float, with the second argument in `d1`/`s1`. The unknown-symbol
+            // fallback below returns zero, which silently turns every vector
+            // helper into "angle 0" and keeps turrets from ever lining up.
+            "_acos" | "_asin" | "_atan" | "_cos" | "_sin" | "_tan" | "_exp" | "_log" | "_log10"
+            | "_sqrt" | "_cbrt" | "_ceil" | "_floor" | "_trunc" | "_round" | "_fabs" => {
+                let value = f64::from_bits(self.cpu.vector_reg(0)[0]);
+                let result = match name.as_str() {
+                    "_acos" => value.acos(),
+                    "_asin" => value.asin(),
+                    "_atan" => value.atan(),
+                    "_cos" => value.cos(),
+                    "_sin" => value.sin(),
+                    "_tan" => value.tan(),
+                    "_exp" => value.exp(),
+                    "_log" => value.ln(),
+                    "_log10" => value.log10(),
+                    "_sqrt" => value.sqrt(),
+                    "_cbrt" => value.cbrt(),
+                    "_ceil" => value.ceil(),
+                    "_floor" => value.floor(),
+                    "_trunc" => value.trunc(),
+                    "_round" => value.round(),
+                    _ => value.abs(),
+                };
+                self.cpu.set_vector_reg(0, [result.to_bits(), 0]);
+            }
+            "_atan2" | "_pow" | "_fmod" | "_hypot" | "_fmin" | "_fmax" => {
+                let left = f64::from_bits(self.cpu.vector_reg(0)[0]);
+                let right = f64::from_bits(self.cpu.vector_reg(1)[0]);
+                let result = match name.as_str() {
+                    "_atan2" => left.atan2(right),
+                    "_pow" => left.powf(right),
+                    "_fmod" => left % right,
+                    "_hypot" => left.hypot(right),
+                    "_fmin" => left.min(right),
+                    _ => left.max(right),
+                };
+                self.cpu.set_vector_reg(0, [result.to_bits(), 0]);
+            }
+            "_acosf" | "_asinf" | "_atanf" | "_cosf" | "_sinf" | "_tanf" | "_expf" | "_logf"
+            | "_log10f" | "_sqrtf" | "_cbrtf" | "_ceilf" | "_floorf" | "_truncf" | "_roundf"
+            | "_fabsf" => {
+                let value = f32::from_bits(self.cpu.vector_reg(0)[0] as u32);
+                let result = match name.as_str() {
+                    "_acosf" => value.acos(),
+                    "_asinf" => value.asin(),
+                    "_atanf" => value.atan(),
+                    "_cosf" => value.cos(),
+                    "_sinf" => value.sin(),
+                    "_tanf" => value.tan(),
+                    "_expf" => value.exp(),
+                    "_logf" => value.ln(),
+                    "_log10f" => value.log10(),
+                    "_sqrtf" => value.sqrt(),
+                    "_cbrtf" => value.cbrt(),
+                    "_ceilf" => value.ceil(),
+                    "_floorf" => value.floor(),
+                    "_truncf" => value.trunc(),
+                    "_roundf" => value.round(),
+                    _ => value.abs(),
+                };
+                self.cpu.set_vector_reg(0, [result.to_bits() as u64, 0]);
+            }
+            "_atan2f" | "_powf" | "_fmodf" | "_hypotf" | "_fminf" | "_fmaxf" => {
+                let left = f32::from_bits(self.cpu.vector_reg(0)[0] as u32);
+                let right = f32::from_bits(self.cpu.vector_reg(1)[0] as u32);
+                let result = match name.as_str() {
+                    "_atan2f" => left.atan2(right),
+                    "_powf" => left.powf(right),
+                    "_fmodf" => left % right,
+                    "_hypotf" => left.hypot(right),
+                    "_fminf" => left.min(right),
+                    _ => left.max(right),
+                };
+                self.cpu.set_vector_reg(0, [result.to_bits() as u64, 0]);
+            }
+            "_lround" | "_llround" => {
+                let value = f64::from_bits(self.cpu.vector_reg(0)[0]);
+                self.cpu.set_reg(0, value.round() as i64 as u64);
+            }
+            "_lroundf" | "_llroundf" => {
+                let value = f32::from_bits(self.cpu.vector_reg(0)[0] as u32);
+                self.cpu.set_reg(0, value.round() as i64 as u64);
+            }
+            // The ARM64 path runs guest code on a single host thread, so the
+            // monitor is always uncontended: enter/exit both succeed.
+            "_objc_sync_enter" | "_objc_sync_exit" => self.cpu.set_reg(0, 0),
+            // No keychain: report `errSecItemNotFound` instead of the
+            // fallback's zero, which would read as `errSecSuccess`.
+            "_SecItemCopyMatching" | "_SecItemDelete" | "_SecItemAdd" | "_SecItemUpdate" => {
+                self.cpu.set_reg(0, (-25300i64) as u64);
+            }
+            "_objc_lookUpClass" | "_objc_getClass" => {
+                let name = read_cstr(&self.mem, self.cpu.reg(0)).unwrap_or_default();
+                let class = self.objc.class_address(&name).unwrap_or(0);
+                self.cpu.set_reg(0, class);
+            }
+            // Diagnostics only: the variadic arguments are not rendered, so the
+            // format string is logged verbatim rather than guessed at.
+            "_NSLog" | "_printf" | "_fprintf" => {
+                // `fprintf` takes the stream first, so its format is in x1.
+                let format_register = if name == "_fprintf" { 1 } else { 0 };
+                let format =
+                    read_cstr(&self.mem, self.cpu.reg(format_register)).unwrap_or_default();
+                if !format.is_empty() {
+                    log!("{name}: {format}");
+                }
+                self.cpu.set_reg(0, 0);
+            }
+            // Deferred work. This runtime has one guest CPU, so a queue is an
+            // opaque handle with no identity: async blocks run on the next
+            // run-loop tick, `dispatch_sync` runs its block in place, and
+            // `dispatch_once` runs its block the first time only.
+            "_dispatch_once" => {
+                let predicate = self.cpu.reg(0);
+                let block = self.cpu.reg(1);
+                // libdispatch marks a finished predicate with ~0, which is what
+                // the guest compares against (`cmn x8, #1` / `b.ne`).
+                if block != 0 && read_u64(&self.mem, predicate).unwrap_or(0) != u64::MAX {
+                    let invoke = read_u64(&self.mem, block.wrapping_add(16)).unwrap_or(0);
+                    if invoke != 0 {
+                        // Mark it first so a block that re-enters the same
+                        // predicate skips instead of recursing forever.
+                        write_u64(&mut self.mem, predicate, u64::MAX)?;
+                        self.once_blocks_run += 1;
+                        self.trace
+                            .push(format!("dispatch_once block={block:#x} invoke={invoke:#x}"));
+                        if std::env::var_os("POMEHLE_ARM64_DISPATCH_TRACE").is_some() {
+                            eprintln!("[dispatch] once block={block:#x} invoke={invoke:#x}");
+                        }
+                        self.call_guest(invoke, &[block])?;
+                    }
+                }
+                self.cpu.set_reg(0, 0);
+            }
+            "_dispatch_async" | "_dispatch_barrier_async" => {
+                let block = self.cpu.reg(1);
+                if block != 0 {
+                    // libdispatch copies the block to the heap before queueing
+                    // it; the caller's frame is gone by the next tick.
+                    let copy = self.copy_block(block)?;
+                    self.pending_blocks.push_back(copy);
+                    self.trace
+                        .push(format!("dispatch_async queued block={copy:#x}"));
+                    if std::env::var_os("POMEHLE_ARM64_DISPATCH_TRACE").is_some() {
+                        eprintln!("[dispatch] async queued block={copy:#x}");
+                    }
+                }
+                self.cpu.set_reg(0, 0);
+            }
+            "_dispatch_sync" => {
+                let block = self.cpu.reg(1);
+                if block != 0 {
+                    self.invoke_block(block)?;
+                }
+                self.cpu.set_reg(0, 0);
+            }
+            // Queue handles are opaque; each call gets its own non-null stub.
+            "_dispatch_get_main_queue"
+            | "_dispatch_get_global_queue"
+            | "_dispatch_get_current_queue"
+            | "_dispatch_queue_create" => {
+                let handle = self.alloc_heap(16, 16)?;
+                self.cpu.set_reg(0, handle);
+            }
+            "_dispatch_release" => self.cpu.set_reg(0, 0),
             _ => {
                 // Unknown HLE function: return zero without pretending to
-                // implement it. The first such call is visible in the trace.
+                // implement it. Set POMEHLE_ARM64_UNKNOWN_TRACE=1 to list them.
+                if std::env::var_os("POMEHLE_ARM64_UNKNOWN_TRACE").is_some() {
+                    eprintln!("[unknown-svc] {name} at {pc:#x}");
+                }
                 self.cpu.set_reg(0, 0);
             }
         }
@@ -2620,6 +4181,17 @@ impl Arm64Session {
             return args.to_vec();
         };
         let format = read_cstr_or_string(&self.mem, format_ptr).unwrap_or_default();
+        if std::env::var("POMEHLE_ARM64_FORMAT_TRACE").as_deref() == Ok("1") {
+            let stack: Vec<u64> = (0..4)
+                .map(|index| {
+                    read_u64(&self.mem, self.cpu.sp().wrapping_add(index * 8)).unwrap_or(0)
+                })
+                .collect();
+            let vectors: Vec<u64> = (0..4)
+                .map(|index| self.guest_call_vectors[index][0])
+                .collect();
+            eprintln!("[format-args] {format:?} regs={args:?} stack={stack:?} vectors={vectors:?}");
+        }
         let count = format_argument_count(&format);
         let mut result = vec![format_ptr];
         for index in 0..count {
@@ -3008,6 +4580,141 @@ impl Arm64Session {
 mod tests {
     use super::*;
 
+    /// The game's text path creates an 8-bit gray context whose stride is
+    /// exactly `width` bytes. Writing RGBA into it would run four times past
+    /// the guest's `calloc`, so the blitter has to honour the pixel format.
+    #[test]
+    fn arm64_text_rasteriser_writes_one_byte_per_pixel() {
+        let font = crate::font::Font::sans_regular();
+        let width = 96usize;
+        let height = 32usize;
+        let mut pixels = vec![0u8; width * height];
+        font.draw(
+            (16.0, 1.0),
+            "HQ",
+            (2.0, 2.0),
+            None,
+            crate::font::TextAlignment::Left,
+            |glyph| {
+                blit_glyph(
+                    &mut pixels,
+                    width,
+                    1,
+                    width,
+                    height,
+                    [1.0, 0.0, 0.0, 1.0, 0.0, 0.0],
+                    &glyph,
+                    [1.0, 1.0, 1.0, 1.0],
+                    None,
+                );
+            },
+        );
+        let lit = pixels.iter().filter(|&&pixel| pixel > 0).count();
+        assert!(
+            lit > 20,
+            "expected glyph coverage in the gray bitmap, got {lit} lit pixels"
+        );
+        // Core Graphics keeps the origin in the bottom-left corner, so a
+        // glyph drawn at device y lands at memory row `height - 1 - y` and the
+        // first row stays empty. The buffer is exactly `width * height` bytes,
+        // so an RGBA write would have been dropped by the bounds check.
+        assert!(
+            pixels[..width].iter().all(|&pixel| pixel == 0),
+            "glyphs must not reach the first row of a 16pt line"
+        );
+    }
+
+    /// `CGContextTranslateCTM(ctx, 0, h)` followed by
+    /// `CGContextScaleCTM(ctx, 1, -1)` has to flip the drawn glyphs, which is
+    /// what the game's texture upload expects.
+    #[test]
+    fn arm64_text_rasteriser_honours_flipped_ctm() {
+        let flipped = concat_ctm(
+            concat_ctm(
+                [1.0, 0.0, 0.0, 1.0, 0.0, 0.0],
+                [1.0, 0.0, 0.0, 1.0, 0.0, 32.0],
+            ),
+            [1.0, 0.0, 0.0, -1.0, 0.0, 0.0],
+        );
+        assert_eq!(flipped, [1.0, 0.0, 0.0, -1.0, 0.0, 32.0]);
+
+        let font = crate::font::Font::sans_regular();
+        let width = 96usize;
+        let height = 32usize;
+        let render = |ctm: [f64; 6]| {
+            let mut pixels = vec![0u8; width * height];
+            font.draw(
+                (16.0, 1.0),
+                "HQ",
+                (2.0, 2.0),
+                None,
+                crate::font::TextAlignment::Left,
+                |glyph| {
+                    blit_glyph(
+                        &mut pixels,
+                        width,
+                        1,
+                        width,
+                        height,
+                        ctm,
+                        &glyph,
+                        [1.0, 1.0, 1.0, 1.0],
+                        None,
+                    );
+                },
+            );
+            pixels
+                .iter()
+                .enumerate()
+                .filter(|(_, pixel)| **pixel > 0)
+                .map(|(index, _)| index / width)
+                .sum::<usize>()
+        };
+        let upright_rows = render([1.0, 0.0, 0.0, 1.0, 0.0, 0.0]);
+        let flipped_rows = render(flipped);
+        assert!(
+            flipped_rows < upright_rows,
+            "a flipped CTM must move glyphs towards the first memory rows ({upright_rows} -> {flipped_rows})"
+        );
+    }
+
+    /// A clipping rect has to trim pixels rather than squash the glyph, so the
+    /// right edge of the clip must still sample the glyph's own origin.
+    #[test]
+    fn arm64_text_rasteriser_clips_without_squashing() {
+        let font = crate::font::Font::sans_regular();
+        let width = 96usize;
+        let height = 32usize;
+        let mut clipped = vec![0u8; width * height];
+        font.draw(
+            (16.0, 1.0),
+            "HQ",
+            (2.0, 2.0),
+            None,
+            crate::font::TextAlignment::Left,
+            |glyph| {
+                blit_glyph(
+                    &mut clipped,
+                    width,
+                    1,
+                    width,
+                    height,
+                    [1.0, 0.0, 0.0, 1.0, 0.0, 0.0],
+                    &glyph,
+                    [1.0, 1.0, 1.0, 1.0],
+                    Some([0.0, 0.0, 12.0, 32.0]),
+                );
+            },
+        );
+        let lit_columns = (0..width)
+            .filter(|&column| (0..height).any(|row| clipped[row * width + column] > 0))
+            .count();
+        assert!(
+            lit_columns <= 13,
+            "clipping at x=12 must not paint past it, got {lit_columns} columns"
+        );
+    }
+
     /// End-to-end prototype check: a real clang-built iOS 11 ARM64 ObjC app
     /// launches through UIApplicationMain, creates a window, and handles one
     /// touch. Build the app with `tests/arm64_app/build.sh` first.
@@ -3034,6 +4741,45 @@ mod tests {
         assert!(
             report.direct_bindings >= 3,
             "ObjC class imports should bind to real class objects"
+        );
+
+        // Deferred work. The app asks for the same `dispatch_once` token twice
+        // and queues two async blocks, so the once block must have run exactly
+        // once and the async blocks must still be waiting for a run-loop tick.
+        let delegate = session
+            .delegate()
+            .expect("UIApplicationMain created a delegate");
+        let once_selector = session
+            .objc
+            .intern_selector(&mut session.mem, "onceCount")
+            .expect("intern onceCount");
+        let async_selector = session
+            .objc
+            .intern_selector(&mut session.mem, "asyncCount")
+            .expect("intern asyncCount");
+        let once_count = session
+            .send(delegate, once_selector, &[])
+            .expect("onceCount") as i64;
+        assert_eq!(
+            once_count, 1,
+            "dispatch_once must run its block exactly once"
+        );
+        let before_tick = session
+            .send(delegate, async_selector, &[])
+            .expect("asyncCount") as i64;
+        assert_eq!(
+            before_tick, 0,
+            "an async block must not run inside dispatch_async"
+        );
+        session.tick().expect("run-loop tick");
+        let after_tick = session
+            .send(delegate, async_selector, &[])
+            .expect("asyncCount") as i64;
+        assert_eq!(after_tick, 2, "both queued blocks must run on the tick");
+        assert_eq!(
+            session.block_counts(),
+            (1, 2),
+            "one once block and two queued blocks must have run"
         );
     }
 }
@@ -3834,6 +5580,103 @@ mod game_tests {
         advance(session, 0.2);
     }
 
+    /// Same touch sequence as `drag`, but reads the game's own build verdict
+    /// between the move and the release, so a refused drop can say which of
+    /// the conditions `-[GameHudForm touchesEnded:withEvent:]` checks failed.
+    fn drag_reported(
+        session: &mut Arm64Session,
+        hud: u64,
+        map: u64,
+        from: (f64, f64),
+        to: (f64, f64),
+    ) -> (u8, i64, u64) {
+        session
+            .dispatch_touch(TouchPhase::Down, from)
+            .expect("drag down");
+        advance(session, 0.1);
+        session
+            .dispatch_touch(TouchPhase::Move, to)
+            .expect("drag move");
+        advance(session, 0.1);
+        let cursor = read_u64(&session.mem, hud + 168).unwrap_or(0);
+        let valid = session.mem.read_u8(hud + 494).unwrap_or(0);
+        let cursor_index = crate::objc64::read_u32(&session.mem, hud + 476).unwrap_or(0) as i64;
+        let tower_list = guest_int(session, map, "_towerList");
+        let before = guest_count(session, tower_list);
+        session.dispatch_touch(TouchPhase::Up, to).expect("drag up");
+        // The game commits the tower from its own frame loop, so watch the
+        // map's tower list frame by frame instead of assuming a fixed wait.
+        let mut committed = None;
+        for tick in 1..=20 {
+            advance(session, 0.1);
+            let tower_list = guest_int(session, map, "_towerList");
+            let now = guest_count(session, tower_list);
+            if now > before {
+                committed = Some(tick);
+                break;
+            }
+        }
+        let tower_list = guest_int(session, map, "_towerList");
+        let after = guest_count(session, tower_list);
+        println!(
+            "drag: cursor={cursor:#x} valid={valid} cursorIndex={cursor_index} \
+             towerList {before} -> {after} after {committed:?} ticks"
+        );
+        (valid, cursor_index, cursor)
+    }
+
+    /// Drag the tower cursor across `candidates` (tile plus view position)
+    /// until the game itself reports an invalid build location, then release
+    /// there. Which tiles count as road is the game's decision: the enemy's
+    /// path nodes are only the centre line, and the map accepted a tower on
+    /// one of them, so the test must not assume a tile is road.
+    ///
+    /// Returns the refused tile, or `None` when the game accepted every
+    /// candidate (in which case the cursor is still released so the drag does
+    /// not stay open).
+    fn drag_until_refused(
+        session: &mut Arm64Session,
+        hud: u64,
+        map: u64,
+        from: (f64, f64),
+        candidates: &[((u64, u64), (f64, f64))],
+    ) -> Option<((u64, u64), (f64, f64))> {
+        assert!(!candidates.is_empty(), "no candidates to probe");
+        session
+            .dispatch_touch(TouchPhase::Down, from)
+            .expect("drag down");
+        advance(session, 0.1);
+        let tower_list = guest_int(session, map, "_towerList");
+        let before = guest_count(session, tower_list);
+        let mut refused = None;
+        for (tile, view) in candidates.iter().copied() {
+            session
+                .dispatch_touch(TouchPhase::Move, view)
+                .expect("drag move");
+            advance(session, 0.1);
+            let valid = session.mem.read_u8(hud + 494).unwrap_or(0);
+            println!("probe tile {tile:?} view {view:?}: isValidBuildLocation={valid}");
+            if valid == 0 {
+                refused = Some((tile, view));
+                break;
+            }
+        }
+        let release = refused
+            .map(|(_, view)| view)
+            .unwrap_or_else(|| candidates[candidates.len() - 1].1);
+        session
+            .dispatch_touch(TouchPhase::Up, release)
+            .expect("drag up");
+        for _ in 0..20 {
+            advance(session, 0.1);
+            let tower_list = guest_int(session, map, "_towerList");
+            if guest_count(session, tower_list) > before {
+                break;
+            }
+        }
+        refused
+    }
+
     fn intern(session: &mut Arm64Session, name: &str) -> u64 {
         session
             .objc
@@ -3886,22 +5729,28 @@ mod game_tests {
         f64::from_bits(session.cpu.vector_reg(0)[0])
     }
 
-    /// The road an enemy walks, read from its own `_pathNodes`: the game boxes
-    /// every tile grid index in an `NSNumber` and reads it back with
-    /// `-unsignedIntValue`. This is the road the game computed for the wave,
-    /// not a guess about the map file.
-    fn guest_path_nodes(session: &mut Arm64Session, enemy: u64, map: u64) -> Vec<(u64, u64)> {
+    /// The road an enemy walks, read from its own `_pathNodes`: the game keeps
+    /// one `Point2i` per tile and reads it back with `-x` and `-y`. This is
+    /// the road the game computed for the wave, not a guess about the map
+    /// file.
+    fn guest_path_nodes(session: &mut Arm64Session, enemy: u64, _map: u64) -> Vec<(u64, u64)> {
         if enemy == 0 {
             return Vec::new();
         }
         let nodes = guest_int(session, enemy, "_pathNodes");
         let count = guest_count(session, nodes);
-        let across = guest_int(session, map, "_tilesAcross").max(1);
         let mut tiles = Vec::new();
         for index in 0..count {
             let node = guest_object_at(session, nodes, index);
-            let value = guest_int(session, node, "unsignedIntValue");
-            tiles.push((value % across, value / across));
+            // The nodes are the game's own `Point2i` objects, which answer
+            // `x` and `y` in tile coordinates.
+            let x = guest_int(session, node, "x");
+            let y = guest_int(session, node, "y");
+            tiles.push((x, y));
+        }
+        if tiles.iter().all(|tile| *tile == (0, 0)) {
+            // Every node read back as the origin, so this is not road data.
+            return Vec::new();
         }
         tiles
     }
@@ -4134,6 +5983,61 @@ mod game_tests {
             green_again > 20_000,
             "world map did not stay visible (green_pixels={green_again})"
         );
+
+        // HUD digits (gold, score, lives, countdown) only exist if the game
+        // could rasterise text into a gray bitmap and upload it as a texture.
+        let unrecognized = session.objc.unrecognized_selectors();
+        println!(
+            "text: draws={} gray_contexts={} unrecognized={unrecognized:?}",
+            session.text_draws, session.gray_bitmap_contexts
+        );
+        assert!(
+            session.text_draws > 0,
+            "no NSString drawing reached a bitmap context; HUD text is still missing"
+        );
+        assert!(
+            session.gray_bitmap_contexts > 0,
+            "no 8-bit gray bitmap context was created; the text path is not the one iOS uses"
+        );
+        assert!(
+            !unrecognized
+                .iter()
+                .any(|(name, _)| name == "drawInRect:withFont:lineBreakMode:alignment:"),
+            "drawInRect:withFont:lineBreakMode:alignment: is still unimplemented"
+        );
+    }
+
+    /// Diagnostic: stop on the map configuration page, where the game renders
+    /// its labels, and report how much text reached the bitmaps.
+    #[test]
+    #[ignore = "requires POMEHLE_ARM64_APP_BUNDLE and a macOS build"]
+    fn arm64_fieldrunners_text_probe() {
+        std::env::set_var("POMEHLE_ARM64_EXPERIMENTAL", "1");
+        let bundle = std::env::var("POMEHLE_ARM64_APP_BUNDLE")
+            .expect("set POMEHLE_ARM64_APP_BUNDLE to Fieldrunners.app");
+        let documents = "/tmp/pomehle-arm64-text-probe-docs";
+        let _ = std::fs::remove_dir_all(documents);
+        std::fs::create_dir_all(documents).unwrap();
+        std::env::set_var("POMEHLE_ARM64_DOCUMENTS", documents);
+        let mut session = Arm64Session::boot_app(std::path::Path::new(&bundle)).expect("boot game");
+        session.run_main().expect("run main");
+        advance(&mut session, 12.0);
+        let ui = current_ui(&mut session);
+        if ui_name(&session, ui, 32) == "fr2_upsell" {
+            click(&mut session, 94.0, 432.0);
+            advance(&mut session, 1.0);
+        }
+        click(&mut session, 37.0, 432.0);
+        advance(&mut session, 3.0);
+        click(&mut session, 70.0, 167.0);
+        advance(&mut session, 2.0);
+        println!(
+            "text probe: draws={} gray_contexts={} form={:?}",
+            session.text_draws,
+            session.gray_bitmap_contexts,
+            ui_name(&session, ui, 24)
+        );
+        let _ = session.gles.save_png("/tmp/fr_frames/text-probe.png");
     }
 
     /// Diagnostic: reach the first Fieldrunners game and drive the real tower
@@ -4751,19 +6655,37 @@ mod game_tests {
             road.len(),
             &road[..road.len().min(8)]
         );
+        // The enemy's path nodes are the centre line of a road that is several
+        // tiles wide, so the tiles right next to the centre line are still
+        // road. Offer the tiles at distance 2, 3 and 1 (in that order, because
+        // the game's own `isValidBuildLocation:` rejects the distance-1 ring on
+        // this map) and let the game decide which of them it accepts.
         let mut candidates: Vec<(u64, u64)> = Vec::new();
-        for (x, y) in road.iter().copied() {
-            for (dx, dy) in [(0i64, -1i64), (0, 1), (-1, 0), (1, 0)] {
-                let (nx, ny) = (x as i64 + dx, y as i64 + dy);
-                if nx < min_x || nx > max_x || ny < min_y || ny > max_y {
-                    continue;
+        for distance in [2i64, 3, 1] {
+            let mut ring: Vec<(u64, u64)> = Vec::new();
+            for (x, y) in road.iter().copied() {
+                for (dx, dy) in [
+                    (0i64, -distance),
+                    (0, distance),
+                    (-distance, 0),
+                    (distance, 0),
+                ] {
+                    let (nx, ny) = (x as i64 + dx, y as i64 + dy);
+                    if nx < min_x || nx > max_x || ny < min_y || ny > max_y {
+                        continue;
+                    }
+                    let tile = (nx as u64, ny as u64);
+                    if road.contains(&tile) || candidates.contains(&tile) || ring.contains(&tile) {
+                        continue;
+                    }
+                    ring.push(tile);
                 }
-                let tile = (nx as u64, ny as u64);
-                if road.contains(&tile) || candidates.contains(&tile) {
-                    continue;
-                }
-                candidates.push(tile);
             }
+            // Order each ring from the spawn end of the road towards the goal,
+            // so the first candidate is one the first wave actually walks
+            // past while it is still inside the tower's attack radius.
+            ring.sort_by_key(|(x, y)| (*y, *x));
+            candidates.extend(ring);
         }
         candidates
     }
@@ -4877,6 +6799,158 @@ mod game_tests {
             .save_png("/tmp/fr_frames/title-probe-after-play.png");
     }
 
+    /// Diagnostic only: walk one drop through the game's own handlers after
+    /// the first wave has started, printing the HUD state that
+    /// `-[GameHudForm touchesEnded:withEvent:]` checks before it builds.
+    #[test]
+    #[ignore = "requires POMEHLE_ARM64_APP_BUNDLE and a macOS build"]
+    fn arm64_fieldrunners_drop_probe() {
+        let (mut session, hud, map, player) =
+            boot_to_first_game("/tmp/pomehle-arm64-drop-probe-docs");
+        // Same prelude as the strict placement test, before the first wave.
+        let resources_before = guest_int(&mut session, player, "_resources");
+        let towers_before = guest_towers(&mut session, map);
+        println!("[drop] pre-wave: resources={resources_before} towers={towers_before:?}");
+        let enemy_list = guest_int(&mut session, map, "_enemyList");
+        for _ in 0..600 {
+            advance(&mut session, 0.1);
+            if guest_count(&mut session, enemy_list) > 0 {
+                break;
+            }
+        }
+        let across = guest_int(&mut session, map, "_tilesAcross").max(1);
+        println!(
+            "[drop] enemies={} resources={}",
+            guest_count(&mut session, enemy_list),
+            guest_int(&mut session, player, "_resources")
+        );
+
+        // Read the game's own verdict without spending anything: drag the
+        // cursor to the tile, read `_isValidBuildLocation`, then park the
+        // cursor on the road and release so the game refuses the drop and
+        // cleans the cursor up again.
+        let road_view = tile_to_view(&mut session, map, (10, 8));
+        let mut probe = |session: &mut Arm64Session, label: &str, tile: (u64, u64)| {
+            let target = tile_to_view(session, map, tile);
+            session
+                .dispatch_touch(TouchPhase::Down, (291.0, 288.0))
+                .expect("press");
+            advance(session, 0.1);
+            session
+                .dispatch_touch(TouchPhase::Move, target)
+                .expect("move");
+            advance(session, 0.1);
+            let cursor = read_u64(&session.mem, hud + 168).unwrap_or(0);
+            let index = if cursor != 0 {
+                guest_int(session, cursor, "_tileGridIndex")
+            } else {
+                u64::MAX
+            };
+            let valid = session.mem.read_u8(hud + 494).unwrap_or(0);
+            println!(
+                "[drop] {label}: tile={tile:?} view={target:?} cursor={cursor:#x} \
+                 tile_from_index=({}, {}) valid={valid} resources={}",
+                index % across,
+                index / across,
+                guest_int(session, player, "_resources")
+            );
+            session
+                .dispatch_touch(TouchPhase::Move, road_view)
+                .expect("park");
+            advance(session, 0.1);
+            session
+                .dispatch_touch(TouchPhase::Up, road_view)
+                .expect("release");
+            advance(session, 0.3);
+        };
+
+        probe(&mut session, "baseline", (21, 6));
+        let towers = guest_towers(&mut session, map);
+        println!("[drop] after guest_towers: {towers:?}");
+        probe(&mut session, "after-guest_towers", (21, 6));
+        let road = guest_road(&mut session, map, enemy_list);
+        let candidates = tiles_next_to_road(&mut session, map, &road);
+        println!("[drop] after road helpers: {} candidates", candidates.len());
+        probe(&mut session, "after-road-helpers", (21, 6));
+        probe(&mut session, "repeat", (21, 6));
+    }
+
+    /// Diagnostic only: which view coordinates does the game's own build
+    /// cursor accept? Presses the first tower button, walks a grid of view
+    /// positions through `touchesMoved:` and reads back the tile the game
+    /// computed plus its own validity flag. Nothing in the emulator reads this.
+    #[test]
+    #[ignore = "requires POMEHLE_ARM64_APP_BUNDLE and a macOS build"]
+    fn arm64_fieldrunners_build_scan_probe() {
+        let (mut session, hud, map, player) =
+            boot_to_first_game("/tmp/pomehle-arm64-build-scan-docs");
+        let across = guest_int(&mut session, map, "_tilesAcross").max(1);
+        let down = guest_int(&mut session, map, "_tilesDown").max(1);
+        let bounds = guest_build_bounds(&mut session, map);
+        let tile_width = guest_int(&mut session, map, "_tileWidth");
+        let tile_height = guest_int(&mut session, map, "_tileHeight");
+        println!(
+            "[scan] grid {across}x{down} bounds={bounds:?} tile={tile_width}x{tile_height} \
+             resources={}",
+            guest_int(&mut session, player, "_resources")
+        );
+
+        session
+            .dispatch_touch(TouchPhase::Down, (291.0, 288.0))
+            .expect("press tower button");
+        advance(&mut session, 0.1);
+
+        let mut valid: Vec<(i64, i64, u64, (u64, u64))> = Vec::new();
+        for y in (20..=300).step_by(20) {
+            for x in (20..=460).step_by(20) {
+                session
+                    .dispatch_touch(TouchPhase::Move, (x as f64, y as f64))
+                    .expect("move");
+                advance(&mut session, 0.05);
+                // `_towerCursor` is ivar 168 and `_isValidBuildLocation` is
+                // ivar 494 of GameHudForm in this build.
+                let cursor = read_u64(&session.mem, hud + 168).unwrap_or(0);
+                let index = if cursor != 0 {
+                    guest_int(&mut session, cursor, "_tileGridIndex")
+                } else {
+                    u64::MAX
+                };
+                let is_valid = session.mem.read_u8(hud + 494).unwrap_or(0);
+                let tile = (index % across, index / across);
+                println!(
+                    "[scan] view=({x},{y}) cursor={cursor:#x} index={index} tile={tile:?} valid={is_valid}"
+                );
+                if is_valid != 0 {
+                    valid.push((x, y, index, tile));
+                }
+            }
+        }
+        println!("[scan] valid drops: {}", valid.len());
+        for entry in valid.iter().take(24) {
+            println!("[scan]   {entry:?}");
+        }
+
+        let release = valid
+            .first()
+            .map(|(x, y, _, _)| (*x as f64, *y as f64))
+            .unwrap_or((240.0, 160.0));
+        // The cursor and the game's validity flag follow the last move, so the
+        // release has to be preceded by a move to the same point.
+        session
+            .dispatch_touch(TouchPhase::Move, release)
+            .expect("move to release point");
+        advance(&mut session, 0.1);
+        session
+            .dispatch_touch(TouchPhase::Up, release)
+            .expect("release");
+        advance(&mut session, 0.5);
+        println!(
+            "[scan] after release at {release:?}: towers={:?} resources={}",
+            guest_towers(&mut session, map),
+            guest_int(&mut session, player, "_resources")
+        );
+    }
+
     /// Diagnostic only: what does the first wave actually do once an enemy is
     /// on the map? Prints the game's own path, its waypoints and the enemy's
     /// progress while the game runs on its own timers. Nothing in the emulator
@@ -4971,7 +7045,7 @@ mod game_tests {
     #[test]
     #[ignore = "requires POMEHLE_ARM64_APP_BUNDLE and a macOS build"]
     fn arm64_fieldrunners_strict_tower_placement() {
-        let (mut session, _hud, map, player) =
+        let (mut session, hud, map, player) =
             boot_to_first_game("/tmp/pomehle-arm64-tower-placement-docs");
         let tower_button = (291.0f64, 288.0f64);
         let resources_before = guest_int(&mut session, player, "_resources");
@@ -5016,13 +7090,17 @@ mod game_tests {
         let mut placed = None;
         for tile in candidates {
             let target = tile_to_view(&mut session, map, tile);
-            drag(&mut session, tower_button, target);
+            let (valid, cursor_index, cursor) =
+                drag_reported(&mut session, hud, map, tower_button, target);
             let towers = guest_towers(&mut session, map);
             if !towers.is_empty() {
                 placed = Some((tile, target, towers));
                 break;
             }
-            println!("drop at tile {tile:?} view {target:?} was refused by the game");
+            println!(
+                "drop at tile {tile:?} view {target:?} was refused by the game \
+                 (cursor={cursor:#x} cursorIndex={cursor_index} isValidBuildLocation={valid})"
+            );
         }
         let Some((tile, target, towers)) = placed else {
             let _ = session
@@ -5067,36 +7145,95 @@ mod game_tests {
 
         // Let the game run on its own timers: the wave has to keep walking the
         // road and the tower that was just placed has to shoot at it.
-        let projectile_list = read_u64(&session.mem, map + 88).unwrap_or(0); // _projectileList
+        // `_projectileList` has no accessor on Map, so it is read from the
+        // ivar slot the disassembly uses. It is re-read every step because the
+        // map may replace the array once the first wave starts.
+        let mut projectile_list = read_u64(&session.mem, map + 88).unwrap_or(0);
+        let lives_before = guest_int(&mut session, player, "_health");
         let mut enemy_advanced = false;
         let mut tower_fired = false;
         let mut first_position: Option<(u64, f64)> = None;
         let mut first_health: Option<f32> = None;
         let mut lowest_health = f32::MAX;
-        for step in 0..400 {
+        // Every enemy is tracked by identity: a dead enemy is removed from
+        // `_enemyList` and its slot is reused by the next spawn, so reading
+        // index 0 would mix two different units together.
+        let mut seen_health: std::collections::HashMap<u64, f32> = std::collections::HashMap::new();
+        let mut damage_events = 0usize;
+        let mut last_projectiles = 0u64;
+        for step in 0..600 {
             advance(&mut session, 0.1);
             let enemies = guest_count(&mut session, enemy_list);
-            if enemies > 0 {
-                let enemy = guest_object_at(&mut session, enemy_list, 0);
-                // The enemy reports where it is on its own path: the node it
-                // is walking towards and how far along the current leg it is.
-                let position = (
-                    guest_int(&mut session, enemy, "_currentPathNode"),
-                    guest_double(&mut session, enemy, "_pathProgress"),
-                );
-                match first_position {
-                    None => first_position = Some(position),
-                    Some(first) if first != position => enemy_advanced = true,
-                    _ => {}
+            for index in 0..enemies {
+                let enemy = guest_object_at(&mut session, enemy_list, index);
+                if index == 0 {
+                    // The enemy reports where it is on its own path: the node
+                    // it is walking towards and how far along the current leg
+                    // it is.
+                    let position = (
+                        guest_int(&mut session, enemy, "_currentPathNode"),
+                        guest_double(&mut session, enemy, "_pathProgress"),
+                    );
+                    match first_position {
+                        None => first_position = Some(position),
+                        Some(first) if first != position => enemy_advanced = true,
+                        _ => {}
+                    }
                 }
                 let health = guest_float(&mut session, enemy, "_health");
                 if first_health.is_none() {
                     first_health = Some(health);
                 }
                 lowest_health = lowest_health.min(health);
+                match seen_health.get(&enemy).copied() {
+                    Some(previous) if health < previous => {
+                        damage_events += 1;
+                        if damage_events <= 12 {
+                            println!(
+                                "[damage] t={:.1} enemy={enemy:#x} health {previous:.3} -> {health:.3}",
+                                step as f64 * 0.1
+                            );
+                        }
+                    }
+                    _ => {}
+                }
+                seen_health.insert(enemy, health);
             }
-            if guest_count(&mut session, projectile_list) > 0 {
+            projectile_list = read_u64(&session.mem, map + 88).unwrap_or(0);
+            let projectiles = guest_count(&mut session, projectile_list);
+            if projectiles != last_projectiles {
+                println!(
+                    "[projectile] t={:.1} {last_projectiles} -> {projectiles}",
+                    step as f64 * 0.1
+                );
+                last_projectiles = projectiles;
+            }
+            if projectiles > 0 {
                 tower_fired = true;
+            }
+            if step % 20 == 0 {
+                let tower_list = guest_int(&mut session, map, "_towerList");
+                let tower = guest_object_at(&mut session, tower_list, 0);
+                let in_range = guest_int(&mut session, tower, "_enemiesWithinAttackRange");
+                let target = guest_int(&mut session, tower, "_target");
+                let tech = guest_int(&mut session, tower, "_techLevel");
+                println!(
+                    "[wave] t={:.1} enemies={} projectiles={} inRange={} target={target:#x} \
+                     reload={:.3} radius={:.1} minRadius={:.1} lock={} \
+                     angle={:.1} fov={:.1} turn={:.1} lives={} damage={damage_events}",
+                    step as f64 * 0.1,
+                    guest_count(&mut session, enemy_list),
+                    guest_count(&mut session, projectile_list),
+                    guest_count(&mut session, in_range),
+                    guest_float(&mut session, tower, "_reloadTimer"),
+                    guest_float(&mut session, tech, "_attackRadius"),
+                    guest_float(&mut session, tech, "_minAttackRadius"),
+                    guest_int(&mut session, tech, "_lockAttackDirections"),
+                    guest_float(&mut session, tower, "_orientationAngle"),
+                    guest_float(&mut session, tech, "_fieldOfView"),
+                    guest_float(&mut session, tech, "_turnSpeed"),
+                    guest_int(&mut session, player, "_health"),
+                );
             }
             if enemy_advanced && tower_fired {
                 println!("wave check satisfied after {:.1}s", step as f64 * 0.1);
@@ -5108,10 +7245,20 @@ mod game_tests {
             "no enemy moved along the road (path node/progress never changed, first {:?})",
             first_position
         );
+        let lives_after = guest_int(&mut session, player, "_health");
+        println!(
+            "wave summary: damage_events={damage_events} projectiles_seen={tower_fired} \
+             lives {lives_before} -> {lives_after} lowest health {lowest_health:?}"
+        );
+        assert_eq!(
+            lives_after, lives_before,
+            "the player lost lives, so the health drop was an enemy reaching the goal"
+        );
         assert!(
-            tower_fired,
-            "the placed tower never fired a projectile (lowest enemy health {:?}, first {:?})",
-            lowest_health, first_health
+            damage_events > 0,
+            "the placed tower never damaged an enemy (lowest enemy health {:?}, first {:?})",
+            lowest_health,
+            first_health
         );
         let _ = session.gles.save_png("/tmp/fr_frames/tower-placed.png");
     }
@@ -5154,7 +7301,7 @@ mod game_tests {
         let mut placed = None;
         for tile in candidates {
             let target = tile_to_view(&mut session, map, tile);
-            drag(&mut session, tower_button, target);
+            drag_reported(&mut session, hud, map, tower_button, target);
             let towers = guest_towers(&mut session, map);
             if !towers.is_empty() {
                 placed = Some((tile, target));
@@ -5166,6 +7313,7 @@ mod game_tests {
         };
         let towers_after_place = guest_towers(&mut session, map);
         let resources_after_place = guest_int(&mut session, player, "_resources");
+        let cost = guest_tower_cost(&mut session, map);
         println!(
             "first tower at tile {tile:?} view {target:?}: towers={towers_after_place:?} resources {resources_before} -> {resources_after_place}"
         );
@@ -5175,35 +7323,98 @@ mod game_tests {
             "the legal drop did not place one tower"
         );
 
-        let (min_x, max_x, min_y, max_y) = guest_build_bounds(&mut session, map);
-        let road_tile = road
-            .iter()
-            .copied()
-            .find(|(x, y)| {
-                let (x, y) = (*x as i64, *y as i64);
-                x >= min_x && x <= max_x && y >= min_y && y <= max_y
-            })
-            .expect("no road tile inside the build bounds");
-        let road_view = tile_to_view(&mut session, map, road_tile);
+        // Occupied tile: the game already has a tower there.
+        let (_valid, _cursor_index, _cursor) =
+            drag_reported(&mut session, hud, map, tower_button, target);
+        let valid = read_u64(&session.mem, hud + 494).unwrap_or(0) & 0xff;
+        let towers = guest_towers(&mut session, map);
+        let resources = guest_int(&mut session, player, "_resources");
+        println!(
+            "reject occupied tile {tile:?} view {target:?}: valid={valid} \
+             towers={towers:?} resources={resources}"
+        );
+        assert_eq!(
+            valid, 0,
+            "the game did not report the occupied tile as invalid"
+        );
+        assert_eq!(
+            towers, towers_after_place,
+            "dropping on an occupied tile added a tower"
+        );
+        assert!(
+            resources >= resources_after_place,
+            "dropping on an occupied tile spent resources ({} -> {})",
+            resources_after_place,
+            resources
+        );
 
-        for (label, drop_tile, drop_view) in
-            [("occupied", tile, target), ("road", road_tile, road_view)]
-        {
-            drag(&mut session, tower_button, drop_view);
-            let valid = read_u64(&session.mem, hud + 494).unwrap_or(0) & 0xff;
-            let towers = guest_towers(&mut session, map);
-            let resources = guest_int(&mut session, player, "_resources");
-            println!(
-                "reject {label} tile {drop_tile:?} view {drop_view:?}: valid={valid} towers={towers:?} resources={resources}"
-            );
-            assert_eq!(
-                towers, towers_after_place,
-                "dropping on an {label} tile added a tower"
-            );
-            assert_eq!(
-                resources, resources_after_place,
-                "dropping on an {label} tile spent resources"
-            );
+        // Road: the enemy's path nodes are only the centre line and the map
+        // accepted a tower on one of them, so offer the centre line and the
+        // two rings next to it and let the game say which of them is road.
+        let (min_x, max_x, min_y, max_y) = guest_build_bounds(&mut session, map);
+        let mut road_candidates: Vec<((u64, u64), (f64, f64))> = Vec::new();
+        for (x, y) in road.iter().copied() {
+            for dy in [-1i64, 0, 1] {
+                let (nx, ny) = (x as i64, y as i64 + dy);
+                if nx < min_x || nx > max_x || ny < min_y || ny > max_y {
+                    continue;
+                }
+                let candidate = (nx as u64, ny as u64);
+                if candidate == tile || road_candidates.iter().any(|(t, _)| *t == candidate) {
+                    continue;
+                }
+                let view = tile_to_view(&mut session, map, candidate);
+                road_candidates.push((candidate, view));
+            }
+        }
+        assert!(
+            !road_candidates.is_empty(),
+            "no road tile inside the build bounds to drop on"
+        );
+
+        let refused = drag_until_refused(&mut session, hud, map, tower_button, &road_candidates);
+        let towers = guest_towers(&mut session, map);
+        let resources = guest_int(&mut session, player, "_resources");
+        let spent = resources_after_place as i64 - resources as i64;
+        println!(
+            "reject road: refused={refused:?} towers={towers:?} resources={resources} \
+             spent={spent} cost={cost} (offered {} road tiles)",
+            road_candidates.len()
+        );
+        // Grasslands' road is wide enough that one tower on it still leaves a
+        // path, so `isValidBuildLocation:` accepts it and the enemy path
+        // reroutes. What must never happen is a half-refusal: either the game
+        // says no and nothing changes, or it says yes and charges the tower's
+        // own cost. The hard "refused and not charged" assertion is the
+        // occupied tile above.
+        // The wave is live here, so kill rewards can raise `_resources` while
+        // the drag is in flight; that is why the exact `15 -> 10` charge is
+        // asserted in `arm64_fieldrunners_strict_tower_placement` instead.
+        // Here: a refusal must leave the tower list untouched and must not
+        // spend anything, and an acceptance must add exactly one tower and
+        // never charge more than one tower's cost.
+        match refused {
+            Some(_) => {
+                assert_eq!(
+                    towers, towers_after_place,
+                    "the game refused a road tile but still added a tower"
+                );
+                assert!(
+                    spent <= 0,
+                    "the game refused a road tile but still spent {spent}"
+                );
+            }
+            None => {
+                assert_eq!(
+                    towers.len(),
+                    towers_after_place.len() + 1,
+                    "the game accepted a road tile without adding exactly one tower"
+                );
+                assert!(
+                    spent <= cost as i64,
+                    "the accepted road tower was charged {spent}, more than its cost {cost}"
+                );
+            }
         }
     }
 

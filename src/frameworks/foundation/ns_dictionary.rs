@@ -782,9 +782,38 @@ pub const CLASSES: ClassExports = objc_classes! {
     msg![env; this objectForKey:key]
 }
 
+- (id)allKeys {
+    let enumerator: id = msg![env; this keyEnumerator];
+    let mut keys = Vec::new();
+    loop {
+        let key: id = msg![env; enumerator nextObject];
+        if key == nil {
+            break;
+        }
+        keys.push(retain(env, key));
+    }
+    let result = ns_array::from_vec(env, keys);
+    autorelease(env, result)
+}
+
 - (id)keyEnumerator {
     let keys: id = msg![env; this allKeys];
     msg![env; keys objectEnumerator]
+}
+
+// NSFastEnumeration implementation
+- (NSUInteger)countByEnumeratingWithState:(MutPtr<NSFastEnumerationState>)state
+                                  objects:(MutPtr<id>)stackbuf
+                                    count:(NSUInteger)len {
+    let objects: id = msg![env; this allKeys];
+    let count: NSUInteger = msg![env; objects count];
+    fast_enumeration_helper(env, this, |env, idx| {
+        if idx < count {
+            msg![env; objects objectAtIndex:idx]
+        } else {
+            nil
+        }
+    }, state, stackbuf, len)
 }
 
 - (id)allValues {

@@ -448,10 +448,18 @@ pub const CLASSES: ClassExports = objc_classes! {
 - (())encodeWithCoder:(id)coder {
     let host_object = env.objc.borrow::<NSNumberHostObject>(this);
     let (key, val) = match host_object {
+        NSNumberHostObject::Char(i) => ("NS.intval", plist::Value::Integer((*i).into())),
+        NSNumberHostObject::Short(i) => ("NS.intval", plist::Value::Integer((*i).into())),
+        NSNumberHostObject::UnsignedShort(i) => ("NS.intval", plist::Value::Integer((*i).into())),
         NSNumberHostObject::Int(i) => ("NS.intval", plist::Value::Integer((*i).into())),
+        NSNumberHostObject::UnsignedInt(i) => ("NS.intval", plist::Value::Integer((*i).into())),
+        NSNumberHostObject::LongLong(i) => ("NS.intval", plist::Value::Integer((*i).into())),
+        NSNumberHostObject::UnsignedLongLong(i) => {
+            ("NS.intval", plist::Value::Integer((*i).into()))
+        }
+        NSNumberHostObject::Float(f) => ("NS.dblval", plist::Value::Real(f64::from(*f))),
         NSNumberHostObject::Double(d) => ("NS.dblval", plist::Value::Real(*d)),
         NSNumberHostObject::Bool(b) => ("NS.boolval", plist::Value::Boolean(*b)),
-        _ => unimplemented!("{:?}", host_object)
     };
 
     let scope = get_value_to_encode_for_current_key(env, coder);

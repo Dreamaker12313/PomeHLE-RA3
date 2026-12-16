@@ -1,0 +1,1031 @@
+warning: PomeHLE_version@0.3.0: Cargo.toml version (v0.3.0) is not a prefix of `git describe` version (v1.4.0-20-g362d4502)!
+warning: unreachable statement
+    --> src/arm64_session.rs:3604:9
+     |
+3603 |         return;
+     |         ------ any code following this expression is unreachable
+3604 |         println!("trace timer: {:?}", session.last_timer_fire());
+     |         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ unreachable statement
+     |
+     = note: `#[warn(unreachable_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: variable does not need to be mutable
+    --> src/arm64_session.rs:5240:13
+     |
+5240 |         let mut probe = |session: &mut Arm64Session, label: &str, tile: (u64, u64)| {
+     |             ----^^^^^
+     |             |
+     |             help: remove this `mut`
+     |
+     = note: `#[warn(unused_mut)]` (part of `#[warn(unused)]`) on by default
+
+warning: value assigned to `projectile_list` is never read
+    --> src/arm64_session.rs:5558:35
+     |
+5558 |         let mut projectile_list = read_u64(&session.mem, map + 88).unwrap_or(0);
+     |                                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ this value is reassigned later and never used
+...
+5609 |             projectile_list = read_u64(&session.mem, map + 88).unwrap_or(0);
+     |             --------------------------------------------------------------- `projectile_list` is overwritten here before the previous value is read
+     |
+     = note: `#[warn(unused_assignments)]` (part of `#[warn(unused)]`) on by default
+
+warning: `PomeHLE` (lib test) generated 3 warnings (run `cargo fix --lib -p PomeHLE --tests` to apply 1 suggestion)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.06s
+     Running unittests src/lib.rs (target/debug/deps/PomeHLE-c0b0ce2013f1931f)
+
+running 1 test
+PomeHLE::objc64: Using stub class UIActionSheet (all messages return nil)
+PomeHLE::objc64: Using stub class UIActivityIndicatorView (all messages return nil)
+PomeHLE::objc64: Using stub class UIAlertView (all messages return nil)
+PomeHLE::objc64: Using stub class UIBarButtonItem (all messages return nil)
+PomeHLE::objc64: Using stub class UIBezierPath (all messages return nil)
+PomeHLE::objc64: Using stub class UIButton (all messages return nil)
+PomeHLE::objc64: Using stub class UIColor (all messages return nil)
+PomeHLE::objc64: Using stub class UIControl (all messages return nil)
+PomeHLE::objc64: Using stub class UIDocumentInteractionController (all messages return nil)
+PomeHLE::objc64: Using stub class UIImagePickerController (all messages return nil)
+PomeHLE::objc64: Using stub class UIImageView (all messages return nil)
+PomeHLE::objc64: Using stub class UILabel (all messages return nil)
+PomeHLE::objc64: Using stub class UIMenuController (all messages return nil)
+PomeHLE::objc64: Using stub class UIPanGestureRecognizer (all messages return nil)
+PomeHLE::objc64: Using stub class UIPasteboard (all messages return nil)
+PomeHLE::objc64: Using stub class UIPinchGestureRecognizer (all messages return nil)
+PomeHLE::objc64: Using stub class UIRefreshControl (all messages return nil)
+PomeHLE::objc64: Using stub class UIScrollView (all messages return nil)
+PomeHLE::objc64: Using stub class UISegmentedControl (all messages return nil)
+PomeHLE::objc64: Using stub class UISwitch (all messages return nil)
+PomeHLE::objc64: Using stub class UITabBarController (all messages return nil)
+PomeHLE::objc64: Using stub class UITableView (all messages return nil)
+PomeHLE::objc64: Using stub class UITableViewCell (all messages return nil)
+PomeHLE::objc64: Using stub class UITableViewController (all messages return nil)
+PomeHLE::objc64: Using stub class UITapGestureRecognizer (all messages return nil)
+PomeHLE::objc64: Using stub class UITextField (all messages return nil)
+PomeHLE::objc64: Using stub class UITextView (all messages return nil)
+PomeHLE::objc64: Using stub class UIWebView (all messages return nil)
+PomeHLE::objc64: Using stub class PHAsset (all messages return nil)
+PomeHLE::objc64: Using stub class PHFetchOptions (all messages return nil)
+PomeHLE::objc64: Using stub class PHImageManager (all messages return nil)
+PomeHLE::objc64: Using stub class PHImageRequestOptions (all messages return nil)
+PomeHLE::objc64: Using stub class PHPhotoLibrary (all messages return nil)
+PomeHLE::objc64: Using stub class ALAssetsFilter (all messages return nil)
+PomeHLE::objc64: Using stub class ALAssetsLibrary (all messages return nil)
+PomeHLE::objc64: Using stub class QLPreviewController (all messages return nil)
+PomeHLE::objc64: Using stub class MPMusicPlayerController (all messages return nil)
+PomeHLE::objc64: Using stub class NSAssertionHandler (all messages return nil)
+PomeHLE::objc64: Using stub class NSAttributedString (all messages return nil)
+PomeHLE::objc64: Using stub class NSDataDetector (all messages return nil)
+PomeHLE::objc64: Using stub class NSDateFormatter (all messages return nil)
+PomeHLE::objc64: Using stub class NSDecimalNumber (all messages return nil)
+PomeHLE::objc64: Using stub class NSFileHandle (all messages return nil)
+PomeHLE::objc64: Using stub class NSHTTPCookie (all messages return nil)
+PomeHLE::objc64: Using stub class NSHTTPCookieStorage (all messages return nil)
+PomeHLE::objc64: Using stub class NSHTTPURLResponse (all messages return nil)
+PomeHLE::objc64: Using stub class NSIndexPath (all messages return nil)
+PomeHLE::objc64: Using stub class NSJSONSerialization (all messages return nil)
+PomeHLE::objc64: Using stub class NSMutableAttributedString (all messages return nil)
+PomeHLE::objc64: Using stub class NSMutableCharacterSet (all messages return nil)
+PomeHLE::objc64: Using stub class NSMutableString (all messages return nil)
+PomeHLE::objc64: Using stub class NSMutableURLRequest (all messages return nil)
+PomeHLE::objc64: Using stub class NSNumberFormatter (all messages return nil)
+PomeHLE::objc64: Using stub class NSOperation (all messages return nil)
+PomeHLE::objc64: Using stub class NSOperationQueue (all messages return nil)
+PomeHLE::objc64: Using stub class NSPredicate (all messages return nil)
+PomeHLE::objc64: Using stub class NSProcessInfo (all messages return nil)
+PomeHLE::objc64: Using stub class NSPropertyListSerialization (all messages return nil)
+PomeHLE::objc64: Using stub class NSProxy (all messages return nil)
+PomeHLE::objc64: Using stub class NSRecursiveLock (all messages return nil)
+PomeHLE::objc64: Using stub class NSRegularExpression (all messages return nil)
+PomeHLE::objc64: Using stub class NSSortDescriptor (all messages return nil)
+PomeHLE::objc64: Using stub class NSTextCheckingResult (all messages return nil)
+PomeHLE::objc64: Using stub class NSURLConnection (all messages return nil)
+PomeHLE::objc64: Using stub class NSURLCredential (all messages return nil)
+PomeHLE::objc64: Using stub class NSURLCredentialStorage (all messages return nil)
+PomeHLE::objc64: Using stub class NSURLProtectionSpace (all messages return nil)
+PomeHLE::objc64: Using stub class NSURLRequest (all messages return nil)
+PomeHLE::objc64: Using stub class NSURLResponse (all messages return nil)
+PomeHLE::objc64: Using stub class NSURLSession (all messages return nil)
+PomeHLE::objc64: Using stub class NSURLSessionConfiguration (all messages return nil)
+PomeHLE::objc64: Using stub class NSUUID (all messages return nil)
+PomeHLE::objc64: Using stub class NSValue (all messages return nil)
+PomeHLE::objc64: Using stub class NSXMLParser (all messages return nil)
+PomeHLE::objc64: Using stub class CAGradientLayer (all messages return nil)
+PomeHLE::objc64: Using stub class CALayer (all messages return nil)
+PomeHLE::objc64: Using stub class CAMediaTimingFunction (all messages return nil)
+PomeHLE::objc64: Using stub class CAShapeLayer (all messages return nil)
+PomeHLE::objc64: Using stub class CATransaction (all messages return nil)
+PomeHLE::objc64: Using stub class MKAnnotationView (all messages return nil)
+PomeHLE::objc64: Using stub class CLLocation (all messages return nil)
+PomeHLE::objc64: Using stub class CLLocationManager (all messages return nil)
+PomeHLE::objc64: Using stub class SKPayment (all messages return nil)
+PomeHLE::objc64: Using stub class SKPaymentQueue (all messages return nil)
+PomeHLE::objc64: Using stub class SKPaymentTransaction (all messages return nil)
+PomeHLE::objc64: Using stub class SKProductsRequest (all messages return nil)
+PomeHLE::objc64: Using stub class GKAchievement (all messages return nil)
+PomeHLE::objc64: Using stub class GKAchievementDescription (all messages return nil)
+PomeHLE::objc64: Using stub class GKLeaderboard (all messages return nil)
+PomeHLE::objc64: Using stub class GKLocalPlayer (all messages return nil)
+PomeHLE::objc64: Using stub class GKPlayer (all messages return nil)
+PomeHLE::objc64: Using stub class GKScore (all messages return nil)
+PomeHLE::objc64: Using stub class NSCalendar (all messages return nil)
+PomeHLE::objc64: Using stub class NSException (all messages return nil)
+PomeHLE::objc64: Using stub class NSInputStream (all messages return nil)
+PomeHLE::objc64: Using stub class NSOutputStream (all messages return nil)
+PomeHLE::objc64: Using stub class NSRunLoop (all messages return nil)
+PomeHLE::objc64: Using stub class NSTimeZone (all messages return nil)
+PomeHLE::objc64: NSBundle pathForResource: "title_screen_wide" ofType: "form" -> /tmp/fr_inspect/Payload/Fieldrunners.app/title_screen_wide.form
+PomeHLE::objc64: CXMLDocument parsed 11 nodes
+initTextureFromFile: file=0x600003510 name="title_screen_wide.png"
+PomeHLE::objc64: UIImage imageWithContentsOfFile: /tmp/pomehle-arm64-visible-map-docs/CachedTextures/title_screen_wide.png failed
+PomeHLE::objc64: NSBundle pathForResource: "title_screen_wide" ofType: "png" -> /tmp/fr_inspect/Payload/Fieldrunners.app/title_screen_wide.png
+PomeHLE::objc64: UIImage imageWithContentsOfFile: /tmp/fr_inspect/Payload/Fieldrunners.app/title_screen_wide.png -> 2436x1125
+PomeHLE::objc64: UIImage CGImage receiver=0x600004020 class=Some("UIImage")
+PomeHLE::objc64: UIImage imageWithCGImage: source=0x600004030
+PomeHLE::arm64_session: performSelector:onThread: initWithData: receiver=0x100304328
+initTextureFromFile: file=0x600004930 name="title_frame.png"
+PomeHLE::objc64: UIImage imageWithContentsOfFile: /tmp/pomehle-arm64-visible-map-docs/CachedTextures/title_frame.png failed
+PomeHLE::objc64: NSBundle pathForResource: "title_frame" ofType: "png" -> /tmp/fr_inspect/Payload/Fieldrunners.app/title_frame.png
+PomeHLE::objc64: UIImage imageWithContentsOfFile: /tmp/fr_inspect/Payload/Fieldrunners.app/title_frame.png -> 1620x1080
+PomeHLE::objc64: UIImage CGImage receiver=0x600004e70 class=Some("UIImage")
+PomeHLE::objc64: UIImage imageWithCGImage: source=0x600004e80
+PomeHLE::arm64_session: performSelector:onThread: initWithData: receiver=0x100304328
+initTextureFromFile: file=0x6000058d0 name="title_screen_button01_selection.png"
+PomeHLE::objc64: UIImage imageWithContentsOfFile: /tmp/pomehle-arm64-visible-map-docs/CachedTextures/title_screen_button01_selection.png failed
+PomeHLE::objc64: NSBundle pathForResource: "title_screen_button01_selection" ofType: "png" -> /tmp/fr_inspect/Payload/Fieldrunners.app/title_screen_button01_selection.png
+PomeHLE::objc64: UIImage imageWithContentsOfFile: /tmp/fr_inspect/Payload/Fieldrunners.app/title_screen_button01_selection.png -> 128x64
+PomeHLE::objc64: UIImage CGImage receiver=0x600005ea0 class=Some("UIImage")
+PomeHLE::objc64: UIImage imageWithCGImage: source=0x600005eb0
+PomeHLE::arm64_session: performSelector:onThread: initWithData: receiver=0x100304328
+initTextureFromFile: file=0x600006900 name="title_screen_button02_selection.png"
+PomeHLE::objc64: UIImage imageWithContentsOfFile: /tmp/pomehle-arm64-visible-map-docs/CachedTextures/title_screen_button02_selection.png failed
+PomeHLE::objc64: NSBundle pathForResource: "title_screen_button02_selection" ofType: "png" -> /tmp/fr_inspect/Payload/Fieldrunners.app/title_screen_button02_selection.png
+PomeHLE::objc64: UIImage imageWithContentsOfFile: /tmp/fr_inspect/Payload/Fieldrunners.app/title_screen_button02_selection.png -> 128x64
+PomeHLE::objc64: UIImage CGImage receiver=0x600006ed0 class=Some("UIImage")
+PomeHLE::objc64: UIImage imageWithCGImage: source=0x600006ee0
+PomeHLE::arm64_session: performSelector:onThread: initWithData: receiver=0x100304328
+initTextureFromFile: file=0x600007930 name="title_screen_button03_selection.png"
+PomeHLE::objc64: UIImage imageWithContentsOfFile: /tmp/pomehle-arm64-visible-map-docs/CachedTextures/title_screen_button03_selection.png failed
+PomeHLE::objc64: NSBundle pathForResource: "title_screen_button03_selection" ofType: "png" -> /tmp/fr_inspect/Payload/Fieldrunners.app/title_screen_button03_selection.png
+PomeHLE::objc64: UIImage imageWithContentsOfFile: /tmp/fr_inspect/Payload/Fieldrunners.app/title_screen_button03_selection.png -> 128x64
+PomeHLE::objc64: UIImage CGImage receiver=0x600007f00 class=Some("UIImage")
+PomeHLE::objc64: UIImage imageWithCGImage: source=0x600007f10
+PomeHLE::arm64_session: performSelector:onThread: initWithData: receiver=0x100304328
+initTextureFromFile: file=0x600008960 name="title_screen_button04_selection.png"
+PomeHLE::objc64: UIImage imageWithContentsOfFile: /tmp/pomehle-arm64-visible-map-docs/CachedTextures/title_screen_button04_selection.png failed
+PomeHLE::objc64: NSBundle pathForResource: "title_screen_button04_selection" ofType: "png" -> /tmp/fr_inspect/Payload/Fieldrunners.app/title_screen_button04_selection.png
+PomeHLE::objc64: UIImage imageWithContentsOfFile: /tmp/fr_inspect/Payload/Fieldrunners.app/title_screen_button04_selection.png -> 128x64
+PomeHLE::objc64: UIImage CGImage receiver=0x600008f30 class=Some("UIImage")
+PomeHLE::objc64: UIImage imageWithCGImage: source=0x600008f40
+PomeHLE::arm64_session: performSelector:onThread: initWithData: receiver=0x100304328
+initTextureFromFile: file=0x600009990 name="title_screen_button05_selection.png"
+PomeHLE::objc64: UIImage imageWithContentsOfFile: /tmp/pomehle-arm64-visible-map-docs/CachedTextures/title_screen_button05_selection.png failed
+PomeHLE::objc64: NSBundle pathForResource: "title_screen_button05_selection" ofType: "png" -> /tmp/fr_inspect/Payload/Fieldrunners.app/title_screen_button05_selection.png
+PomeHLE::objc64: UIImage imageWithContentsOfFile: /tmp/fr_inspect/Payload/Fieldrunners.app/title_screen_button05_selection.png -> 128x64
+PomeHLE::objc64: UIImage CGImage receiver=0x600009f60 class=Some("UIImage")
+PomeHLE::objc64: UIImage imageWithCGImage: source=0x600009f70
+PomeHLE::arm64_session: performSelector:onThread: initWithData: receiver=0x100304328
+initTextureFromFile: file=0x60000a9c0 name="button_selection_credits.png"
+PomeHLE::objc64: UIImage imageWithContentsOfFile: /tmp/pomehle-arm64-visible-map-docs/CachedTextures/button_selection_credits.png failed
+PomeHLE::objc64: NSBundle pathForResource: "button_selection_credits" ofType: "png" -> /tmp/fr_inspect/Payload/Fieldrunners.app/button_selection_credits.png
+PomeHLE::objc64: UIImage imageWithContentsOfFile: /tmp/fr_inspect/Payload/Fieldrunners.app/button_selection_credits.png -> 142x38
+PomeHLE::objc64: UIImage CGImage receiver=0x60000af60 class=Some("UIImage")
+PomeHLE::objc64: UIImage imageWithCGImage: source=0x60000af70
+PomeHLE::arm64_session: performSelector:onThread: initWithData: receiver=0x100304328
+initTextureFromFile: file=0x60000b110 name="disabled_resume.png"
+PomeHLE::objc64: UIImage imageWithContentsOfFile: /tmp/pomehle-arm64-visible-map-docs/CachedTextures/disabled_resume.png failed
+PomeHLE::objc64: NSBundle pathForResource: "disabled_resume" ofType: "png" -> /tmp/fr_inspect/Payload/Fieldrunners.app/disabled_resume.png
+PomeHLE::objc64: UIImage imageWithContentsOfFile: /tmp/fr_inspect/Payload/Fieldrunners.app/disabled_resume.png -> 168x89
+PomeHLE::objc64: UIImage CGImage receiver=0x60000b720 class=Some("UIImage")
+PomeHLE::objc64: UIImage imageWithCGImage: source=0x60000b730
+PomeHLE::arm64_session: performSelector:onThread: initWithData: receiver=0x100304328
+PomeHLE::objc64: NSBundle pathForResource: "theme" ofType: "m4a" -> /tmp/fr_inspect/Payload/Fieldrunners.app/theme.m4a
+PomeHLE::objc64: NSFileManager fileExistsAtPath: /tmp/pomehle-arm64-visible-map-docs/default.sav -> false
+PomeHLE::objc64: NSFileManager fileExistsAtPath: /tmp/pomehle-arm64-visible-map-docs/skip.dat -> false
+PomeHLE::objc64: NSFileManager fileExistsAtPath: /tmp/pomehle-arm64-visible-map-docs/upsell.dat -> false
+PomeHLE::objc64: NSBundle pathForResource: "fr2_upsell_wide" ofType: "form" -> /tmp/fr_inspect/Payload/Fieldrunners.app/fr2_upsell_wide.form
+PomeHLE::objc64: CXMLDocument parsed 5 nodes
+initTextureFromFile: file=0x60000bc60 name="FR2_purchase.png"
+PomeHLE::objc64: UIImage imageWithContentsOfFile: /tmp/pomehle-arm64-visible-map-docs/CachedTextures/FR2_purchase.png failed
+PomeHLE::objc64: NSBundle pathForResource: "FR2_purchase" ofType: "png" -> /tmp/fr_inspect/Payload/Fieldrunners.app/FR2_purchase.png
+PomeHLE::objc64: UIImage imageWithContentsOfFile: /tmp/fr_inspect/Payload/Fieldrunners.app/FR2_purchase.png -> 960x640
+PomeHLE::objc64: UIImage CGImage receiver=0x60000c750 class=Some("UIImage")
+PomeHLE::objc64: UIImage imageWithCGImage: source=0x60000c760
+PomeHLE::arm64_session: performSelector:onThread: initWithData: receiver=0x100304328
+initTextureFromFile: file=0x60000d230 name="title_screen_button05_selection.png"
+initTextureFromFile: file=0x60000df60 name="title_screen_button01_selection.png"
+PomeHLE::objc64: NSBundle pathForResource: "audio" ofType: "config" -> /tmp/fr_inspect/Payload/Fieldrunners.app/audio.config
+PomeHLE::objc64: CXMLDocument parsed 2 nodes
+PomeHLE::objc64: NSFileManager fileAttributesAtPath: /tmp/pomehle-arm64-visible-map-docs/default.sav size=0
+PomeHLE::objc64: NSFileManager fileExistsAtPath: /tmp/pomehle-arm64-visible-map-docs/default.sav -> false
+PomeHLE::objc64: NSFileManager fileExistsAtPath: /tmp/pomehle-arm64-visible-map-docs/FlurryFiles -> false
+PomeHLE::objc64: objc_msgSend: unrecognized selector -createDirectoryAtPath:withIntermediateDirectories:attributes:error: on 0x60000b8b0 (NSFileManager)
+PomeHLE::objc64: objc_msgSend: unrecognized selector -fileSystemRepresentation on 0x60001a080 (NSString)
+PomeHLE::objc64: NSFileManager fileExistsAtPath: /tmp/pomehle-arm64-visible-map-docs/FlurryFiles/.flurryPropertiesData-1292554645723069598_139.archive -> false
+PomeHLE::objc64: objc_msgSend: unrecognized selector -fileSystemRepresentation on 0x60001a1c0 (NSString)
+PomeHLE::objc64: NSFileManager fileExistsAtPath: /tmp/pomehle-arm64-visible-map-docs/FlurryFiles -> false
+PomeHLE::objc64: objc_msgSend: unrecognized selector -createDirectoryAtPath:withIntermediateDirectories:attributes:error: on 0x60000b8b0 (NSFileManager)
+PomeHLE::objc64: objc_msgSend: unrecognized selector -fileSystemRepresentation on 0x60001a330 (NSString)
+PomeHLE::objc64: NSFileManager fileExistsAtPath: /tmp/pomehle-arm64-visible-map-docs/FlurryFiles/.flurryCkData-1292554645723069598_139.archive -> false
+PomeHLE::objc64: objc_msgSend: unrecognized selector -fileSystemRepresentation on 0x60001a460 (NSString)
+PomeHLE::arm64_session: arm64 _bzero: refusing implausible length 0x100273448 at 0x7000ffe18
+PomeHLE::objc64: objc_msgSend: unrecognized selector -setDouble:forKey: on 0x600002f80 (NSUserDefaults)
+PomeHLE::objc64: objc_msgSend: unrecognized selector -setDouble:forKey: on 0x600002f80 (NSUserDefaults)
+PomeHLE::objc64: objc_msgSend: unrecognized selector -setDouble:forKey: on 0x600002f80 (NSUserDefaults)
+PomeHLE::objc64: objc_msgSend: unrecognized selector -setDouble:forKey: on 0x600002f80 (NSUserDefaults)
+PomeHLE::objc64: objc_msgSend: unrecognized selector -doubleForKey: on 0x600002f80 (NSUserDefaults)
+touchesBegan receiver=0x600002ed0 class=Some(4298102456) args=[60001b7f0, 60001b800]
+touchesBegan receiver=0x600003210 class=Some(4298133736) args=[60001b7f0, 60001b800, 0, 0, 0, 0]
+touchesBegan receiver=0x60000ba70 class=Some(4298135736) args=[60001b810, 60001b800, 0, 0, 0, 0]
+NSSet count receiver=0x60001b810 len=1
+NSInvocation target=0x60000ba70 selector="" args={2: 60000c840, 3: 60001b810, 4: 60001b800}
+PomeHLE::objc64: objc_msgSend: unrecognized selector - on 0x60000ba70 (FR2UpsellForm)
+touch debug: view=0x600002ed0 isa=0x1002fd6b8 class=Some("EAGLView") responds=true
+NSSet count receiver=0x60001b880 len=1
+NSSet count receiver=0x60001b880 len=1
+NSInvocation target=0x60000ba70 selector="onButtonReleaseCancel:withTouches:withEvent:" args={2: 60000c840, 3: 60001b880, 4: 60001b870}
+touchesBegan receiver=0x600002ed0 class=Some(4298102456) args=[60001b9d0, 60001b9e0]
+touchesBegan receiver=0x600003210 class=Some(4298133736) args=[60001b9d0, 60001b9e0, 0, 0, 0, 0]
+touchesBegan receiver=0x6000032c0 class=Some(4298133576) args=[60001b9f0, 60001b9e0, 0, 0, 0, 0]
+NSSet count receiver=0x60001b9f0 len=1
+NSInvocation target=0x6000032c0 selector="" args={3: 60001b9f0, 4: 60001b9e0, 2: 600004ee0}
+PomeHLE::objc64: objc_msgSend: unrecognized selector - on 0x6000032c0 (TitleScreenForm)
+touch debug: view=0x600002ed0 isa=0x1002fd6b8 class=Some("EAGLView") responds=true
+NSSet count receiver=0x60001ba40 len=1
+NSSet count receiver=0x60001ba40 len=1
+NSInvocation target=0x6000032c0 selector="onButtonReleasePlay:withTouches:withEvent:" args={2: 600004ee0, 3: 60001ba40, 4: 60001ba30}
+PomeHLE::objc64: NSFileManager fileExistsAtPath: /tmp/pomehle-arm64-visible-map-docs/default.sav -> false
+PomeHLE::objc64: NSBundle pathForResource: "map_selection_wide" ofType: "form" -> /tmp/fr_inspect/Payload/Fieldrunners.app/map_selection_wide.form
+PomeHLE::objc64: CXMLDocument parsed 21 nodes
+initTextureFromFile: file=0x60001bec0 name="map_selection_dialog.jpg"
+PomeHLE::objc64: UIImage imageWithContentsOfFile: /tmp/pomehle-arm64-visible-map-docs/CachedTextures/map_selection_dialog.png failed
+PomeHLE::objc64: NSBundle pathForResource: "map_selection_dialog" ofType: "jpg" -> /tmp/fr_inspect/Payload/Fieldrunners.app/map_selection_dialog.jpg
+PomeHLE::objc64: UIImage imageWithContentsOfFile: /tmp/fr_inspect/Payload/Fieldrunners.app/map_selection_dialog.jpg -> 960x640
+PomeHLE::objc64: UIImage CGImage receiver=0x60001ccd0 class=Some("UIImage")
+PomeHLE::objc64: UIImage imageWithCGImage: source=0x60001cce0
+PomeHLE::arm64_session: performSelector:onThread: initWithData: receiver=0x100304328
+initTextureFromFile: file=0x60001d880 name="button_selection_square.png"
+PomeHLE::objc64: UIImage imageWithContentsOfFile: /tmp/pomehle-arm64-visible-map-docs/CachedTextures/button_selection_square.png failed
+PomeHLE::objc64: NSBundle pathForResource: "button_selection_square" ofType: "png" -> /tmp/fr_inspect/Payload/Fieldrunners.app/button_selection_square.png
+PomeHLE::objc64: UIImage imageWithContentsOfFile: /tmp/fr_inspect/Payload/Fieldrunners.app/button_selection_square.png -> 88x88
+PomeHLE::objc64: UIImage CGImage receiver=0x60001de10 class=Some("UIImage")
+PomeHLE::objc64: UIImage imageWithCGImage: source=0x60001de20
+PomeHLE::arm64_session: performSelector:onThread: initWithData: receiver=0x100304328
+initTextureFromFile: file=0x60001e170 name="grasslands_icon.png"
+PomeHLE::objc64: UIImage imageWithContentsOfFile: /tmp/pomehle-arm64-visible-map-docs/CachedTextures/grasslands_icon.png failed
+PomeHLE::objc64: NSBundle pathForResource: "grasslands_icon" ofType: "png" -> /tmp/fr_inspect/Payload/Fieldrunners.app/grasslands_icon.png
+PomeHLE::objc64: UIImage imageWithContentsOfFile: /tmp/fr_inspect/Payload/Fieldrunners.app/grasslands_icon.png -> 400x300
+PomeHLE::objc64: UIImage CGImage receiver=0x60001ffd0 class=Some("UIImage")
+PomeHLE::objc64: UIImage imageWithCGImage: source=0x60001ffe0
+PomeHLE::arm64_session: performSelector:onThread: initWithData: receiver=0x100304328
+initTextureFromFile: file=0x60001e9f0 name="icon_select.png"
+PomeHLE::objc64: UIImage imageWithContentsOfFile: /tmp/pomehle-arm64-visible-map-docs/CachedTextures/icon_select.png failed
+PomeHLE::objc64: NSBundle pathForResource: "icon_select" ofType: "png" -> /tmp/fr_inspect/Payload/Fieldrunners.app/icon_select.png
+PomeHLE::objc64: UIImage imageWithContentsOfFile: /tmp/fr_inspect/Payload/Fieldrunners.app/icon_select.png -> 226x143
+PomeHLE::objc64: UIImage CGImage receiver=0x6000202a0 class=Some("UIImage")
+PomeHLE::objc64: UIImage imageWithCGImage: source=0x6000202b0
+PomeHLE::arm64_session: performSelector:onThread: initWithData: receiver=0x100304328
+initTextureFromFile: file=0x600020610 name="crossroads_icon.png"
+PomeHLE::objc64: UIImage imageWithContentsOfFile: /tmp/pomehle-arm64-visible-map-docs/CachedTextures/crossroads_icon.png failed
+PomeHLE::objc64: NSBundle pathForResource: "crossroads_icon" ofType: "png" -> /tmp/fr_inspect/Payload/Fieldrunners.app/crossroads_icon.png
+PomeHLE::objc64: UIImage imageWithContentsOfFile: /tmp/fr_inspect/Payload/Fieldrunners.app/crossroads_icon.png -> 400x300
+PomeHLE::objc64: UIImage CGImage receiver=0x600022600 class=Some("UIImage")
+PomeHLE::objc64: UIImage imageWithCGImage: source=0x600022610
+PomeHLE::arm64_session: performSelector:onThread: initWithData: receiver=0x100304328
+initTextureFromFile: file=0x600020e90 name="icon_select.png"
+initTextureFromFile: file=0x600022050 name="crossroads_icon_locked.png"
+PomeHLE::objc64: UIImage imageWithContentsOfFile: /tmp/pomehle-arm64-visible-map-docs/CachedTextures/crossroads_icon_locked.png failed
+PomeHLE::objc64: NSBundle pathForResource: "crossroads_icon_locked" ofType: "png" -> /tmp/fr_inspect/Payload/Fieldrunners.app/crossroads_icon_locked.png
+PomeHLE::objc64: UIImage imageWithContentsOfFile: /tmp/fr_inspect/Payload/Fieldrunners.app/crossroads_icon_locked.png -> 400x300
+PomeHLE::objc64: UIImage CGImage receiver=0x600022900 class=Some("UIImage")
+PomeHLE::objc64: UIImage imageWithCGImage: source=0x600022910
+PomeHLE::arm64_session: performSelector:onThread: initWithData: receiver=0x100304328
+initTextureFromFile: file=0x600022c70 name="drylands_icon.png"
+PomeHLE::objc64: UIImage imageWithContentsOfFile: /tmp/pomehle-arm64-visible-map-docs/CachedTextures/drylands_icon.png failed
+PomeHLE::objc64: NSBundle pathForResource: "drylands_icon" ofType: "png" -> /tmp/fr_inspect/Payload/Fieldrunners.app/drylands_icon.png
+PomeHLE::objc64: UIImage imageWithContentsOfFile: /tmp/fr_inspect/Payload/Fieldrunners.app/drylands_icon.png -> 400x300
+PomeHLE::objc64: UIImage CGImage receiver=0x600024c60 class=Some("UIImage")
+PomeHLE::objc64: UIImage imageWithCGImage: source=0x600024c70
+PomeHLE::arm64_session: performSelector:onThread: initWithData: receiver=0x100304328
+initTextureFromFile: file=0x6000234f0 name="icon_select.png"
+initTextureFromFile: file=0x6000246b0 name="drylands_icon_locked.png"
+PomeHLE::objc64: UIImage imageWithContentsOfFile: /tmp/pomehle-arm64-visible-map-docs/CachedTextures/drylands_icon_locked.png failed
+PomeHLE::objc64: NSBundle pathForResource: "drylands_icon_locked" ofType: "png" -> /tmp/fr_inspect/Payload/Fieldrunners.app/drylands_icon_locked.png
+PomeHLE::objc64: UIImage imageWithContentsOfFile: /tmp/fr_inspect/Payload/Fieldrunners.app/drylands_icon_locked.png -> 400x300
+PomeHLE::objc64: UIImage CGImage receiver=0x600024f60 class=Some("UIImage")
+PomeHLE::objc64: UIImage imageWithCGImage: source=0x600024f70
+PomeHLE::arm64_session: performSelector:onThread: initWithData: receiver=0x100304328
+initTextureFromFile: file=0x6000252c0 name="skyway_icon.png"
+PomeHLE::objc64: UIImage imageWithContentsOfFile: /tmp/pomehle-arm64-visible-map-docs/CachedTextures/skyway_icon.png failed
+PomeHLE::objc64: NSBundle pathForResource: "skyway_icon" ofType: "png" -> /tmp/fr_inspect/Payload/Fieldrunners.app/skyway_icon.png
+PomeHLE::objc64: UIImage imageWithContentsOfFile: /tmp/fr_inspect/Payload/Fieldrunners.app/skyway_icon.png -> 400x300
+PomeHLE::objc64: UIImage CGImage receiver=0x600027110 class=Some("UIImage")
+PomeHLE::objc64: UIImage imageWithCGImage: source=0x600027120
+PomeHLE::arm64_session: performSelector:onThread: initWithData: receiver=0x100304328
+initTextureFromFile: file=0x600025b30 name="icon_select.png"
+initTextureFromFile: file=0x600027480 name="frostbite_icon.png"
+PomeHLE::objc64: UIImage imageWithContentsOfFile: /tmp/pomehle-arm64-visible-map-docs/CachedTextures/frostbite_icon.png failed
+PomeHLE::objc64: NSBundle pathForResource: "frostbite_icon" ofType: "png" -> /tmp/fr_inspect/Payload/Fieldrunners.app/frostbite_icon.png
+PomeHLE::objc64: UIImage imageWithContentsOfFile: /tmp/fr_inspect/Payload/Fieldrunners.app/frostbite_icon.png -> 400x300
+PomeHLE::objc64: UIImage CGImage receiver=0x6000292e0 class=Some("UIImage")
+PomeHLE::objc64: UIImage imageWithCGImage: source=0x6000292f0
+test arm64_session::game_tests::arm64_fieldrunners_strict_start_draws_visible_map has been running for over 60 seconds
+PomeHLE::arm64_session: performSelector:onThread: initWithData: receiver=0x100304328
+initTextureFromFile: file=0x600027d00 name="icon_select.png"
+initTextureFromFile: file=0x600029650 name="cave_icon.png"
+PomeHLE::objc64: UIImage imageWithContentsOfFile: /tmp/pomehle-arm64-visible-map-docs/CachedTextures/cave_icon.png failed
+PomeHLE::objc64: NSBundle pathForResource: "cave_icon" ofType: "png" -> /tmp/fr_inspect/Payload/Fieldrunners.app/cave_icon.png
+PomeHLE::objc64: UIImage imageWithContentsOfFile: /tmp/fr_inspect/Payload/Fieldrunners.app/cave_icon.png -> 400x300
+PomeHLE::objc64: UIImage CGImage receiver=0x60002b4a0 class=Some("UIImage")
+PomeHLE::objc64: UIImage imageWithCGImage: source=0x60002b4b0
+PomeHLE::arm64_session: performSelector:onThread: initWithData: receiver=0x100304328
+initTextureFromFile: file=0x600029ec0 name="icon_select.png"
+initTextureFromFile: file=0x60002b810 name="mudslide_icon.png"
+PomeHLE::objc64: UIImage imageWithContentsOfFile: /tmp/pomehle-arm64-visible-map-docs/CachedTextures/mudslide_icon.png failed
+PomeHLE::objc64: NSBundle pathForResource: "mudslide_icon" ofType: "png" -> /tmp/fr_inspect/Payload/Fieldrunners.app/mudslide_icon.png
+PomeHLE::objc64: UIImage imageWithContentsOfFile: /tmp/fr_inspect/Payload/Fieldrunners.app/mudslide_icon.png -> 400x300
+PomeHLE::objc64: UIImage CGImage receiver=0x60002d670 class=Some("UIImage")
+PomeHLE::objc64: UIImage imageWithCGImage: source=0x60002d680
+PomeHLE::arm64_session: performSelector:onThread: initWithData: receiver=0x100304328
+initTextureFromFile: file=0x60002c090 name="icon_select.png"
+initTextureFromFile: file=0x60002d9e0 name="lavaflow_icon.png"
+PomeHLE::objc64: UIImage imageWithContentsOfFile: /tmp/pomehle-arm64-visible-map-docs/CachedTextures/lavaflow_icon.png failed
+PomeHLE::objc64: NSBundle pathForResource: "lavaflow_icon" ofType: "png" -> /tmp/fr_inspect/Payload/Fieldrunners.app/lavaflow_icon.png
+PomeHLE::objc64: UIImage imageWithContentsOfFile: /tmp/fr_inspect/Payload/Fieldrunners.app/lavaflow_icon.png -> 400x300
+PomeHLE::objc64: UIImage CGImage receiver=0x60002f840 class=Some("UIImage")
+PomeHLE::objc64: UIImage imageWithCGImage: source=0x60002f850
+PomeHLE::arm64_session: performSelector:onThread: initWithData: receiver=0x100304328
+initTextureFromFile: file=0x60002e260 name="icon_select.png"
+initTextureFromFile: file=0x60002fb60 name="icon_buy.png"
+PomeHLE::objc64: UIImage imageWithContentsOfFile: /tmp/pomehle-arm64-visible-map-docs/CachedTextures/icon_buy.png failed
+PomeHLE::objc64: NSBundle pathForResource: "icon_buy" ofType: "png" -> /tmp/fr_inspect/Payload/Fieldrunners.app/icon_buy.png
+PomeHLE::objc64: UIImage imageWithContentsOfFile: /tmp/fr_inspect/Payload/Fieldrunners.app/icon_buy.png -> 128x64
+PomeHLE::objc64: UIImage CGImage receiver=0x600030080 class=Some("UIImage")
+PomeHLE::objc64: UIImage imageWithCGImage: source=0x600030090
+PomeHLE::arm64_session: performSelector:onThread: initWithData: receiver=0x100304328
+initTextureFromFile: file=0x600030390 name="icon_buy.png"
+initTextureFromFile: file=0x600030920 name="icon_buy.png"
+initTextureFromFile: file=0x600030eb0 name="icon_buy.png"
+initTextureFromFile: file=0x600031440 name="icon_free.png"
+PomeHLE::objc64: UIImage imageWithContentsOfFile: /tmp/pomehle-arm64-visible-map-docs/CachedTextures/icon_free.png failed
+PomeHLE::objc64: NSBundle pathForResource: "icon_free" ofType: "png" -> /tmp/fr_inspect/Payload/Fieldrunners.app/icon_free.png
+PomeHLE::objc64: UIImage imageWithContentsOfFile: /tmp/fr_inspect/Payload/Fieldrunners.app/icon_free.png -> 134x49
+PomeHLE::objc64: UIImage CGImage receiver=0x600031980 class=Some("UIImage")
+PomeHLE::objc64: UIImage imageWithCGImage: source=0x600031990
+PomeHLE::arm64_session: performSelector:onThread: initWithData: receiver=0x100304328
+initTextureFromFile: file=0x600032210 name="map_selection_dialog_overlay.jpg"
+PomeHLE::objc64: UIImage imageWithContentsOfFile: /tmp/pomehle-arm64-visible-map-docs/CachedTextures/map_selection_dialog_overlay.png failed
+PomeHLE::objc64: NSBundle pathForResource: "map_selection_dialog_overlay" ofType: "jpg" -> /tmp/fr_inspect/Payload/Fieldrunners.app/map_selection_dialog_overlay.jpg
+PomeHLE::objc64: UIImage imageWithContentsOfFile: /tmp/fr_inspect/Payload/Fieldrunners.app/map_selection_dialog_overlay.jpg -> 960x640
+PomeHLE::objc64: UIImage CGImage receiver=0x600032870 class=Some("UIImage")
+PomeHLE::objc64: UIImage imageWithCGImage: source=0x600032880
+PomeHLE::arm64_session: performSelector:onThread: initWithData: receiver=0x100304328
+initTextureFromFile: file=0x6000329c0 name="map_selection_scroll_button.png"
+PomeHLE::objc64: UIImage imageWithContentsOfFile: /tmp/pomehle-arm64-visible-map-docs/CachedTextures/map_selection_scroll_button.png failed
+PomeHLE::objc64: NSBundle pathForResource: "map_selection_scroll_button" ofType: "png" -> /tmp/fr_inspect/Payload/Fieldrunners.app/map_selection_scroll_button.png
+PomeHLE::objc64: UIImage imageWithContentsOfFile: /tmp/fr_inspect/Payload/Fieldrunners.app/map_selection_scroll_button.png -> 104x152
+PomeHLE::objc64: UIImage CGImage receiver=0x600033010 class=Some("UIImage")
+PomeHLE::objc64: UIImage imageWithCGImage: source=0x600033020
+PomeHLE::arm64_session: performSelector:onThread: initWithData: receiver=0x100304328
+initTextureFromFile: file=0x600033170 name="button_redownload.png"
+PomeHLE::objc64: UIImage imageWithContentsOfFile: /tmp/pomehle-arm64-visible-map-docs/CachedTextures/button_redownload.png failed
+PomeHLE::objc64: NSBundle pathForResource: "button_redownload" ofType: "png" -> /tmp/fr_inspect/Payload/Fieldrunners.app/button_redownload.png
+PomeHLE::objc64: UIImage imageWithContentsOfFile: /tmp/fr_inspect/Payload/Fieldrunners.app/button_redownload.png -> 256x128
+PomeHLE::objc64: UIImage CGImage receiver=0x600033790 class=Some("UIImage")
+PomeHLE::objc64: UIImage imageWithCGImage: source=0x6000337a0
+PomeHLE::arm64_session: performSelector:onThread: initWithData: receiver=0x100304328
+initTextureFromFile: file=0x60001c140 name="shadow_menu.png"
+PomeHLE::objc64: UIImage imageWithContentsOfFile: /tmp/pomehle-arm64-visible-map-docs/CachedTextures/shadow_menu.png failed
+PomeHLE::objc64: NSBundle pathForResource: "shadow_menu" ofType: "png" -> /tmp/fr_inspect/Payload/Fieldrunners.app/shadow_menu.png
+PomeHLE::objc64: UIImage imageWithContentsOfFile: /tmp/fr_inspect/Payload/Fieldrunners.app/shadow_menu.png -> 960x640
+PomeHLE::objc64: UIImage CGImage receiver=0x600033a60 class=Some("UIImage")
+PomeHLE::objc64: UIImage imageWithCGImage: source=0x600033a70
+PomeHLE::arm64_session: performSelector:onThread: initWithData: receiver=0x100304328
+_atoi("1")
+_atoi("2")
+_atoi("3")
+_atoi("4")
+_atoi("5")
+_atoi("6")
+_atoi("7")
+_atoi("8")
+PomeHLE::objc64: NSFileManager fileExistsAtPath: /tmp/pomehle-arm64-visible-map-docs/data.dat -> false
+PomeHLE::objc64: NSFileManager fileExistsAtPath: /tmp/pomehle-arm64-visible-map-docs/frostbite -> false
+PomeHLE::objc64: NSFileManager fileExistsAtPath: /tmp/pomehle-arm64-visible-map-docs/skyway -> false
+PomeHLE::objc64: NSFileManager fileExistsAtPath: /tmp/pomehle-arm64-visible-map-docs/mudslide -> false
+PomeHLE::objc64: NSFileManager fileExistsAtPath: /tmp/pomehle-arm64-visible-map-docs/lavaflow -> false
+PomeHLE::objc64: NSFileManager fileExistsAtPath: /tmp/pomehle-arm64-visible-map-docs/mines -> false
+PomeHLE::objc64: objc_msgSend: unrecognized selector +canMakePayments on 0x600002990 (SKPaymentQueue)
+touchesBegan receiver=0x600002ed0 class=Some(4298102456) args=[600034090, 6000340a0]
+touchesBegan receiver=0x600003210 class=Some(4298133736) args=[600034090, 6000340a0, 0, 0, 0, 0]
+touchesBegan receiver=0x60001bb40 class=Some(4298133176) args=[6000340b0, 6000340a0, 0, 0, 0, 0]
+NSSet count receiver=0x6000340b0 len=1
+touchesBegan receiver=0x60001bb40 class=Some(4298133176) args=[6000340b0, 6000340a0, 0, 0, 0, 0]
+NSSet count receiver=0x6000340b0 len=1
+NSInvocation target=0x60001bb40 selector="" args={3: 6000340b0, 4: 6000340a0, 2: 60001de80}
+PomeHLE::objc64: objc_msgSend: unrecognized selector - on 0x60001bb40 (MapSelectionForm)
+touch debug: view=0x600002ed0 isa=0x1002fd6b8 class=Some("EAGLView") responds=true
+NSSet count receiver=0x600034100 len=1
+NSSet count receiver=0x600034100 len=1
+NSInvocation target=0x60001bb40 selector="onButtonReleaseMap01:withTouches:withEvent:" args={3: 600034100, 2: 60001de80, 4: 6000340f0}
+PomeHLE::objc64: NSBundle pathForResource: "map_configuration_wide" ofType: "form" -> /tmp/fr_inspect/Payload/Fieldrunners.app/map_configuration_wide.form
+PomeHLE::objc64: CXMLDocument parsed 21 nodes
+initTextureFromFile: file=0x600034440 name="map_configuration_dialog.jpg"
+PomeHLE::objc64: UIImage imageWithContentsOfFile: /tmp/pomehle-arm64-visible-map-docs/CachedTextures/map_configuration_dialog.png failed
+PomeHLE::objc64: NSBundle pathForResource: "map_configuration_dialog" ofType: "jpg" -> /tmp/fr_inspect/Payload/Fieldrunners.app/map_configuration_dialog.jpg
+PomeHLE::objc64: UIImage imageWithContentsOfFile: /tmp/fr_inspect/Payload/Fieldrunners.app/map_configuration_dialog.jpg -> 960x640
+PomeHLE::objc64: UIImage CGImage receiver=0x600035250 class=Some("UIImage")
+PomeHLE::objc64: UIImage imageWithCGImage: source=0x600035260
+PomeHLE::arm64_session: performSelector:onThread: initWithData: receiver=0x100304328
+PomeHLE::objc64: NSBundle localizedStringForKey: "Map Name" value="" table="" -> "Map Name"
+PomeHLE::objc64: objc_msgSend: unrecognized selector -drawInRect:withFont:lineBreakMode:alignment: on 0x600036bb0 (NSMutableString)
+PomeHLE::arm64_session: performSelector:onThread: initWithData: receiver=0x100304328
+initTextureFromFile: file=0x6000396a0 name="button_selection_text.png"
+PomeHLE::objc64: UIImage imageWithContentsOfFile: /tmp/pomehle-arm64-visible-map-docs/CachedTextures/button_selection_text.png failed
+PomeHLE::objc64: NSBundle pathForResource: "button_selection_text" ofType: "png" -> /tmp/fr_inspect/Payload/Fieldrunners.app/button_selection_text.png
+PomeHLE::objc64: UIImage imageWithContentsOfFile: /tmp/fr_inspect/Payload/Fieldrunners.app/button_selection_text.png -> 89x41
+PomeHLE::objc64: UIImage CGImage receiver=0x600039d90 class=Some("UIImage")
+PomeHLE::objc64: UIImage imageWithCGImage: source=0x600039da0
+PomeHLE::arm64_session: performSelector:onThread: initWithData: receiver=0x100304328
+initTextureFromFile: file=0x60003b060 name="button_selection_text.png"
+initTextureFromFile: file=0x60003c740 name="button_selection_text.png"
+initTextureFromFile: file=0x60003de80 name="button_selection_text.png"
+PomeHLE::objc64: NSBundle localizedStringForKey: "Classic" value="" table="" -> "Classic"
+PomeHLE::objc64: objc_msgSend: unrecognized selector -drawInRect:withFont:lineBreakMode:alignment: on 0x60003f870 (NSMutableString)
+PomeHLE::arm64_session: performSelector:onThread: initWithData: receiver=0x100304328
+initTextureFromFile: file=0x600040c20 name="button_selection_text.png"
+PomeHLE::objc64: NSBundle localizedStringForKey: "Extended" value="" table="" -> "Extended"
+PomeHLE::objc64: objc_msgSend: unrecognized selector -drawInRect:withFont:lineBreakMode:alignment: on 0x600042610 (NSMutableString)
+PomeHLE::arm64_session: performSelector:onThread: initWithData: receiver=0x100304328
+initTextureFromFile: file=0x6000439c0 name="button_selection_text.png"
+PomeHLE::objc64: NSBundle localizedStringForKey: "Endless" value="" table="" -> "Endless"
+PomeHLE::objc64: objc_msgSend: unrecognized selector -drawInRect:withFont:lineBreakMode:alignment: on 0x6000453b0 (NSMutableString)
+PomeHLE::arm64_session: performSelector:onThread: initWithData: receiver=0x100304328
+initTextureFromFile: file=0x600045ea0 name="start_selected.png"
+PomeHLE::objc64: UIImage imageWithContentsOfFile: /tmp/pomehle-arm64-visible-map-docs/CachedTextures/start_selected.png failed
+PomeHLE::objc64: NSBundle pathForResource: "start_selected" ofType: "png" -> /tmp/fr_inspect/Payload/Fieldrunners.app/start_selected.png
+PomeHLE::objc64: UIImage imageWithContentsOfFile: /tmp/fr_inspect/Payload/Fieldrunners.app/start_selected.png -> 240x88
+PomeHLE::objc64: UIImage CGImage receiver=0x6000466d0 class=Some("UIImage")
+PomeHLE::objc64: UIImage imageWithCGImage: source=0x6000466e0
+PomeHLE::arm64_session: performSelector:onThread: initWithData: receiver=0x100304328
+initTextureFromFile: file=0x600046030 name="start_disabled.png"
+PomeHLE::objc64: UIImage imageWithContentsOfFile: /tmp/pomehle-arm64-visible-map-docs/CachedTextures/start_disabled.png failed
+PomeHLE::objc64: NSBundle pathForResource: "start_disabled" ofType: "png" -> /tmp/fr_inspect/Payload/Fieldrunners.app/start_disabled.png
+PomeHLE::objc64: UIImage imageWithContentsOfFile: /tmp/fr_inspect/Payload/Fieldrunners.app/start_disabled.png -> 240x88
+PomeHLE::objc64: UIImage CGImage receiver=0x6000469a0 class=Some("UIImage")
+PomeHLE::objc64: UIImage imageWithCGImage: source=0x6000469b0
+PomeHLE::arm64_session: performSelector:onThread: initWithData: receiver=0x100304328
+initTextureFromFile: file=0x600047400 name="button_selection_square.png"
+initTextureFromFile: file=0x6000478b0 name="map_thumb_grass.jpg"
+PomeHLE::objc64: UIImage imageWithContentsOfFile: /tmp/pomehle-arm64-visible-map-docs/CachedTextures/map_thumb_grass.png failed
+PomeHLE::objc64: NSBundle pathForResource: "map_thumb_grass" ofType: "jpg" -> /tmp/fr_inspect/Payload/Fieldrunners.app/map_thumb_grass.jpg
+PomeHLE::objc64: UIImage imageWithContentsOfFile: /tmp/fr_inspect/Payload/Fieldrunners.app/map_thumb_grass.jpg -> 248x161
+PomeHLE::objc64: UIImage CGImage receiver=0x600047ec0 class=Some("UIImage")
+PomeHLE::objc64: UIImage imageWithCGImage: source=0x600047ed0
+PomeHLE::arm64_session: performSelector:onThread: initWithData: receiver=0x100304328
+initTextureFromFile: file=0x600048010 name="map_thumb_cross.jpg"
+PomeHLE::objc64: UIImage imageWithContentsOfFile: /tmp/pomehle-arm64-visible-map-docs/CachedTextures/map_thumb_cross.png failed
+PomeHLE::objc64: NSBundle pathForResource: "map_thumb_cross" ofType: "jpg" -> /tmp/fr_inspect/Payload/Fieldrunners.app/map_thumb_cross.jpg
+PomeHLE::objc64: UIImage imageWithContentsOfFile: /tmp/fr_inspect/Payload/Fieldrunners.app/map_thumb_cross.jpg -> 248x161
+PomeHLE::objc64: UIImage CGImage receiver=0x600048620 class=Some("UIImage")
+PomeHLE::objc64: UIImage imageWithCGImage: source=0x600048630
+PomeHLE::arm64_session: performSelector:onThread: initWithData: receiver=0x100304328
+initTextureFromFile: file=0x600048770 name="map_thumb_drylands.jpg"
+PomeHLE::objc64: UIImage imageWithContentsOfFile: /tmp/pomehle-arm64-visible-map-docs/CachedTextures/map_thumb_drylands.png failed
+PomeHLE::objc64: NSBundle pathForResource: "map_thumb_drylands" ofType: "jpg" -> /tmp/fr_inspect/Payload/Fieldrunners.app/map_thumb_drylands.jpg
+PomeHLE::objc64: UIImage imageWithContentsOfFile: /tmp/fr_inspect/Payload/Fieldrunners.app/map_thumb_drylands.jpg -> 248x161
+PomeHLE::objc64: UIImage CGImage receiver=0x600048d90 class=Some("UIImage")
+PomeHLE::objc64: UIImage imageWithCGImage: source=0x600048da0
+PomeHLE::arm64_session: performSelector:onThread: initWithData: receiver=0x100304328
+initTextureFromFile: file=0x600048ee0 name="map_thumb_frost.jpg"
+PomeHLE::objc64: UIImage imageWithContentsOfFile: /tmp/pomehle-arm64-visible-map-docs/CachedTextures/map_thumb_frost.png failed
+PomeHLE::objc64: NSBundle pathForResource: "map_thumb_frost" ofType: "jpg" -> /tmp/fr_inspect/Payload/Fieldrunners.app/map_thumb_frost.jpg
+PomeHLE::objc64: UIImage imageWithContentsOfFile: /tmp/fr_inspect/Payload/Fieldrunners.app/map_thumb_frost.jpg -> 248x161
+PomeHLE::objc64: UIImage CGImage receiver=0x6000494f0 class=Some("UIImage")
+PomeHLE::objc64: UIImage imageWithCGImage: source=0x600049500
+PomeHLE::arm64_session: performSelector:onThread: initWithData: receiver=0x100304328
+initTextureFromFile: file=0x600049640 name="map_thumb_sky.jpg"
+PomeHLE::objc64: UIImage imageWithContentsOfFile: /tmp/pomehle-arm64-visible-map-docs/CachedTextures/map_thumb_sky.png failed
+PomeHLE::objc64: NSBundle pathForResource: "map_thumb_sky" ofType: "jpg" -> /tmp/fr_inspect/Payload/Fieldrunners.app/map_thumb_sky.jpg
+PomeHLE::objc64: UIImage imageWithContentsOfFile: /tmp/fr_inspect/Payload/Fieldrunners.app/map_thumb_sky.jpg -> 248x161
+PomeHLE::objc64: UIImage CGImage receiver=0x600049c50 class=Some("UIImage")
+PomeHLE::objc64: UIImage imageWithCGImage: source=0x600049c60
+PomeHLE::arm64_session: performSelector:onThread: initWithData: receiver=0x100304328
+initTextureFromFile: file=0x600049da0 name="map_thumb_cave.jpg"
+PomeHLE::objc64: UIImage imageWithContentsOfFile: /tmp/pomehle-arm64-visible-map-docs/CachedTextures/map_thumb_cave.png failed
+PomeHLE::objc64: NSBundle pathForResource: "map_thumb_cave" ofType: "jpg" -> /tmp/fr_inspect/Payload/Fieldrunners.app/map_thumb_cave.jpg
+PomeHLE::objc64: UIImage imageWithContentsOfFile: /tmp/fr_inspect/Payload/Fieldrunners.app/map_thumb_cave.jpg -> 248x161
+PomeHLE::objc64: UIImage CGImage receiver=0x60004a3b0 class=Some("UIImage")
+PomeHLE::objc64: UIImage imageWithCGImage: source=0x60004a3c0
+PomeHLE::arm64_session: performSelector:onThread: initWithData: receiver=0x100304328
+initTextureFromFile: file=0x60004a500 name="map_thumb_mudslide.jpg"
+PomeHLE::objc64: UIImage imageWithContentsOfFile: /tmp/pomehle-arm64-visible-map-docs/CachedTextures/map_thumb_mudslide.png failed
+PomeHLE::objc64: NSBundle pathForResource: "map_thumb_mudslide" ofType: "jpg" -> /tmp/fr_inspect/Payload/Fieldrunners.app/map_thumb_mudslide.jpg
+PomeHLE::objc64: UIImage imageWithContentsOfFile: /tmp/fr_inspect/Payload/Fieldrunners.app/map_thumb_mudslide.jpg -> 248x161
+PomeHLE::objc64: UIImage CGImage receiver=0x60004ab20 class=Some("UIImage")
+PomeHLE::objc64: UIImage imageWithCGImage: source=0x60004ab30
+PomeHLE::arm64_session: performSelector:onThread: initWithData: receiver=0x100304328
+initTextureFromFile: file=0x60004ac70 name="map_thumb_lavaflow.jpg"
+PomeHLE::objc64: UIImage imageWithContentsOfFile: /tmp/pomehle-arm64-visible-map-docs/CachedTextures/map_thumb_lavaflow.png failed
+PomeHLE::objc64: NSBundle pathForResource: "map_thumb_lavaflow" ofType: "jpg" -> /tmp/fr_inspect/Payload/Fieldrunners.app/map_thumb_lavaflow.jpg
+PomeHLE::objc64: UIImage imageWithContentsOfFile: /tmp/fr_inspect/Payload/Fieldrunners.app/map_thumb_lavaflow.jpg -> 248x161
+PomeHLE::objc64: UIImage CGImage receiver=0x60004b290 class=Some("UIImage")
+PomeHLE::objc64: UIImage imageWithCGImage: source=0x60004b2a0
+PomeHLE::arm64_session: performSelector:onThread: initWithData: receiver=0x100304328
+initTextureFromFile: file=0x6000346c0 name="shadow_menu.png"
+PomeHLE::objc64: NSBundle localizedStringForKey: "OfficialMapName1" value="" table="" -> "OfficialMapName1"
+PomeHLE::objc64: objc_msgSend: unrecognized selector -drawInRect:withFont:lineBreakMode:alignment: on 0x60004b340 (NSString)
+PomeHLE::arm64_session: performSelector:onThread: initWithData: receiver=0x100304328
+PomeHLE::objc64: NSBundle localizedStringForKey: "OfficialMapDescription01" value="" table="" -> "OfficialMapDescription01"
+PomeHLE::objc64: NSBundle localizedStringForKey: "ClassicModeDescription" value="" table="" -> "ClassicModeDescription"
+PomeHLE::objc64: objc_msgSend: unrecognized selector -drawInRect:withFont:lineBreakMode:alignment: on 0x60004b550 (NSString)
+PomeHLE::arm64_session: performSelector:onThread: initWithData: receiver=0x100304328
+touchesBegan receiver=0x600002ed0 class=Some(4298102456) args=[60004b670, 60004b680]
+touchesBegan receiver=0x600003210 class=Some(4298133736) args=[60004b670, 60004b680, 0, 0, 0, 0]
+touchesBegan receiver=0x600034160 class=Some(4298133096) args=[60004b690, 60004b680, 0, 0, 0, 0]
+NSSet count receiver=0x60004b690 len=1
+NSInvocation target=0x600034160 selector="" args={3: 60004b690, 4: 60004b680, 2: 600045490}
+PomeHLE::objc64: objc_msgSend: unrecognized selector - on 0x600034160 (MapConfigurationForm)
+touch debug: view=0x600002ed0 isa=0x1002fd6b8 class=Some("EAGLView") responds=true
+NSSet count receiver=0x60004b6e0 len=1
+NSSet count receiver=0x60004b6e0 len=1
+NSInvocation target=0x600034160 selector="onButtonReleaseStart:withTouches:withEvent:" args={4: 60004b6d0, 3: 60004b6e0, 2: 600045490}
+PomeHLE::objc64: NSBundle pathForResource: "loading_wide" ofType: "form" -> /tmp/fr_inspect/Payload/Fieldrunners.app/loading_wide.form
+PomeHLE::objc64: CXMLDocument parsed 3 nodes
+initTextureFromFile: file=0x60004bd00 name="loading_dialog.png"
+PomeHLE::objc64: UIImage imageWithContentsOfFile: /tmp/pomehle-arm64-visible-map-docs/CachedTextures/loading_dialog.png failed
+PomeHLE::objc64: NSBundle pathForResource: "loading_dialog" ofType: "png" -> /tmp/fr_inspect/Payload/Fieldrunners.app/loading_dialog.png
+PomeHLE::objc64: UIImage imageWithContentsOfFile: /tmp/fr_inspect/Payload/Fieldrunners.app/loading_dialog.png -> 370x161
+PomeHLE::objc64: UIImage CGImage receiver=0x60004ca60 class=Some("UIImage")
+PomeHLE::objc64: UIImage imageWithCGImage: source=0x60004ca70
+PomeHLE::arm64_session: performSelector:onThread: initWithData: receiver=0x100304328
+initTextureFromFile: file=0x60004cc20 name="loading_bar.png"
+PomeHLE::objc64: UIImage imageWithContentsOfFile: /tmp/pomehle-arm64-visible-map-docs/CachedTextures/loading_bar.png failed
+PomeHLE::objc64: NSBundle pathForResource: "loading_bar" ofType: "png" -> /tmp/fr_inspect/Payload/Fieldrunners.app/loading_bar.png
+PomeHLE::objc64: UIImage imageWithContentsOfFile: /tmp/fr_inspect/Payload/Fieldrunners.app/loading_bar.png -> 256x14
+PomeHLE::objc64: UIImage CGImage receiver=0x60004d220 class=Some("UIImage")
+PomeHLE::objc64: UIImage imageWithCGImage: source=0x60004d230
+PomeHLE::arm64_session: performSelector:onThread: initWithData: receiver=0x100304328
+PomeHLE::objc64: NSBundle pathForResource: "grasslands" ofType: "map" -> /tmp/fr_inspect/Payload/Fieldrunners.app/grasslands.map
+PomeHLE::objc64: NSFileManager fileAttributesAtPath: /tmp/fr_inspect/Payload/Fieldrunners.app/grasslands.map size=26347
+PomeHLE::objc64: CXMLDocument parsed 352 nodes
+PomeHLE::objc64: NSBundle pathForResource: "grasslands" ofType: "jpg" -> /tmp/fr_inspect/Payload/Fieldrunners.app/grasslands.jpg
+PomeHLE::objc64: NSFileManager fileAttributesAtPath: /tmp/fr_inspect/Payload/Fieldrunners.app/grasslands.jpg size=587265
+PomeHLE::objc64: NSBundle pathForResource: "tree_west_gate_overhang" ofType: "png" -> /tmp/fr_inspect/Payload/Fieldrunners.app/tree_west_gate_overhang.png
+PomeHLE::objc64: NSFileManager fileAttributesAtPath: /tmp/fr_inspect/Payload/Fieldrunners.app/tree_west_gate_overhang.png size=31064
+PomeHLE::objc64: NSBundle pathForResource: "tree_west_gate_lower" ofType: "png" -> /tmp/fr_inspect/Payload/Fieldrunners.app/tree_west_gate_lower.png
+PomeHLE::objc64: NSFileManager fileAttributesAtPath: /tmp/fr_inspect/Payload/Fieldrunners.app/tree_west_gate_lower.png size=91329
+PomeHLE::objc64: NSBundle pathForResource: "east_gate_overhang" ofType: "png" -> /tmp/fr_inspect/Payload/Fieldrunners.app/east_gate_overhang.png
+PomeHLE::objc64: NSFileManager fileAttributesAtPath: /tmp/fr_inspect/Payload/Fieldrunners.app/east_gate_overhang.png size=22443
+PomeHLE::objc64: NSBundle pathForResource: "grasslands" ofType: "jpg" -> /tmp/fr_inspect/Payload/Fieldrunners.app/grasslands.jpg
+PomeHLE::objc64: NSFileManager fileAttributesAtPath: /tmp/fr_inspect/Payload/Fieldrunners.app/grasslands.jpg size=587265
+initTextureFromFile: file=0x600092e20 name="grasslands.jpg"
+PomeHLE::objc64: UIImage imageWithContentsOfFile: /tmp/pomehle-arm64-visible-map-docs/CachedTextures/grasslands.png failed
+PomeHLE::objc64: NSBundle pathForResource: "grasslands" ofType: "jpg" -> /tmp/fr_inspect/Payload/Fieldrunners.app/grasslands.jpg
+PomeHLE::objc64: UIImage imageWithContentsOfFile: /tmp/fr_inspect/Payload/Fieldrunners.app/grasslands.jpg -> 1440x960
+PomeHLE::objc64: UIImage CGImage receiver=0x600093750 class=Some("UIImage")
+PomeHLE::objc64: UIImage imageWithCGImage: source=0x600093760
+PomeHLE::arm64_session: performSelector:onThread: initWithData: receiver=0x100304328
+PomeHLE::objc64: NSBundle pathForResource: "tree_west_gate_overhang" ofType: "png" -> /tmp/fr_inspect/Payload/Fieldrunners.app/tree_west_gate_overhang.png
+PomeHLE::objc64: NSFileManager fileAttributesAtPath: /tmp/fr_inspect/Payload/Fieldrunners.app/tree_west_gate_overhang.png size=31064
+initTextureFromFile: file=0x600093b70 name="tree_west_gate_overhang.png"
+PomeHLE::objc64: UIImage imageWithContentsOfFile: /tmp/pomehle-arm64-visible-map-docs/CachedTextures/tree_west_gate_overhang.png failed
+PomeHLE::objc64: NSBundle pathForResource: "tree_west_gate_overhang" ofType: "png" -> /tmp/fr_inspect/Payload/Fieldrunners.app/tree_west_gate_overhang.png
+PomeHLE::objc64: UIImage imageWithContentsOfFile: /tmp/fr_inspect/Payload/Fieldrunners.app/tree_west_gate_overhang.png -> 87x137
+PomeHLE::objc64: UIImage CGImage receiver=0x600094680 class=Some("UIImage")
+PomeHLE::objc64: UIImage imageWithCGImage: source=0x600094690
+PomeHLE::arm64_session: performSelector:onThread: initWithData: receiver=0x100304328
+PomeHLE::objc64: NSBundle pathForResource: "tree_west_gate_lower" ofType: "png" -> /tmp/fr_inspect/Payload/Fieldrunners.app/tree_west_gate_lower.png
+PomeHLE::objc64: NSFileManager fileAttributesAtPath: /tmp/fr_inspect/Payload/Fieldrunners.app/tree_west_gate_lower.png size=91329
+initTextureFromFile: file=0x600094aa0 name="tree_west_gate_lower.png"
+PomeHLE::objc64: UIImage imageWithContentsOfFile: /tmp/pomehle-arm64-visible-map-docs/CachedTextures/tree_west_gate_lower.png failed
+PomeHLE::objc64: NSBundle pathForResource: "tree_west_gate_lower" ofType: "png" -> /tmp/fr_inspect/Payload/Fieldrunners.app/tree_west_gate_lower.png
+PomeHLE::objc64: UIImage imageWithContentsOfFile: /tmp/fr_inspect/Payload/Fieldrunners.app/tree_west_gate_lower.png -> 151x254
+PomeHLE::objc64: UIImage CGImage receiver=0x6000955b0 class=Some("UIImage")
+PomeHLE::objc64: UIImage imageWithCGImage: source=0x6000955c0
+PomeHLE::arm64_session: performSelector:onThread: initWithData: receiver=0x100304328
+PomeHLE::objc64: NSBundle pathForResource: "east_gate_overhang" ofType: "png" -> /tmp/fr_inspect/Payload/Fieldrunners.app/east_gate_overhang.png
+PomeHLE::objc64: NSFileManager fileAttributesAtPath: /tmp/fr_inspect/Payload/Fieldrunners.app/east_gate_overhang.png size=22443
+initTextureFromFile: file=0x6000959c0 name="east_gate_overhang.png"
+PomeHLE::objc64: UIImage imageWithContentsOfFile: /tmp/pomehle-arm64-visible-map-docs/CachedTextures/east_gate_overhang.png failed
+PomeHLE::objc64: NSBundle pathForResource: "east_gate_overhang" ofType: "png" -> /tmp/fr_inspect/Payload/Fieldrunners.app/east_gate_overhang.png
+PomeHLE::objc64: UIImage imageWithContentsOfFile: /tmp/fr_inspect/Payload/Fieldrunners.app/east_gate_overhang.png -> 92x98
+PomeHLE::objc64: UIImage CGImage receiver=0x6000964c0 class=Some("UIImage")
+PomeHLE::objc64: UIImage imageWithCGImage: source=0x6000964d0
+PomeHLE::arm64_session: performSelector:onThread: initWithData: receiver=0x100304328
+PomeHLE::objc64: NSBundle pathForResource: "fx_smoke" ofType: "particle" -> /tmp/fr_inspect/Payload/Fieldrunners.app/fx_smoke.particle
+PomeHLE::objc64: CXMLDocument parsed 1 nodes
+initTextureFromFile: file=0x6000e8780 name="fx_smoke.png"
+PomeHLE::objc64: UIImage imageWithContentsOfFile: /tmp/pomehle-arm64-visible-map-docs/CachedTextures/fx_smoke.png failed
+PomeHLE::objc64: NSBundle pathForResource: "fx_smoke" ofType: "png" -> /tmp/fr_inspect/Payload/Fieldrunners.app/fx_smoke.png
+PomeHLE::objc64: UIImage imageWithContentsOfFile: /tmp/fr_inspect/Payload/Fieldrunners.app/fx_smoke.png -> 32x32
+PomeHLE::objc64: UIImage CGImage receiver=0x6000e9280 class=Some("UIImage")
+PomeHLE::objc64: UIImage imageWithCGImage: source=0x6000e9290
+PomeHLE::arm64_session: performSelector:onThread: initWithData: receiver=0x100304328
+PomeHLE::objc64: NSBundle pathForResource: "fx_flame" ofType: "particle" -> /tmp/fr_inspect/Payload/Fieldrunners.app/fx_flame.particle
+PomeHLE::objc64: CXMLDocument parsed 1 nodes
+initTextureFromFile: file=0x60013b560 name="fx_flame.png"
+PomeHLE::objc64: UIImage imageWithContentsOfFile: /tmp/pomehle-arm64-visible-map-docs/CachedTextures/fx_flame.png failed
+PomeHLE::objc64: NSBundle pathForResource: "fx_flame" ofType: "png" -> /tmp/fr_inspect/Payload/Fieldrunners.app/fx_flame.png
+PomeHLE::objc64: UIImage imageWithContentsOfFile: /tmp/fr_inspect/Payload/Fieldrunners.app/fx_flame.png -> 64x64
+PomeHLE::objc64: UIImage CGImage receiver=0x60013c540 class=Some("UIImage")
+PomeHLE::objc64: UIImage imageWithCGImage: source=0x60013c550
+PomeHLE::arm64_session: performSelector:onThread: initWithData: receiver=0x100304328
+initTextureFromFile: file=0x60013b610 name="fx_flame_add.png"
+PomeHLE::objc64: UIImage imageWithContentsOfFile: /tmp/pomehle-arm64-visible-map-docs/CachedTextures/fx_flame_add.png failed
+PomeHLE::objc64: NSBundle pathForResource: "fx_flame_add" ofType: "png" -> /tmp/fr_inspect/Payload/Fieldrunners.app/fx_flame_add.png
+PomeHLE::objc64: UIImage imageWithContentsOfFile: /tmp/fr_inspect/Payload/Fieldrunners.app/fx_flame_add.png -> 64x64
+PomeHLE::objc64: UIImage CGImage receiver=0x60013c810 class=Some("UIImage")
+PomeHLE::objc64: UIImage imageWithCGImage: source=0x60013c820
+PomeHLE::arm64_session: performSelector:onThread: initWithData: receiver=0x100304328
+PomeHLE::objc64: NSBundle pathForResource: "fx_mortar_glow" ofType: "particle" -> /tmp/fr_inspect/Payload/Fieldrunners.app/fx_mortar_glow.particle
+PomeHLE::objc64: CXMLDocument parsed 1 nodes
+initTextureFromFile: file=0x60018eb20 name="fx_mortar_glow.jpg"
+PomeHLE::objc64: UIImage imageWithContentsOfFile: /tmp/pomehle-arm64-visible-map-docs/CachedTextures/fx_mortar_glow.png failed
+PomeHLE::objc64: NSBundle pathForResource: "fx_mortar_glow" ofType: "jpg" -> /tmp/fr_inspect/Payload/Fieldrunners.app/fx_mortar_glow.jpg
+PomeHLE::objc64: UIImage imageWithContentsOfFile: /tmp/fr_inspect/Payload/Fieldrunners.app/fx_mortar_glow.jpg -> 128x128
+PomeHLE::objc64: UIImage CGImage receiver=0x6001901e0 class=Some("UIImage")
+PomeHLE::objc64: UIImage imageWithCGImage: source=0x6001901f0
+PomeHLE::arm64_session: performSelector:onThread: initWithData: receiver=0x100304328
+initTextureFromFile: file=0x60018ebe0 name="fx_mortar_glow_shockwave.jpg"
+PomeHLE::objc64: UIImage imageWithContentsOfFile: /tmp/pomehle-arm64-visible-map-docs/CachedTextures/fx_mortar_glow_shockwave.png failed
+PomeHLE::objc64: NSBundle pathForResource: "fx_mortar_glow_shockwave" ofType: "jpg" -> /tmp/fr_inspect/Payload/Fieldrunners.app/fx_mortar_glow_shockwave.jpg
+PomeHLE::objc64: UIImage imageWithContentsOfFile: /tmp/fr_inspect/Payload/Fieldrunners.app/fx_mortar_glow_shockwave.jpg -> 256x256
+PomeHLE::objc64: UIImage CGImage receiver=0x6001904d0 class=Some("UIImage")
+PomeHLE::objc64: UIImage imageWithCGImage: source=0x6001904e0
+PomeHLE::arm64_session: performSelector:onThread: initWithData: receiver=0x100304328
+PomeHLE::objc64: NSBundle pathForResource: "fx_buckshot" ofType: "particle" -> /tmp/fr_inspect/Payload/Fieldrunners.app/fx_buckshot.particle
+PomeHLE::objc64: CXMLDocument parsed 1 nodes
+initTextureFromFile: file=0x6001e2790 name="fx_smoke.png"
+PomeHLE::objc64: NSBundle pathForResource: "fx_lava" ofType: "particle" -> /tmp/fr_inspect/Payload/Fieldrunners.app/fx_lava.particle
+PomeHLE::objc64: CXMLDocument parsed 1 nodes
+initTextureFromFile: file=0x600235610 name="fx_lava.png"
+PomeHLE::objc64: UIImage imageWithContentsOfFile: /tmp/pomehle-arm64-visible-map-docs/CachedTextures/fx_lava.png failed
+PomeHLE::objc64: NSBundle pathForResource: "fx_lava" ofType: "png" -> /tmp/fr_inspect/Payload/Fieldrunners.app/fx_lava.png
+PomeHLE::objc64: UIImage imageWithContentsOfFile: /tmp/fr_inspect/Payload/Fieldrunners.app/fx_lava.png -> 256x256
+PomeHLE::objc64: UIImage CGImage receiver=0x600236a00 class=Some("UIImage")
+PomeHLE::objc64: UIImage imageWithCGImage: source=0x600236a10
+PomeHLE::arm64_session: performSelector:onThread: initWithData: receiver=0x100304328
+initTextureFromFile: file=0x6002356c0 name="fx_lava.png"
+PomeHLE::objc64: NSBundle pathForResource: "fx_plasma" ofType: "particle" -> /tmp/fr_inspect/Payload/Fieldrunners.app/fx_plasma.particle
+PomeHLE::objc64: CXMLDocument parsed 1 nodes
+initTextureFromFile: file=0x600288ce0 name="fx_plasmaball.png"
+PomeHLE::objc64: UIImage imageWithContentsOfFile: /tmp/pomehle-arm64-visible-map-docs/CachedTextures/fx_plasmaball.png failed
+PomeHLE::objc64: NSBundle pathForResource: "fx_plasmaball" ofType: "png" -> /tmp/fr_inspect/Payload/Fieldrunners.app/fx_plasmaball.png
+PomeHLE::objc64: UIImage imageWithContentsOfFile: /tmp/fr_inspect/Payload/Fieldrunners.app/fx_plasmaball.png -> 64x64
+PomeHLE::objc64: UIImage CGImage receiver=0x600289e70 class=Some("UIImage")
+PomeHLE::objc64: UIImage imageWithCGImage: source=0x600289e80
+PomeHLE::arm64_session: performSelector:onThread: initWithData: receiver=0x100304328
+PomeHLE::objc64: NSBundle pathForResource: "projectile_missile" ofType: "projectile" -> /tmp/fr_inspect/Payload/Fieldrunners.app/projectile_missile.projectile
+PomeHLE::objc64: CXMLDocument parsed 1 nodes
+PomeHLE::objc64: NSBundle pathForResource: "projectile_missile" ofType: "asc" -> /tmp/fr_inspect/Payload/Fieldrunners.app/projectile_missile.asc
+PomeHLE::objc64: NSString stringWithContentsOfFile: /tmp/fr_inspect/Payload/Fieldrunners.app/projectile_missile.asc -> 413 bytes
+PomeHLE::objc64: NSBundle pathForResource: "projectile_missile_00000" ofType: "png" -> /tmp/fr_inspect/Payload/Fieldrunners.app/projectile_missile_00000.png
+PomeHLE::objc64: NSFileManager fileAttributesAtPath: /tmp/fr_inspect/Payload/Fieldrunners.app/projectile_missile_00000.png size=11545
+initTextureFromFile: file=0x60028cb30 name="projectile_missile_00000.png"
+PomeHLE::objc64: UIImage imageWithContentsOfFile: /tmp/pomehle-arm64-visible-map-docs/CachedTextures/projectile_missile_00000.png failed
+PomeHLE::objc64: NSBundle pathForResource: "projectile_missile_00000" ofType: "png" -> /tmp/fr_inspect/Payload/Fieldrunners.app/projectile_missile_00000.png
+PomeHLE::objc64: UIImage imageWithContentsOfFile: /tmp/fr_inspect/Payload/Fieldrunners.app/projectile_missile_00000.png -> 256x128
+PomeHLE::objc64: UIImage CGImage receiver=0x60028cf30 class=Some("UIImage")
+PomeHLE::objc64: UIImage imageWithCGImage: source=0x60028cf40
+PomeHLE::arm64_session: performSelector:onThread: initWithData: receiver=0x100304328
+PomeHLE::objc64: NSBundle pathForResource: "projectile_lightning" ofType: "projectile" -> /tmp/fr_inspect/Payload/Fieldrunners.app/projectile_lightning.projectile
+PomeHLE::objc64: CXMLDocument parsed 1 nodes
+initTextureFromFile: file=0x60028da10 name="projectile_lightning.png"
+PomeHLE::objc64: UIImage imageWithContentsOfFile: /tmp/pomehle-arm64-visible-map-docs/CachedTextures/projectile_lightning.png failed
+PomeHLE::objc64: NSBundle pathForResource: "projectile_lightning" ofType: "png" -> /tmp/fr_inspect/Payload/Fieldrunners.app/projectile_lightning.png
+PomeHLE::objc64: UIImage imageWithContentsOfFile: /tmp/fr_inspect/Payload/Fieldrunners.app/projectile_lightning.png -> 128x32
+PomeHLE::objc64: UIImage CGImage receiver=0x60028fb80 class=Some("UIImage")
+PomeHLE::objc64: UIImage imageWithCGImage: source=0x60028fb90
+PomeHLE::arm64_session: performSelector:onThread: initWithData: receiver=0x100304328
+PomeHLE::objc64: NSBundle pathForResource: "projectile_goo" ofType: "projectile" -> /tmp/fr_inspect/Payload/Fieldrunners.app/projectile_goo.projectile
+PomeHLE::objc64: CXMLDocument parsed 5 nodes
+PomeHLE::objc64: NSBundle pathForResource: "projectile_goo" ofType: "asc" -> /tmp/fr_inspect/Payload/Fieldrunners.app/projectile_goo.asc
+PomeHLE::objc64: NSString stringWithContentsOfFile: /tmp/fr_inspect/Payload/Fieldrunners.app/projectile_goo.asc -> 655 bytes
+PomeHLE::objc64: NSBundle pathForResource: "projectile_goo_00000" ofType: "png" -> /tmp/fr_inspect/Payload/Fieldrunners.app/projectile_goo_00000.png
+PomeHLE::objc64: NSFileManager fileAttributesAtPath: /tmp/fr_inspect/Payload/Fieldrunners.app/projectile_goo_00000.png size=12408
+initTextureFromFile: file=0x600292400 name="projectile_goo_00000.png"
+PomeHLE::objc64: UIImage imageWithContentsOfFile: /tmp/pomehle-arm64-visible-map-docs/CachedTextures/projectile_goo_00000.png failed
+PomeHLE::objc64: NSBundle pathForResource: "projectile_goo_00000" ofType: "png" -> /tmp/fr_inspect/Payload/Fieldrunners.app/projectile_goo_00000.png
+PomeHLE::objc64: UIImage imageWithContentsOfFile: /tmp/fr_inspect/Payload/Fieldrunners.app/projectile_goo_00000.png -> 256x512
+PomeHLE::objc64: UIImage CGImage receiver=0x600292800 class=Some("UIImage")
+PomeHLE::objc64: UIImage imageWithCGImage: source=0x600292810
+PomeHLE::arm64_session: performSelector:onThread: initWithData: receiver=0x100304328
+PomeHLE::objc64: NSBundle pathForResource: "projectile_mortar" ofType: "projectile" -> /tmp/fr_inspect/Payload/Fieldrunners.app/projectile_mortar.projectile
+PomeHLE::objc64: CXMLDocument parsed 1 nodes
+PomeHLE::objc64: NSBundle pathForResource: "projectile_mortar" ofType: "asc" -> /tmp/fr_inspect/Payload/Fieldrunners.app/projectile_mortar.asc
+PomeHLE::objc64: NSString stringWithContentsOfFile: /tmp/fr_inspect/Payload/Fieldrunners.app/projectile_mortar.asc -> 465 bytes
+PomeHLE::objc64: NSBundle pathForResource: "projectile_mortar_00000" ofType: "png" -> /tmp/fr_inspect/Payload/Fieldrunners.app/projectile_mortar_00000.png
+PomeHLE::objc64: NSFileManager fileAttributesAtPath: /tmp/fr_inspect/Payload/Fieldrunners.app/projectile_mortar_00000.png size=16214
+initTextureFromFile: file=0x6002970b0 name="projectile_mortar_00000.png"
+PomeHLE::objc64: UIImage imageWithContentsOfFile: /tmp/pomehle-arm64-visible-map-docs/CachedTextures/projectile_mortar_00000.png failed
+PomeHLE::objc64: NSBundle pathForResource: "projectile_mortar_00000" ofType: "png" -> /tmp/fr_inspect/Payload/Fieldrunners.app/projectile_mortar_00000.png
+PomeHLE::objc64: UIImage imageWithContentsOfFile: /tmp/fr_inspect/Payload/Fieldrunners.app/projectile_mortar_00000.png -> 256x256
+PomeHLE::objc64: UIImage CGImage receiver=0x6002974b0 class=Some("UIImage")
+PomeHLE::objc64: UIImage imageWithCGImage: source=0x6002974c0
+PomeHLE::arm64_session: performSelector:onThread: initWithData: receiver=0x100304328
+PomeHLE::objc64: NSBundle pathForResource: "projectile_mortar_00001" ofType: "png" -> /tmp/fr_inspect/Payload/Fieldrunners.app/projectile_mortar_00001.png
+PomeHLE::objc64: NSFileManager fileAttributesAtPath: /tmp/fr_inspect/Payload/Fieldrunners.app/projectile_mortar_00001.png size=11635
+initTextureFromFile: file=0x600297a90 name="projectile_mortar_00001.png"
+PomeHLE::objc64: UIImage imageWithContentsOfFile: /tmp/pomehle-arm64-visible-map-docs/CachedTextures/projectile_mortar_00001.png failed
+PomeHLE::objc64: NSBundle pathForResource: "projectile_mortar_00001" ofType: "png" -> /tmp/fr_inspect/Payload/Fieldrunners.app/projectile_mortar_00001.png
+PomeHLE::objc64: UIImage imageWithContentsOfFile: /tmp/fr_inspect/Payload/Fieldrunners.app/projectile_mortar_00001.png -> 256x256
+PomeHLE::objc64: UIImage CGImage receiver=0x600297e90 class=Some("UIImage")
+PomeHLE::objc64: UIImage imageWithCGImage: source=0x600297ea0
+PomeHLE::arm64_session: performSelector:onThread: initWithData: receiver=0x100304328
+PomeHLE::objc64: NSBundle pathForResource: "projectile_flame" ofType: "projectile" -> /tmp/fr_inspect/Payload/Fieldrunners.app/projectile_flame.projectile
+PomeHLE::objc64: CXMLDocument parsed 5 nodes
+PomeHLE::objc64: NSBundle pathForResource: "projectile_buckshot" ofType: "projectile" -> /tmp/fr_inspect/Payload/Fieldrunners.app/projectile_buckshot.projectile
+PomeHLE::objc64: CXMLDocument parsed 5 nodes
+PomeHLE::objc64: NSBundle pathForResource: "projectile_plasma" ofType: "projectile" -> /tmp/fr_inspect/Payload/Fieldrunners.app/projectile_plasma.projectile
+PomeHLE::objc64: CXMLDocument parsed 1 nodes
+PomeHLE::objc64: NSBundle pathForResource: "projectile_plasma" ofType: "asc" -> /tmp/fr_inspect/Payload/Fieldrunners.app/projectile_plasma.asc
+PomeHLE::objc64: NSString stringWithContentsOfFile: /tmp/fr_inspect/Payload/Fieldrunners.app/projectile_plasma.asc -> 450 bytes
+PomeHLE::objc64: NSBundle pathForResource: "projectile_plasma_00000" ofType: "png" -> /tmp/fr_inspect/Payload/Fieldrunners.app/projectile_plasma_00000.png
+PomeHLE::objc64: NSFileManager fileAttributesAtPath: /tmp/fr_inspect/Payload/Fieldrunners.app/projectile_plasma_00000.png size=36882
+initTextureFromFile: file=0x60029ee50 name="projectile_plasma_00000.png"
+PomeHLE::objc64: UIImage imageWithContentsOfFile: /tmp/pomehle-arm64-visible-map-docs/CachedTextures/projectile_plasma_00000.png failed
+PomeHLE::objc64: NSBundle pathForResource: "projectile_plasma_00000" ofType: "png" -> /tmp/fr_inspect/Payload/Fieldrunners.app/projectile_plasma_00000.png
+PomeHLE::objc64: UIImage imageWithContentsOfFile: /tmp/fr_inspect/Payload/Fieldrunners.app/projectile_plasma_00000.png -> 64x512
+PomeHLE::objc64: UIImage CGImage receiver=0x60029f250 class=Some("UIImage")
+PomeHLE::objc64: UIImage imageWithCGImage: source=0x60029f260
+PomeHLE::arm64_session: performSelector:onThread: initWithData: receiver=0x100304328
+PomeHLE::objc64: NSBundle pathForResource: "projectile_plasma_special" ofType: "projectile" -> /tmp/fr_inspect/Payload/Fieldrunners.app/projectile_plasma_special.projectile
+PomeHLE::objc64: CXMLDocument parsed 1 nodes
+PomeHLE::objc64: NSBundle pathForResource: "projectile_plasma_special" ofType: "asc" -> /tmp/fr_inspect/Payload/Fieldrunners.app/projectile_plasma_special.asc
+PomeHLE::objc64: NSString stringWithContentsOfFile: /tmp/fr_inspect/Payload/Fieldrunners.app/projectile_plasma_special.asc -> 491 bytes
+PomeHLE::objc64: NSBundle pathForResource: "projectile_plasma_special_00000" ofType: "png" -> /tmp/fr_inspect/Payload/Fieldrunners.app/projectile_plasma_special_00000.png
+PomeHLE::objc64: NSFileManager fileAttributesAtPath: /tmp/fr_inspect/Payload/Fieldrunners.app/projectile_plasma_special_00000.png size=40448
+initTextureFromFile: file=0x6002a3040 name="projectile_plasma_special_00000.png"
+PomeHLE::objc64: UIImage imageWithContentsOfFile: /tmp/pomehle-arm64-visible-map-docs/CachedTextures/projectile_plasma_special_00000.png failed
+PomeHLE::objc64: NSBundle pathForResource: "projectile_plasma_special_00000" ofType: "png" -> /tmp/fr_inspect/Payload/Fieldrunners.app/projectile_plasma_special_00000.png
+PomeHLE::objc64: UIImage imageWithContentsOfFile: /tmp/fr_inspect/Payload/Fieldrunners.app/projectile_plasma_special_00000.png -> 64x512
+PomeHLE::objc64: UIImage CGImage receiver=0x6002a3470 class=Some("UIImage")
+PomeHLE::objc64: UIImage imageWithCGImage: source=0x6002a3480
+PomeHLE::arm64_session: performSelector:onThread: initWithData: receiver=0x100304328
+PomeHLE::objc64: NSBundle pathForResource: "projectile_lava" ofType: "projectile" -> /tmp/fr_inspect/Payload/Fieldrunners.app/projectile_lava.projectile
+PomeHLE::objc64: CXMLDocument parsed 5 nodes
+PomeHLE::objc64: NSBundle pathForResource: "tower_gatling" ofType: "tower" -> /tmp/fr_inspect/Payload/Fieldrunners.app/tower_gatling.tower
+PomeHLE::objc64: CXMLDocument parsed 5 nodes
+PomeHLE::objc64: NSBundle pathForResource: "tower_gatling" ofType: "asc" -> /tmp/fr_inspect/Payload/Fieldrunners.app/tower_gatling.asc
+PomeHLE::objc64: NSString stringWithContentsOfFile: /tmp/fr_inspect/Payload/Fieldrunners.app/tower_gatling.asc -> 3917 bytes
+PomeHLE::objc64: NSBundle pathForResource: "tower_gatling_00000" ofType: "png" -> /tmp/fr_inspect/Payload/Fieldrunners.app/tower_gatling_00000.png
+PomeHLE::objc64: NSFileManager fileAttributesAtPath: /tmp/fr_inspect/Payload/Fieldrunners.app/tower_gatling_00000.png size=277332
+initTextureFromFile: file=0x6002aa360 name="tower_gatling_00000.png"
+PomeHLE::objc64: UIImage imageWithContentsOfFile: /tmp/pomehle-arm64-visible-map-docs/CachedTextures/tower_gatling_00000.png failed
+PomeHLE::objc64: NSBundle pathForResource: "tower_gatling_00000" ofType: "png" -> /tmp/fr_inspect/Payload/Fieldrunners.app/tower_gatling_00000.png
+PomeHLE::objc64: UIImage imageWithContentsOfFile: /tmp/fr_inspect/Payload/Fieldrunners.app/tower_gatling_00000.png -> 1024x1024
+PomeHLE::objc64: UIImage CGImage receiver=0x6002aa760 class=Some("UIImage")
+PomeHLE::objc64: UIImage imageWithCGImage: source=0x6002aa770
+PomeHLE::arm64_session: performSelector:onThread: initWithData: receiver=0x100304328
+PomeHLE::objc64: NSBundle pathForResource: "tower_gatling_00001" ofType: "png" -> /tmp/fr_inspect/Payload/Fieldrunners.app/tower_gatling_00001.png
+PomeHLE::objc64: NSFileManager fileAttributesAtPath: /tmp/fr_inspect/Payload/Fieldrunners.app/tower_gatling_00001.png size=261810
+initTextureFromFile: file=0x6002acdb0 name="tower_gatling_00001.png"
+PomeHLE::objc64: UIImage imageWithContentsOfFile: /tmp/pomehle-arm64-visible-map-docs/CachedTextures/tower_gatling_00001.png failed
+PomeHLE::objc64: NSBundle pathForResource: "tower_gatling_00001" ofType: "png" -> /tmp/fr_inspect/Payload/Fieldrunners.app/tower_gatling_00001.png
+PomeHLE::objc64: UIImage imageWithContentsOfFile: /tmp/fr_inspect/Payload/Fieldrunners.app/tower_gatling_00001.png -> 1024x1024
+PomeHLE::objc64: UIImage CGImage receiver=0x6002ad1b0 class=Some("UIImage")
+PomeHLE::objc64: UIImage imageWithCGImage: source=0x6002ad1c0
+PomeHLE::arm64_session: performSelector:onThread: initWithData: receiver=0x100304328
+initTextureFromFile: file=0x6002a60b0 name="icon_gatling_tower.png"
+PomeHLE::objc64: UIImage imageWithContentsOfFile: /tmp/pomehle-arm64-visible-map-docs/CachedTextures/icon_gatling_tower.png failed
+PomeHLE::objc64: NSBundle pathForResource: "icon_gatling_tower" ofType: "png" -> /tmp/fr_inspect/Payload/Fieldrunners.app/icon_gatling_tower.png
+PomeHLE::objc64: UIImage imageWithContentsOfFile: /tmp/fr_inspect/Payload/Fieldrunners.app/icon_gatling_tower.png -> 133x117
+PomeHLE::objc64: UIImage CGImage receiver=0x6002af270 class=Some("UIImage")
+PomeHLE::objc64: UIImage imageWithCGImage: source=0x6002af280
+PomeHLE::arm64_session: performSelector:onThread: initWithData: receiver=0x100304328
+initTextureFromFile: file=0x6002a6180 name="icon_gatling_tower_disabled.png"
+PomeHLE::objc64: UIImage imageWithContentsOfFile: /tmp/pomehle-arm64-visible-map-docs/CachedTextures/icon_gatling_tower_disabled.png failed
+PomeHLE::objc64: NSBundle pathForResource: "icon_gatling_tower_disabled" ofType: "png" -> /tmp/fr_inspect/Payload/Fieldrunners.app/icon_gatling_tower_disabled.png
+PomeHLE::objc64: UIImage imageWithContentsOfFile: /tmp/fr_inspect/Payload/Fieldrunners.app/icon_gatling_tower_disabled.png -> 133x117
+PomeHLE::objc64: UIImage CGImage receiver=0x6002af580 class=Some("UIImage")
+PomeHLE::objc64: UIImage imageWithCGImage: source=0x6002af590
+PomeHLE::arm64_session: performSelector:onThread: initWithData: receiver=0x100304328
+PomeHLE::objc64: NSBundle pathForResource: "tower_goo" ofType: "tower" -> /tmp/fr_inspect/Payload/Fieldrunners.app/tower_goo.tower
+PomeHLE::objc64: CXMLDocument parsed 5 nodes
+PomeHLE::objc64: NSBundle pathForResource: "tower_goo" ofType: "asc" -> /tmp/fr_inspect/Payload/Fieldrunners.app/tower_goo.asc
+PomeHLE::objc64: NSString stringWithContentsOfFile: /tmp/fr_inspect/Payload/Fieldrunners.app/tower_goo.asc -> 2620 bytes
+PomeHLE::objc64: NSBundle pathForResource: "tower_goo_00000" ofType: "png" -> /tmp/fr_inspect/Payload/Fieldrunners.app/tower_goo_00000.png
+PomeHLE::objc64: NSFileManager fileAttributesAtPath: /tmp/fr_inspect/Payload/Fieldrunners.app/tower_goo_00000.png size=288787
+initTextureFromFile: file=0x6002b4610 name="tower_goo_00000.png"
+PomeHLE::objc64: UIImage imageWithContentsOfFile: /tmp/pomehle-arm64-visible-map-docs/CachedTextures/tower_goo_00000.png failed
+PomeHLE::objc64: NSBundle pathForResource: "tower_goo_00000" ofType: "png" -> /tmp/fr_inspect/Payload/Fieldrunners.app/tower_goo_00000.png
+PomeHLE::objc64: UIImage imageWithContentsOfFile: /tmp/fr_inspect/Payload/Fieldrunners.app/tower_goo_00000.png -> 1024x1024
+PomeHLE::objc64: UIImage CGImage receiver=0x6002b49d0 class=Some("UIImage")
+PomeHLE::objc64: UIImage imageWithCGImage: source=0x6002b49e0
+PomeHLE::arm64_session: performSelector:onThread: initWithData: receiver=0x100304328
+PomeHLE::objc64: NSBundle pathForResource: "tower_goo_00001" ofType: "png" -> /tmp/fr_inspect/Payload/Fieldrunners.app/tower_goo_00001.png
+PomeHLE::objc64: NSFileManager fileAttributesAtPath: /tmp/fr_inspect/Payload/Fieldrunners.app/tower_goo_00001.png size=49641
+initTextureFromFile: file=0x6002b6e80 name="tower_goo_00001.png"
+PomeHLE::objc64: UIImage imageWithContentsOfFile: /tmp/pomehle-arm64-visible-map-docs/CachedTextures/tower_goo_00001.png failed
+PomeHLE::objc64: NSBundle pathForResource: "tower_goo_00001" ofType: "png" -> /tmp/fr_inspect/Payload/Fieldrunners.app/tower_goo_00001.png
+PomeHLE::objc64: UIImage imageWithContentsOfFile: /tmp/fr_inspect/Payload/Fieldrunners.app/tower_goo_00001.png -> 256x1024
+PomeHLE::objc64: UIImage CGImage receiver=0x6002b7240 class=Some("UIImage")
+PomeHLE::objc64: UIImage imageWithCGImage: source=0x6002b7250
+PomeHLE::arm64_session: performSelector:onThread: initWithData: receiver=0x100304328
+initTextureFromFile: file=0x6002afbd0 name="icon_goo_tower.png"
+PomeHLE::objc64: UIImage imageWithContentsOfFile: /tmp/pomehle-arm64-visible-map-docs/CachedTextures/icon_goo_tower.png failed
+PomeHLE::objc64: NSBundle pathForResource: "icon_goo_tower" ofType: "png" -> /tmp/fr_inspect/Payload/Fieldrunners.app/icon_goo_tower.png
+PomeHLE::objc64: UIImage imageWithContentsOfFile: /tmp/fr_inspect/Payload/Fieldrunners.app/icon_goo_tower.png -> 133x117
+PomeHLE::objc64: UIImage CGImage receiver=0x6002b79f0 class=Some("UIImage")
+PomeHLE::objc64: UIImage imageWithCGImage: source=0x6002b7a00
+PomeHLE::arm64_session: performSelector:onThread: initWithData: receiver=0x100304328
+initTextureFromFile: file=0x6002afca0 name="icon_goo_tower_disabled.png"
+PomeHLE::objc64: UIImage imageWithContentsOfFile: /tmp/pomehle-arm64-visible-map-docs/CachedTextures/icon_goo_tower_disabled.png failed
+PomeHLE::objc64: NSBundle pathForResource: "icon_goo_tower_disabled" ofType: "png" -> /tmp/fr_inspect/Payload/Fieldrunners.app/icon_goo_tower_disabled.png
+PomeHLE::objc64: UIImage imageWithContentsOfFile: /tmp/fr_inspect/Payload/Fieldrunners.app/icon_goo_tower_disabled.png -> 133x117
+PomeHLE::objc64: UIImage CGImage receiver=0x6002b7ce0 class=Some("UIImage")
+PomeHLE::objc64: UIImage imageWithCGImage: source=0x6002b7cf0
+PomeHLE::arm64_session: performSelector:onThread: initWithData: receiver=0x100304328
+PomeHLE::objc64: NSBundle pathForResource: "tower_missile" ofType: "tower" -> /tmp/fr_inspect/Payload/Fieldrunners.app/tower_missile.tower
+PomeHLE::objc64: CXMLDocument parsed 5 nodes
+PomeHLE::objc64: NSBundle pathForResource: "tower_missile" ofType: "asc" -> /tmp/fr_inspect/Payload/Fieldrunners.app/tower_missile.asc
+PomeHLE::objc64: NSString stringWithContentsOfFile: /tmp/fr_inspect/Payload/Fieldrunners.app/tower_missile.asc -> 2503 bytes
+PomeHLE::objc64: NSBundle pathForResource: "tower_missile_00000" ofType: "png" -> /tmp/fr_inspect/Payload/Fieldrunners.app/tower_missile_00000.png
+PomeHLE::objc64: NSFileManager fileAttributesAtPath: /tmp/fr_inspect/Payload/Fieldrunners.app/tower_missile_00000.png size=191808
+initTextureFromFile: file=0x6002bece0 name="tower_missile_00000.png"
+PomeHLE::objc64: UIImage imageWithContentsOfFile: /tmp/pomehle-arm64-visible-map-docs/CachedTextures/tower_missile_00000.png failed
+PomeHLE::objc64: NSBundle pathForResource: "tower_missile_00000" ofType: "png" -> /tmp/fr_inspect/Payload/Fieldrunners.app/tower_missile_00000.png
+PomeHLE::objc64: UIImage imageWithContentsOfFile: /tmp/fr_inspect/Payload/Fieldrunners.app/tower_missile_00000.png -> 1024x1024
+PomeHLE::objc64: UIImage CGImage receiver=0x6002bf0e0 class=Some("UIImage")
+PomeHLE::objc64: UIImage imageWithCGImage: source=0x6002bf0f0
+PomeHLE::arm64_session: performSelector:onThread: initWithData: receiver=0x100304328
+initTextureFromFile: file=0x6002b8420 name="icon_missile_tower.png"
+PomeHLE::objc64: UIImage imageWithContentsOfFile: /tmp/pomehle-arm64-visible-map-docs/CachedTextures/icon_missile_tower.png failed
+PomeHLE::objc64: NSBundle pathForResource: "icon_missile_tower" ofType: "png" -> /tmp/fr_inspect/Payload/Fieldrunners.app/icon_missile_tower.png
+PomeHLE::objc64: UIImage imageWithContentsOfFile: /tmp/fr_inspect/Payload/Fieldrunners.app/icon_missile_tower.png -> 133x117
+PomeHLE::objc64: UIImage CGImage receiver=0x6002c1cb0 class=Some("UIImage")
+PomeHLE::objc64: UIImage imageWithCGImage: source=0x6002c1cc0
+PomeHLE::arm64_session: performSelector:onThread: initWithData: receiver=0x100304328
+initTextureFromFile: file=0x6002b84f0 name="icon_missile_tower_disabled.png"
+PomeHLE::objc64: UIImage imageWithContentsOfFile: /tmp/pomehle-arm64-visible-map-docs/CachedTextures/icon_missile_tower_disabled.png failed
+PomeHLE::objc64: NSBundle pathForResource: "icon_missile_tower_disabled" ofType: "png" -> /tmp/fr_inspect/Payload/Fieldrunners.app/icon_missile_tower_disabled.png
+PomeHLE::objc64: UIImage imageWithContentsOfFile: /tmp/fr_inspect/Payload/Fieldrunners.app/icon_missile_tower_disabled.png -> 133x117
+PomeHLE::objc64: UIImage CGImage receiver=0x6002c1fc0 class=Some("UIImage")
+PomeHLE::objc64: UIImage imageWithCGImage: source=0x6002c1fd0
+PomeHLE::arm64_session: performSelector:onThread: initWithData: receiver=0x100304328
+PomeHLE::objc64: NSBundle pathForResource: "tower_lightning" ofType: "tower" -> /tmp/fr_inspect/Payload/Fieldrunners.app/tower_lightning.tower
+PomeHLE::objc64: CXMLDocument parsed 5 nodes
+PomeHLE::objc64: NSBundle pathForResource: "tower_lightning" ofType: "asc" -> /tmp/fr_inspect/Payload/Fieldrunners.app/tower_lightning.asc
+PomeHLE::objc64: NSString stringWithContentsOfFile: /tmp/fr_inspect/Payload/Fieldrunners.app/tower_lightning.asc -> 442 bytes
+PomeHLE::objc64: NSBundle pathForResource: "tower_lightning_00000" ofType: "png" -> /tmp/fr_inspect/Payload/Fieldrunners.app/tower_lightning_00000.png
+PomeHLE::objc64: NSFileManager fileAttributesAtPath: /tmp/fr_inspect/Payload/Fieldrunners.app/tower_lightning_00000.png size=24530
+initTextureFromFile: file=0x6002c6270 name="tower_lightning_00000.png"
+PomeHLE::objc64: UIImage imageWithContentsOfFile: /tmp/pomehle-arm64-visible-map-docs/CachedTextures/tower_lightning_00000.png failed
+PomeHLE::objc64: NSBundle pathForResource: "tower_lightning_00000" ofType: "png" -> /tmp/fr_inspect/Payload/Fieldrunners.app/tower_lightning_00000.png
+PomeHLE::objc64: UIImage imageWithContentsOfFile: /tmp/fr_inspect/Payload/Fieldrunners.app/tower_lightning_00000.png -> 128x1024
+PomeHLE::objc64: UIImage CGImage receiver=0x6002c6670 class=Some("UIImage")
+PomeHLE::objc64: UIImage imageWithCGImage: source=0x6002c6680
+PomeHLE::arm64_session: performSelector:onThread: initWithData: receiver=0x100304328
+initTextureFromFile: file=0x6002c2640 name="icon_lightning_tower.png"
+PomeHLE::objc64: UIImage imageWithContentsOfFile: /tmp/pomehle-arm64-visible-map-docs/CachedTextures/icon_lightning_tower.png failed
+PomeHLE::objc64: NSBundle pathForResource: "icon_lightning_tower" ofType: "png" -> /tmp/fr_inspect/Payload/Fieldrunners.app/icon_lightning_tower.png
+PomeHLE::objc64: UIImage imageWithContentsOfFile: /tmp/fr_inspect/Payload/Fieldrunners.app/icon_lightning_tower.png -> 133x117
+PomeHLE::objc64: UIImage CGImage receiver=0x6002c70f0 class=Some("UIImage")
+PomeHLE::objc64: UIImage imageWithCGImage: source=0x6002c7100
+PomeHLE::arm64_session: performSelector:onThread: initWithData: receiver=0x100304328
+initTextureFromFile: file=0x6002c2710 name="icon_lightning_tower_disabled.png"
+PomeHLE::objc64: UIImage imageWithContentsOfFile: /tmp/pomehle-arm64-visible-map-docs/CachedTextures/icon_lightning_tower_disabled.png failed
+PomeHLE::objc64: NSBundle pathForResource: "icon_lightning_tower_disabled" ofType: "png" -> /tmp/fr_inspect/Payload/Fieldrunners.app/icon_lightning_tower_disabled.png
+PomeHLE::objc64: UIImage imageWithContentsOfFile: /tmp/fr_inspect/Payload/Fieldrunners.app/icon_lightning_tower_disabled.png -> 133x117
+PomeHLE::objc64: UIImage CGImage receiver=0x6002c7400 class=Some("UIImage")
+PomeHLE::objc64: UIImage imageWithCGImage: source=0x6002c7410
+PomeHLE::arm64_session: performSelector:onThread: initWithData: receiver=0x100304328
+PomeHLE::objc64: NSBundle pathForResource: "game_hud_wide" ofType: "form" -> /tmp/fr_inspect/Payload/Fieldrunners.app/game_hud_wide.form
+PomeHLE::objc64: CXMLDocument parsed 26 nodes
+initTextureFromFile: file=0x6002e02f0 name="hud_configure.png"
+PomeHLE::objc64: UIImage imageWithContentsOfFile: /tmp/pomehle-arm64-visible-map-docs/CachedTextures/hud_configure.png failed
+PomeHLE::objc64: NSBundle pathForResource: "hud_configure" ofType: "png" -> /tmp/fr_inspect/Payload/Fieldrunners.app/hud_configure.png
+PomeHLE::objc64: UIImage imageWithContentsOfFile: /tmp/fr_inspect/Payload/Fieldrunners.app/hud_configure.png -> 128x128
+PomeHLE::objc64: UIImage CGImage receiver=0x6002e34f0 class=Some("UIImage")
+PomeHLE::objc64: UIImage imageWithCGImage: source=0x6002e3500
+PomeHLE::arm64_session: performSelector:onThread: initWithData: receiver=0x100304328
+initTextureFromFile: file=0x6002e3880 name="hud_pause.png"
+PomeHLE::objc64: UIImage imageWithContentsOfFile: /tmp/pomehle-arm64-visible-map-docs/CachedTextures/hud_pause.png failed
+PomeHLE::objc64: NSBundle pathForResource: "hud_pause" ofType: "png" -> /tmp/fr_inspect/Payload/Fieldrunners.app/hud_pause.png
+PomeHLE::objc64: UIImage imageWithContentsOfFile: /tmp/fr_inspect/Payload/Fieldrunners.app/hud_pause.png -> 128x128
+PomeHLE::objc64: UIImage CGImage receiver=0x6002e6cb0 class=Some("UIImage")
+PomeHLE::objc64: UIImage imageWithCGImage: source=0x6002e6cc0
+PomeHLE::arm64_session: performSelector:onThread: initWithData: receiver=0x100304328
+initTextureFromFile: file=0x6002e46e0 name="hud_pause.png"
+initTextureFromFile: file=0x6002e5580 name="hud_play.png"
+PomeHLE::objc64: UIImage imageWithContentsOfFile: /tmp/pomehle-arm64-visible-map-docs/CachedTextures/hud_play.png failed
+PomeHLE::objc64: NSBundle pathForResource: "hud_play" ofType: "png" -> /tmp/fr_inspect/Payload/Fieldrunners.app/hud_play.png
+PomeHLE::objc64: UIImage imageWithContentsOfFile: /tmp/fr_inspect/Payload/Fieldrunners.app/hud_play.png -> 128x128
+PomeHLE::objc64: UIImage CGImage receiver=0x6002e6f70 class=Some("UIImage")
+PomeHLE::objc64: UIImage imageWithCGImage: source=0x6002e6f80
+PomeHLE::arm64_session: performSelector:onThread: initWithData: receiver=0x100304328
+initTextureFromFile: file=0x6002e7f10 name="icon_sell.png"
+PomeHLE::objc64: UIImage imageWithContentsOfFile: /tmp/pomehle-arm64-visible-map-docs/CachedTextures/icon_sell.png failed
+PomeHLE::objc64: NSBundle pathForResource: "icon_sell" ofType: "png" -> /tmp/fr_inspect/Payload/Fieldrunners.app/icon_sell.png
+PomeHLE::objc64: UIImage imageWithContentsOfFile: /tmp/fr_inspect/Payload/Fieldrunners.app/icon_sell.png -> 133x117
+PomeHLE::objc64: UIImage CGImage receiver=0x6002eb5c0 class=Some("UIImage")
+PomeHLE::objc64: UIImage imageWithCGImage: source=0x6002eb5d0
+PomeHLE::arm64_session: performSelector:onThread: initWithData: receiver=0x100304328
+initTextureFromFile: file=0x6002eb970 name="icon_upgrade.png"
+PomeHLE::objc64: UIImage imageWithContentsOfFile: /tmp/pomehle-arm64-visible-map-docs/CachedTextures/icon_upgrade.png failed
+PomeHLE::objc64: NSBundle pathForResource: "icon_upgrade" ofType: "png" -> /tmp/fr_inspect/Payload/Fieldrunners.app/icon_upgrade.png
+PomeHLE::objc64: UIImage imageWithContentsOfFile: /tmp/fr_inspect/Payload/Fieldrunners.app/icon_upgrade.png -> 133x117
+PomeHLE::objc64: UIImage CGImage receiver=0x6002ef1d0 class=Some("UIImage")
+PomeHLE::objc64: UIImage imageWithCGImage: source=0x6002ef1e0
+PomeHLE::arm64_session: performSelector:onThread: initWithData: receiver=0x100304328
+initTextureFromFile: file=0x6002ed570 name="icon_upgrade_disabled.png"
+PomeHLE::objc64: UIImage imageWithContentsOfFile: /tmp/pomehle-arm64-visible-map-docs/CachedTextures/icon_upgrade_disabled.png failed
+PomeHLE::objc64: NSBundle pathForResource: "icon_upgrade_disabled" ofType: "png" -> /tmp/fr_inspect/Payload/Fieldrunners.app/icon_upgrade_disabled.png
+PomeHLE::objc64: UIImage imageWithContentsOfFile: /tmp/fr_inspect/Payload/Fieldrunners.app/icon_upgrade_disabled.png -> 133x117
+PomeHLE::objc64: UIImage CGImage receiver=0x6002ef4c0 class=Some("UIImage")
+PomeHLE::objc64: UIImage imageWithCGImage: source=0x6002ef4d0
+PomeHLE::arm64_session: performSelector:onThread: initWithData: receiver=0x100304328
+initTextureFromFile: file=0x6002ef830 name="hud_fast_forward.png"
+PomeHLE::objc64: UIImage imageWithContentsOfFile: /tmp/pomehle-arm64-visible-map-docs/CachedTextures/hud_fast_forward.png failed
+PomeHLE::objc64: NSBundle pathForResource: "hud_fast_forward" ofType: "png" -> /tmp/fr_inspect/Payload/Fieldrunners.app/hud_fast_forward.png
+PomeHLE::objc64: UIImage imageWithContentsOfFile: /tmp/fr_inspect/Payload/Fieldrunners.app/hud_fast_forward.png -> 128x128
+PomeHLE::objc64: UIImage CGImage receiver=0x6002f2000 class=Some("UIImage")
+PomeHLE::objc64: UIImage imageWithCGImage: source=0x6002f2010
+PomeHLE::arm64_session: performSelector:onThread: initWithData: receiver=0x100304328
+initTextureFromFile: file=0x6002ef9f0 name="hud_fast_forward_onglow.png"
+PomeHLE::objc64: UIImage imageWithContentsOfFile: /tmp/pomehle-arm64-visible-map-docs/CachedTextures/hud_fast_forward_onglow.png failed
+PomeHLE::objc64: NSBundle pathForResource: "hud_fast_forward_onglow" ofType: "png" -> /tmp/fr_inspect/Payload/Fieldrunners.app/hud_fast_forward_onglow.png
+PomeHLE::objc64: UIImage imageWithContentsOfFile: /tmp/fr_inspect/Payload/Fieldrunners.app/hud_fast_forward_onglow.png -> 128x128
+PomeHLE::objc64: UIImage CGImage receiver=0x6002f22f0 class=Some("UIImage")
+PomeHLE::objc64: UIImage imageWithCGImage: source=0x6002f2300
+PomeHLE::arm64_session: performSelector:onThread: initWithData: receiver=0x100304328
+initTextureFromFile: file=0x6002f08a0 name="hud_fast_forward_on.png"
+PomeHLE::objc64: UIImage imageWithContentsOfFile: /tmp/pomehle-arm64-visible-map-docs/CachedTextures/hud_fast_forward_on.png failed
+PomeHLE::objc64: NSBundle pathForResource: "hud_fast_forward_on" ofType: "png" -> /tmp/fr_inspect/Payload/Fieldrunners.app/hud_fast_forward_on.png
+PomeHLE::objc64: UIImage imageWithContentsOfFile: /tmp/fr_inspect/Payload/Fieldrunners.app/hud_fast_forward_on.png -> 128x128
+PomeHLE::objc64: UIImage CGImage receiver=0x6002f25e0 class=Some("UIImage")
+PomeHLE::objc64: UIImage imageWithCGImage: source=0x6002f25f0
+PomeHLE::arm64_session: performSelector:onThread: initWithData: receiver=0x100304328
+initTextureFromFile: file=0x6002f2940 name="button_selection_credits.png"
+initTextureFromFile: file=0x6002f51e0 name="hud_text_bubble.jpg"
+PomeHLE::objc64: UIImage imageWithContentsOfFile: /tmp/pomehle-arm64-visible-map-docs/CachedTextures/hud_text_bubble.png failed
+PomeHLE::objc64: NSBundle pathForResource: "hud_text_bubble" ofType: "jpg" -> /tmp/fr_inspect/Payload/Fieldrunners.app/hud_text_bubble.jpg
+PomeHLE::objc64: UIImage imageWithContentsOfFile: /tmp/fr_inspect/Payload/Fieldrunners.app/hud_text_bubble.jpg -> 960x540
+PomeHLE::objc64: UIImage CGImage receiver=0x6002f6410 class=Some("UIImage")
+PomeHLE::objc64: UIImage imageWithCGImage: source=0x6002f6420
+PomeHLE::arm64_session: performSelector:onThread: initWithData: receiver=0x100304328
+initTextureFromFile: file=0x6002f6be0 name="achievement_box.png"
+PomeHLE::objc64: UIImage imageWithContentsOfFile: /tmp/pomehle-arm64-visible-map-docs/CachedTextures/achievement_box.png failed
+PomeHLE::objc64: NSBundle pathForResource: "achievement_box" ofType: "png" -> /tmp/fr_inspect/Payload/Fieldrunners.app/achievement_box.png
+PomeHLE::objc64: UIImage imageWithContentsOfFile: /tmp/fr_inspect/Payload/Fieldrunners.app/achievement_box.png -> 728x200
+PomeHLE::objc64: UIImage CGImage receiver=0x6002f96f0 class=Some("UIImage")
+PomeHLE::objc64: UIImage imageWithCGImage: source=0x6002f9700
+PomeHLE::arm64_session: performSelector:onThread: initWithData: receiver=0x100304328
+initTextureFromFile: file=0x6002f98e0 name="hud_money.png"
+PomeHLE::objc64: UIImage imageWithContentsOfFile: /tmp/pomehle-arm64-visible-map-docs/CachedTextures/hud_money.png failed
+PomeHLE::objc64: NSBundle pathForResource: "hud_money" ofType: "png" -> /tmp/fr_inspect/Payload/Fieldrunners.app/hud_money.png
+PomeHLE::objc64: UIImage imageWithContentsOfFile: /tmp/fr_inspect/Payload/Fieldrunners.app/hud_money.png -> 90x90
+PomeHLE::objc64: UIImage CGImage receiver=0x6002fa1a0 class=Some("UIImage")
+PomeHLE::objc64: UIImage imageWithCGImage: source=0x6002fa1b0
+PomeHLE::arm64_session: performSelector:onThread: initWithData: receiver=0x100304328
+initTextureFromFile: file=0x6002fa300 name="hud_health.png"
+PomeHLE::objc64: UIImage imageWithContentsOfFile: /tmp/pomehle-arm64-visible-map-docs/CachedTextures/hud_health.png failed
+PomeHLE::objc64: NSBundle pathForResource: "hud_health" ofType: "png" -> /tmp/fr_inspect/Payload/Fieldrunners.app/hud_health.png
+PomeHLE::objc64: UIImage imageWithContentsOfFile: /tmp/fr_inspect/Payload/Fieldrunners.app/hud_health.png -> 90x90
+PomeHLE::objc64: UIImage CGImage receiver=0x6002fabc0 class=Some("UIImage")
+PomeHLE::objc64: UIImage imageWithCGImage: source=0x6002fabd0
+PomeHLE::arm64_session: performSelector:onThread: initWithData: receiver=0x100304328
+initTextureFromFile: file=0x6002fad30 name="hud_clock.png"
+PomeHLE::objc64: UIImage imageWithContentsOfFile: /tmp/pomehle-arm64-visible-map-docs/CachedTextures/hud_clock.png failed
+PomeHLE::objc64: NSBundle pathForResource: "hud_clock" ofType: "png" -> /tmp/fr_inspect/Payload/Fieldrunners.app/hud_clock.png
+PomeHLE::objc64: UIImage imageWithContentsOfFile: /tmp/fr_inspect/Payload/Fieldrunners.app/hud_clock.png -> 109x109
+PomeHLE::objc64: UIImage CGImage receiver=0x6002fb740 class=Some("UIImage")
+PomeHLE::objc64: UIImage imageWithCGImage: source=0x6002fb750
+PomeHLE::arm64_session: performSelector:onThread: initWithData: receiver=0x100304328
+initTextureFromFile: file=0x6002fb880 name="text_victory.png"
+PomeHLE::objc64: UIImage imageWithContentsOfFile: /tmp/pomehle-arm64-visible-map-docs/CachedTextures/text_victory.png failed
+PomeHLE::objc64: NSBundle pathForResource: "text_victory" ofType: "png" -> /tmp/fr_inspect/Payload/Fieldrunners.app/text_victory.png
+PomeHLE::objc64: UIImage imageWithContentsOfFile: /tmp/fr_inspect/Payload/Fieldrunners.app/text_victory.png -> 310x52
+PomeHLE::objc64: UIImage CGImage receiver=0x6002fbdd0 class=Some("UIImage")
+PomeHLE::objc64: UIImage imageWithCGImage: source=0x6002fbde0
+PomeHLE::arm64_session: performSelector:onThread: initWithData: receiver=0x100304328
+initTextureFromFile: file=0x6002fbf10 name="text_defeat.png"
+PomeHLE::objc64: UIImage imageWithContentsOfFile: /tmp/pomehle-arm64-visible-map-docs/CachedTextures/text_defeat.png failed
+PomeHLE::objc64: NSBundle pathForResource: "text_defeat" ofType: "png" -> /tmp/fr_inspect/Payload/Fieldrunners.app/text_defeat.png
+PomeHLE::objc64: UIImage imageWithContentsOfFile: /tmp/fr_inspect/Payload/Fieldrunners.app/text_defeat.png -> 274x51
+PomeHLE::objc64: UIImage CGImage receiver=0x6002fc450 class=Some("UIImage")
+PomeHLE::objc64: UIImage imageWithCGImage: source=0x6002fc460
+PomeHLE::arm64_session: performSelector:onThread: initWithData: receiver=0x100304328
+PomeHLE::objc64: objc_msgSend: unrecognized selector -drawInRect:withFont:lineBreakMode:alignment: on 0x6002fc4f0 (NSString)
+PomeHLE::arm64_session: performSelector:onThread: initWithData: receiver=0x100304328
+PomeHLE::objc64: objc_msgSend: unrecognized selector -drawInRect:withFont:lineBreakMode:alignment: on 0x6002fc5a0 (NSString)
+PomeHLE::arm64_session: performSelector:onThread: initWithData: receiver=0x100304328
+PomeHLE::objc64: objc_msgSend: unrecognized selector -drawInRect:withFont:lineBreakMode:alignment: on 0x6002fc650 (NSString)
+PomeHLE::arm64_session: performSelector:onThread: initWithData: receiver=0x100304328
+PomeHLE::objc64: objc_msgSend: unrecognized selector -drawInRect:withFont:lineBreakMode:alignment: on 0x6002fc700 (NSString)
+PomeHLE::arm64_session: performSelector:onThread: initWithData: receiver=0x100304328
+PomeHLE::objc64: NSBundle localizedStringForKey: "TouchScreenBeginPlay" value="" table="" -> "TouchScreenBeginPlay"
+PomeHLE::objc64: objc_msgSend: unrecognized selector -drawInRect:withFont:lineBreakMode:alignment: on 0x6002fc960 (NSString)
+PomeHLE::arm64_session: performSelector:onThread: initWithData: receiver=0x100304328
+PomeHLE::objc64: objc_msgSend: unrecognized selector -drawInRect:withFont:lineBreakMode:alignment: on 0x6002fca10 (NSString)
+PomeHLE::arm64_session: performSelector:onThread: initWithData: receiver=0x100304328
+PomeHLE::objc64: objc_msgSend: unrecognized selector -drawInRect:withFont:lineBreakMode:alignment: on 0x6002fcac0 (NSString)
+PomeHLE::arm64_session: performSelector:onThread: initWithData: receiver=0x100304328
+PomeHLE::objc64: objc_msgSend: unrecognized selector -drawInRect:withFont:lineBreakMode:alignment: on 0x6002fc8d0 (NSString)
+PomeHLE::arm64_session: performSelector:onThread: initWithData: receiver=0x100304328
+visible map: form="game_hud" green_pixels=58753 colors=35556
+visible map after 2s: green_pixels=58753
+test arm64_session::game_tests::arm64_fieldrunners_strict_start_draws_visible_map ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 420 filtered out; finished in 179.36s
+

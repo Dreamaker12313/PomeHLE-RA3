@@ -12,6 +12,7 @@ xcrun --sdk iphoneos clang \
     -miphoneos-version-min=11.0 \
     -isysroot "$SDK" \
     -fno-objc-arc \
+    -fblocks \
     -framework UIKit -framework Foundation \
     -Wl,-no_fixup_chains \
     -o "$OUT/TestApp" \

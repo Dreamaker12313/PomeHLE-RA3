@@ -1,0 +1,80 @@
+warning: PomeHLE_version@0.3.0: Cargo.toml version (v0.3.0) is not a prefix of `git describe` version (v1.4.0-20-g362d4502)!
+warning: unreachable statement
+    --> src/arm64_session.rs:3604:9
+     |
+3603 |         return;
+     |         ------ any code following this expression is unreachable
+3604 |         println!("trace timer: {:?}", session.last_timer_fire());
+     |         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ unreachable statement
+     |
+     = note: `#[warn(unreachable_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: variable does not need to be mutable
+    --> src/arm64_session.rs:5240:13
+     |
+5240 |         let mut probe = |session: &mut Arm64Session, label: &str, tile: (u64, u64)| {
+     |             ----^^^^^
+     |             |
+     |             help: remove this `mut`
+     |
+     = note: `#[warn(unused_mut)]` (part of `#[warn(unused)]`) on by default
+
+warning: value assigned to `projectile_list` is never read
+    --> src/arm64_session.rs:5558:35
+     |
+5558 |         let mut projectile_list = read_u64(&session.mem, map + 88).unwrap_or(0);
+     |                                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ this value is reassigned later and never used
+...
+5609 |             projectile_list = read_u64(&session.mem, map + 88).unwrap_or(0);
+     |             --------------------------------------------------------------- `projectile_list` is overwritten here before the previous value is read
+     |
+     = note: `#[warn(unused_assignments)]` (part of `#[warn(unused)]`) on by default
+
+warning: `PomeHLE` (lib test) generated 3 warnings (run `cargo fix --lib -p PomeHLE --tests` to apply 1 suggestion)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.28s
+     Running unittests src/lib.rs (target/debug/deps/PomeHLE-c0b0ce2013f1931f)
+
+running 1 test
+touchesBegan receiver=0x600001030 class=Some(4295003608) args=[0, 0]
+SessionReport {
+    entry_point: 4294984488,
+    segments: 3,
+    sections: 22,
+    bound: 20,
+    direct_bindings: 8,
+    unresolved: 0,
+    objc_classes: 52,
+    main_result: 0,
+    window_visible: true,
+    subviews: 1,
+    touch_count: 1,
+    gl_calls: 0,
+    first_draw: None,
+    eagl_presents: 0,
+    missing_selectors: [],
+}
+trace:
+_objc_autoreleasePoolPush (svc #7) at 0x500000030
+_UIApplicationMain (svc #4) at 0x500000018
+UIApplicationMain delegate class AppDelegate
+_objc_alloc (svc #5) at 0x500000020
+_objc_msgSend (svc #3) at 0x500000010
+_objc_msgSend (svc #3) at 0x500000010
+_objc_setProperty_nonatomic (svc #9) at 0x500000040
+_objc_alloc (svc #5) at 0x500000020
+_objc_msgSend (svc #3) at 0x500000010
+_objc_msgSendSuper2 (svc #8) at 0x500000038
+_objc_msgSend (svc #3) at 0x500000010
+_objc_setProperty_nonatomic (svc #9) at 0x500000040
+_objc_msgSend (svc #3) at 0x500000010
+_objc_msgSend (svc #3) at 0x500000010
+_objc_msgSend (svc #3) at 0x500000010
+_objc_msgSend (svc #3) at 0x500000010
+_objc_msgSend (svc #3) at 0x500000010
+delegate didFinishLaunchingWithOptions -> 1
+main returned 0
+touchCount after one touch: 1
+test arm64_session::tests::minimal_arm64_ios11_app_launches_and_handles_touch ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 420 filtered out; finished in 0.16s
+

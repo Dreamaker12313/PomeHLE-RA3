@@ -966,3 +966,590 @@ POMEHLE_ARM64_APP_BUNDLE=/tmp/fr_inspect/Payload/Fieldrunners.app \
 当前结论：首局地图和 HUD 已可见，真实触摸能启动建塔并创建 cursor，但
 `isValidBuildLocation:` 在测试覆盖的所有视图坐标都返回 false，松手走非法分支。
 在查清这个判定和拖拽移动重算路径前，不把本轮写成“可放塔”或“可玩”。
+
+## 12. 2026-12-15 第一波推进的根因：libSystem 的 memset/memcpy 家族缺失
+
+### 12.1 现象
+
+首局地图、HUD 都已可见，第一波敌人会在 34.4 虚拟秒生成，但敌人
+`_health=0.000`、`_currentPathNode` 恒为 24、`_pathProgress` 恒为 0，
+即敌人站在出生点不动。
+
+### 12.2 证据链（全部来自 `otool -arch arm64 -tv/-oV` 与探针实测）
+
+1. `-[Enemy updateMoveStateWithElapsedTime:]`（imp `0x100013e28`）在
+   `0x100013f6c` 读 `_health` 后 `fcmp s0, #0.0; b.hi 0x100014038`：
+   health 不大于 0 就跳过移动。
+2. `-[Enemy initWithClass:withMap:]`（`0x1000120b8`）在 `0x100012288` 用
+   `[_enemyClass _maxHealth]` 写 `_health`（100）；随后
+   `-[Enemy applyHealthModifier:]`（`0x100012538`）执行 `_health *= s0`。
+3. 生成路径 `beginWave:forceLoad:`（`0x1000dbc5c..0x1000dbcb4`）：
+   `s9 = 常量 float 表[w8]` → `s9 *= [stream _healthModifier]` →
+   `s0 = [wave _healthModifiers][w8]`（裸 float 数组）→ `s0 = s9 * s0` →
+   `[enemy applyHealthModifier:s0]`。
+4. `-[Wave init]`（`0x1000cb2dc`）里：`_streams = [[NSMutableArray alloc] init]`、
+   `malloc(12)` 存入 `_healthModifiers`（ivar 偏移 24）、
+   **`_memset_pattern16(dst, 0x1001cdd00, 12)`**。`0x1001cdd00` 处的 16 字节是
+   `0000803f`×4，即四个 `1.0f`。
+5. `nm -arch arm64 -u` 显示 `_memset_pattern16`/`_memset`/`_memcpy`/
+   `_memmove`/`_bzero`/`_strlen`/`_strcmp`/`___memcpy_chk` 都在导入表里，
+   而 ARM64 的 HLE 符号分发表只实现了 `_malloc`/`_free`，其余全部落到
+   “未知函数返回 0”的兜底分支：`malloc(12)` 拿到的是零，于是每个 wave 的
+   修饰表都是 0，敌人血量被乘成 0。
+
+探针 `arm64_fieldrunners_wave_probe` 的实测对照（日志已归档到
+`dev-docs/arm64-evidence/fieldrunners-arm64-wave-probe-{before,after}-memset-2026-12-15.log`）：
+
+| 字段 | 修复前 | 修复后 |
+| --- | --- | --- |
+| `wave._healthModifiers` | `0x0`，表读出 `NaN` | `0x8053a4620`，表 `[1.0, 1.0, 1.0, 0.0]` |
+| `enemy._health` | `0.000` | `35.000` |
+| `enemy._currentPathNode` | 恒 `24` | `24 → 23 → … → 17` |
+| `enemy._pathProgress` | 恒 `0.000000` | `0.257 → 0.471 → 0.686 …` |
+| `enemy._destinationTileGridIndex` | `4294967295` | `201 → 202 → … → 208` |
+| 敌人数量 | 1 | t=17.0 时第二个敌人入场 |
+
+### 12.3 修改
+
+`src/arm64_session.rs` 的 `dispatch_svc` 新增 libSystem 的内存/字节串原语：
+`_memset`、`_bzero`、`_memset_pattern4`、`_memset_pattern8`、
+`_memset_pattern16`、`_memcpy`、`_memmove`、`___memcpy_chk`、`_strlen`、
+`_strcmp`，外加 `fill_guest_pattern` 辅助函数（按 pattern 重复填充，分块写入）。
+
+两条保护：
+
+- 单次长度超过 `LIBC_LENGTH_LIMIT`（64 MiB）时**拒绝并记日志**，不写内存。
+  实测 Flurry 的 `flurryReachabilityForInternetConnection` 会用
+  `0x100273448`（约 4.3 GiB）去 `_bzero` 一个栈地址；不设上限时它会把整个
+  guest 地址空间写坏，随后在 reachability 里死循环到 wall-clock deadline。
+  这是 Flurry 统计代码自己的 bug（长度来自一个我们没实现的系统调用），
+  不在本轮里程碑范围内，只做隔离。
+- `POMEHLE_ARM64_LIBC_TRACE=1` 打印前 64 次 libc 调用的参数，默认关闭。
+
+### 12.4 复现
+
+```bash
+export PATH="/opt/homebrew/bin:$HOME/.rustup/toolchains/stable-aarch64-apple-darwin/bin:$PATH"
+export CMAKE_POLICY_VERSION_MINIMUM=3.5
+POMEHLE_ARM64_APP_BUNDLE=/tmp/fr_inspect/Payload/Fieldrunners.app \
+  cargo test --lib arm64_fieldrunners_wave_probe -- --ignored --nocapture
+POMEHLE_ARM64_APP_BUNDLE=/tmp/fr_inspect/Payload/Fieldrunners.app \
+  cargo test --lib arm64_fieldrunners_strict_tower_placement -- --ignored --nocapture
+```
+
+### 12.5 探针修正
+
+`guest_path_nodes` 原先用 `-unsignedIntValue` 读敌人的 `_pathNodes`，但那些
+节点是游戏自己的 `Point2i` 对象（只实现 `x`/`y`/`setX:`/`setY:`），于是整条
+路被读成 25 个 `(0, 0)`，严格测试报 “no tile next to the road is inside the
+build bounds”。改为发 `-x`/`-y`，并在全部节点都是原点时回退到
+`guest_waypoints`。这只改测试辅助函数，不改 guest 行为。
+
+### 12.6 放塔被拒的真正原因：路比敌人路径宽一圈
+
+`arm64_fieldrunners_strict_tower_placement` 之前只在“紧贴敌人路径”的格子上落塔，
+38 个候选全部被游戏拒绝。新增只读探针
+`arm64_fieldrunners_build_scan_probe`：按下第一座塔按钮后，用 `touchesMoved:`
+扫过 23×15 个视图坐标，读回游戏自己算出的 `[_towerCursor _tileGridIndex]`
+和 `_isValidBuildLocation`（GameHudForm ivar 494）。实测结论：
+
+- 视图坐标到格子的换算是对的：`tile_to_view` 给出的 (74.67, 74.67) 与扫描里
+  视图 (80,80) → tile (4,3) 落在同一格。
+- 合法落点一共 220 个，集中在 tile y=3..6、x=3..21。
+- **tile y=7 和 y=9（紧贴敌人路径中心线 y=8 的那一圈）全部非法**：敌人路径节点
+  只是这条路的中心线，路的实际宽度是 3 格，中心线两侧那一圈仍然是路面。
+
+`-[Map isValidBuildLocation:]`（`0x1000d1334`）的判定顺序是：`_tileGrid[index]`
+的 `_blockBuilding` → build bounds → 临时把该格换成 `+[Entity blockedTile]`
+再重跑寻路 → 还原。它对 y=7/y=9 返回 false，所以这不是模拟器的问题，而是测试
+辅助函数选错了格子。
+
+修法：`tiles_next_to_road` 改为按距离 2、3、1 的顺序给出候选（仍然是游戏自己
+判定合法与否，没有强制格子合法）。
+
+`-[GameHudForm touchesEnded:withEvent:]`（`0x1000ed988`）的落塔条件是
+`_towerCursor != NULL`、`_isValidBuildLocation != 0`、`_towerCursorIndex != -1`，
+三者满足才会扣钱并创建塔；`_isValidBuildLocation` 由 `touchesMoved:` 里最后一次
+移动后的 `isValidBuildLocation:` 决定，所以松手前必须先移动到落点。
+
+## 13. 2026-12-15 落塔通过、塔不开火的根因：libm 缺失
+
+### 13.1 落塔已实测通过
+
+严格回归 `arm64_fieldrunners_strict_tower_placement` 现在打印：
+
+```
+drag: cursor=0x6003108b0 valid=1 cursorIndex=0 towerList 0 -> 1 after Some(3) ticks
+placed tile (3, 6) at view (53.33, 138.67): towers=[153] resources 15 -> 10 (cost 5)
+```
+
+松手后塔留在格子上、金币按塔自身 cost 扣除（15 → 10，cost 5）、第一波敌人沿路推进
+（`enemy_advanced` 断言通过）。**塔开火当时仍失败**，见 13.3。
+
+### 13.2 落塔此前“被拒绝”的真实原因：测试少等一帧
+
+`-[GameHudForm touchesEnded:withEvent:]`（`0x1000ed988`）本身既不写 `_tileGrid`
+也不在成功路径释放 cursor：塔是**之后由游戏自己的帧循环**提交进 `_towerList` 的。
+只读探针 `arm64_fieldrunners_drop_probe` 用 `advance(0.3)`（3 tick）成功，严格测试
+用 `advance(0.2)`（2 tick）失败，差一帧。
+
+修法不是延长等待，而是让测试轮询地图自己的 `_towerList` 计数（最多 20 tick）：
+测试辅助 `drag_reported()`。拒绝分支同样用 `drag_reported()`，所以“被拒绝”是游戏
+自己的回答，而不是测试提前停止观察。
+
+§12.6 结尾“修法：`tiles_next_to_road` 改为按距离 2、3、1”的结论**不完整**：
+候选顺序仍然按距离 2、3、1，但真正让落塔失败的是等待帧数。候选现在在每一圈内部
+按 (y, x) 排序，从出生点一端开始，先给出第一波确实会走过的格子。
+
+### 13.3 塔不开火的根因：libm 缺失
+
+`-[Tower cacheAliveEnemiesWithinAttackRange]`（`0x10001e128`）用
+`countByEnumeratingWithState:objects:count:` 遍历 `_enemyList`，返回最后一个射程内
+的敌人。补上 libm 之前，塔**从未对任何敌人造成伤害**；补上之后，同一条测试里：
+
+```
+[damage] t=2.8 enemy=0x60030e850 health 35.000 -> 33.800
+[damage] t=2.9 enemy=0x60030e850 health 33.800 -> 32.600
+[damage] t=3.0 enemy=0x60030e850 health 32.600 -> 31.400
+...
+wave summary: damage_events=189 projectiles_seen=false lives 0 -> 0
+```
+
+即落塔后约 2.8 s 开始，每 0.1 s 稳定扣 1.2 点血，60 s 观察窗内共 189 次伤害事件，
+敌人被打死。
+
+`-[Vector2f computeAngleBetweenVector:]`（调用点 `0x1000e1bd4`）最后一步是
+`fcvt d0, s0` + `bl _acos`。**ARM64 HLE 当时没有实现任何 libm 函数**，未知符号的
+兜底分支直接 `x0 = 0`（注意：不是 `d0`），于是 `acos` 恒返回 0，所有向量夹角恒为 0，
+炮塔的朝向、弹道和落点预测全部退化。
+
+> 更正：本轮中途的诊断曾用 `guest_int(tower, "_state")` 和
+> `guest_int(tower, "_targetWithinLineOfSight")` 读塔的状态机，并据此得出
+> “炮塔永远对不准”的解释。**这是错的**：Tower 类没有这两个访问器
+> （`-[Tower ...]` 方法表里只有 `_towerClass _target _techLevel
+> _enemiesWithinAttackRange _techLevelIndex _orientationAngle _discretizedAngle
+> _mirrorType _removeFromList _hasBeenSimulated _reloadTimer _reloadTimer2`），
+> 运行时只能报 `unrecognized selector` 并返回 0。日志里确实有这两条
+> `unrecognized selector`，所以那两个 0 是探针读不到值，不是游戏状态。
+> 根因的证据只有一条，但足够：**补 libm 之前 0 次伤害，补之后 189 次**。
+
+### 13.4 修复
+
+`src/arm64_session.rs` 的宿主符号分发表补上 libm，参数和返回值按 Apple ARM64 ABI
+走 SIMD 寄存器（`d0`/`d1` 返回 `d0`，`s0`/`s1` 返回 `s0`，`_lround` 返回 `x0`）：
+
+- 单参 double：`_acos _asin _atan _cos _sin _tan _exp _log _log10 _sqrt _cbrt
+  _ceil _floor _trunc _round _fabs`
+- 双参 double：`_atan2 _pow _fmod _hypot _fmin _fmax`
+- 单参 float：`_acosf _asinf _atanf _cosf _sinf _tanf _expf _logf _log10f _sqrtf
+  _cbrtf _ceilf _floorf _truncf _roundf _fabsf`
+- 双参 float：`_atan2f _powf _fmodf _hypotf _fminf _fmaxf`
+- 取整：`_lround _llround _lroundf _llroundf`
+
+这是共享缺口，不针对 Fieldrunners：任何用向量夹角、距离、幂运算的游戏都会踩到。
+
+### 13.5 同轮附带修复
+
+- **CFBinaryHeap 比较回调**：`CFBinaryHeapCallBacks` 实际布局是
+  `{ CFIndex version; retain; release; copyDescription; compare; }`，**compare 在
+  偏移 32**（不是 24）；`CFBinaryHeapCreate` 第 4 个参数是
+  `const CFBinaryHeapCompareContext *`，回调第三参取其 `info`（偏移 8）。
+  原实现按插入顺序保存、`GetMinimum` 返回最旧值，guest 比较回调从不执行；现在
+  `add` 上浮、`remove-min` 下沉，比较经 `call_guest(compare, [left, right, info])`
+  调用 guest。**只改 ARM64 路径**，32 位
+  `frameworks/core_foundation/cf_binary_heap.rs` 未动。
+- **NSSet 快速枚举**：`countByEnumeratingWithState:objects:count:` 之前只装在
+  NSDictionary/NSArray 上，NSSet/NSMutableSet 没有；已补装（`touchesMoved:`
+  里的触摸集合用的就是它）。
+
+### 13.6 非法落点：已占格子拒绝且不扣钱；道路格子在本图可建
+
+`arm64_fieldrunners_strict_tower_rejection`：
+
+```
+first tower at tile (3, 6): towers=[153] resources 15 -> 10
+reject occupied tile (3, 6): valid=0 towers=[153] resources=10
+probe tile (21, 7): isValidBuildLocation=1
+probe tile (21, 8): isValidBuildLocation=1
+probe tile (21, 9): isValidBuildLocation=1
+... (全部道路格子都是 1)
+```
+
+- **已占格子**：游戏自己报 `isValidBuildLocation=0`，松手后塔数不变、金币不变。这是
+  “拒绝且不扣钱”的硬断言。
+- **道路格子**：Grasslands 的路足够宽，单座塔压上去仍有路可走，
+  `-[Map isValidBuildLocation:]`（`0x1000d1334`）临时把该格换成
+  `+[Entity blockedTile]` 重跑寻路后判定**合法**，敌人路径绕行。所以这条不能断言
+  “必须被拒绝”，改为断言不变量：要么拒绝且塔数/金币都不变，要么接受且恰好加一座塔
+  并扣掉这座塔自己的 cost，不允许“半拒绝”。
+
+> 这条同时更正 FR-ARM64-003 的扫描结论。之前“tile y=7 和 y=9 全部非法”是在
+> CFBinaryHeap 还是 FIFO 时测的：`isValidBuildLocation:` 每次都要重跑 A*，优先队列
+> 顺序错乱时它的答案本身就不可信。堆修好之后同一批格子全部合法。
+
+测试用 `drag_until_refused()` 在移动阶段逐个读游戏自己的 `_isValidBuildLocation`
+（GameHudForm ivar 494），而不是由测试假设哪一格是路；松手前的最后一次
+`touchesMoved:` 决定合法性。
+
+### 13.7 真实窗口 + 真鼠标：落塔、非法落点、第一波推进都实测通过
+
+用 CGEvent 脚本（`/tmp/winctl.swift`，按窗口 bounds 把 480x320 guest 坐标换算成屏幕
+坐标）在 macOS 实验窗口里真鼠标操作，隔离存档 `/tmp/fr_win_docs3`：
+
+| 步骤 | 真实结果 |
+| --- | --- |
+| 冷启动 | Fieldrunners 2 推广弹窗 → 点 CANCEL(126,265) → 标题页正常 |
+| PLAY(45,295) | 进入地图选择 |
+| Grasslands(110,112) | 进入地图配置页，缩略图正常绘制 |
+| START(245,275) | LOADING 约 30–70 s 后进入 Grasslands，HUD 正常 |
+| 点 (240,160) | 游戏解暂停，`state 1 → 2`，倒计时开始递减 |
+| 拖塔 (291,288) → (53.3,138.7) = tile (3,6) | `touchesEnded … cursor=0x6002ffb80 type=0 valid=1` |
+| 再拖到同一格 | `touchesEnded … valid=0`，游戏拒绝 |
+| 之后 | 敌人沿路推进，`wave` 0 → 1（第一波被打完） |
+
+第二次拖到同一格被拒绝（`valid=0`）就是第一座塔确实落地的证据——游戏自己知道那格
+被占了。倒计时归零后 `_waveIndex` 从 0 走到 1，说明第一波被清掉。
+
+**更正上一版结论**：之前把“倒计时恒为 10.0000”写成真实窗口的阻塞点，那是操作顺序
+问题——地图还在 LOADING 时就点了 (240,160)，触摸落在加载页上。地图出来之后再点一次
+就正常解暂停。`-[Map updateWithElapsedTime:]`（`0x1000db5dc`）里的倒计时递减
+（`0x1000db74c`）要求 `_gameState == 2`，而 `_gameState` 由 HUD 的第一次触摸推进
+（`0x1000d9f40` 写 2）。模拟器没有缺口。
+
+真实窗口里 HUD 的金币数字仍不显示（`drawInRect:withFont:lineBreakMode:alignment:`
+未实现），所以扣钱只能在严格回归里核对（15 → 10）；塔落在 (3,6) 被树冠遮住，窗口
+截图里看不到塔体。
+
+### 13.8 复现命令
+
+```sh
+export PATH="/opt/homebrew/bin:$HOME/.rustup/toolchains/stable-aarch64-apple-darwin/bin:$PATH"
+export CMAKE_POLICY_VERSION_MINIMUM=3.5
+cargo test --lib --no-run
+POMEHLE_ARM64_RUN_DEADLINE=900 \
+POMEHLE_ARM64_APP_BUNDLE=/tmp/fr_inspect/Payload/Fieldrunners.app \
+  cargo test --lib arm64_fieldrunners_strict_tower_placement -- --ignored --nocapture
+POMEHLE_ARM64_RUN_DEADLINE=900 \
+POMEHLE_ARM64_APP_BUNDLE=/tmp/fr_inspect/Payload/Fieldrunners.app \
+  cargo test --lib arm64_fieldrunners_strict_tower_rejection -- --ignored --nocapture
+```
+
+真实窗口 + 真鼠标（`/tmp/winctl.swift` 是 CGEvent 小工具：按窗口 bounds 把 480x320
+guest 坐标换算成屏幕坐标，提供 `bounds` / `click` / `drag` / `shot`）：
+
+```sh
+cargo build --bin PomeHLE
+rm -rf /tmp/fr_win_docs3 && mkdir -p /tmp/fr_win_docs3
+POMEHLE_ARM64_EXPERIMENTAL=1 POMEHLE_ARM64_WINDOW=1 \
+POMEHLE_ARM64_COUNTDOWN_TRACE=1 POMEHLE_ARM64_TOUCH_TRACE=1 \
+POMEHLE_ARM64_DOCUMENTS=/tmp/fr_win_docs3 \
+POMEHLE_ARM64_APP_BUNDLE=/tmp/fr_inspect/Payload/Fieldrunners.app \
+target/debug/PomeHLE /tmp/fr_inspect/Payload/Fieldrunners.app > /tmp/fr64w3.log 2>&1 &
+# 窗口出现后：CANCEL(126,265) → PLAY(45,295) → Grasslands(110,112) → START(245,275)
+# 等日志出现 [countdown]（地图已加载）后，点一次 (240,160) 解暂停
+# 拖塔：winctl PomeHLE drag 291 288 53.33 138.67 24 500
+# 再拖同一格验证被拒；看 [countdown] 里 wave 0 → 1
+```
+
+注意顺序：地图还在 LOADING 时点 (240,160) 无效，必须等 `[countdown]` 出现后再点。
+
+## 14. 2026-12-15 文字绘制：NSString → 灰度位图 → GL_ALPHA 纹理
+
+### 14.1 现象与范围
+
+首局 HUD 的金币 / 分数 / 生命 / 倒计时、地图选择页的标题与模式标签、塔按钮价格全部不显示；
+日志里 `-drawInRect:withFont:lineBreakMode:alignment:` 每次都报 unrecognized selector。
+本节只补共享的 UIKit / Core Graphics / Foundation 行为：没有改 `Info.plist`、没有按包名或
+Bundle ID 特判、没有写 guest 内存、没有改 `system_version` 选择。
+
+### 14.2 真实调用链（`otool -arch arm64 -tv`，唯一调用点 `0x1000c7ec8`）
+
+```
++[UIFont fontWithName:size:]            (x0 = classref 0x1002f89f8, d0 = 字号)
+  → 取 2 的幂宽高
+  → _CGColorSpaceCreateDeviceGray
+  → _calloc(h, w)
+  → _CGBitmapContextCreate(data, w, h, bitsPerComponent=8, bytesPerRow=w, colorspace, 0)
+  → _CGColorSpaceRelease
+  → _CGContextSetGrayFillColor(ctx, 1.0, 1.0)
+  → _CGContextTranslateCTM(ctx, 0, h) + _CGContextScaleCTM(ctx, 1.0, -1.0)
+  → _UIGraphicsPushContext(ctx)
+  → -drawInRect:withFont:lineBreakMode:alignment:   (rect 在 d0–d3)
+  → _UIGraphicsPopContext
+  → +[RawTextureData alloc]/init → set_data: / set_pixelFormat:4 / set_width: / set_height:
+  → initWithData: → glTexImage2D(format=0x1906 GL_ALPHA, type=0x1401)
+```
+
+`RawTextureData` 只是容器（ivar `_data` 8 / `_pixelFormat` 16 / `_width` 20 / `_height` 24），
+上传发生在别处，所以「字形写进位图」和「纹理拿到数据」是两个独立故障点。
+
+### 14.3 四个根因
+
+1. **选择器缺失**：`drawInRect:withFont:lineBreakMode:alignment:` 没有实现。新增
+   `text_selector`，只在 receiver 确实是 HLE 字符串时拦截（`read_string_object` 返回 `None`
+   就回落正常派发），不劫持 guest 自己的覆盖实现。
+2. **字号恒为 0**：`send_starting_at` 里早就有一段 `fontWithName:size:` /
+   `systemFontOfSize:` / `boldSystemFontOfSize:` 处理，但它读的是
+   `f32::from_bits(vector_reg(0)[0] as u32)`——把 double 位模式的低 32 位当 float。
+   改为 `f64::from_bits(vector_reg(0)[0]) as f32` 后实测字号为 Arial 37.91666 / 30.333328 /
+   26.541662 / 20.854164。
+3. **纹理没有数据**：`_calloc` 未实现，6 次调用走兜底返回 0，guest 把 0 传给
+   `CGBitmapContextCreate`；我的实现自行分配宿主缓冲并画好字形，但 `RawTextureData set_data:`
+   拿到的是 0，`glTexImage2D` 的 `ptr=0x0`。实现 `_calloc`（bump 分配器只发新映射的零页，
+   无需显式清零）后：`ptr=0x804f805f0 nonzero=65536 colors=239`。
+4. **文字上下颠倒**：32 位 drawer 的行约定是「CG 原点在左下、内存行仍自上而下」，
+   `CGBitmapContextData::put_pixel` 用 `height - 1 - y`；我的 blitter 直接拿 device y 当内存行。
+   改成 `row = height - 1 - pixel_y` 后 Classic / Extended / Endless 正向。
+   `_CGContextDrawImage` **保持源行序**：游戏合成缓存纹理时已经自己翻转过 CTM，
+   改成 CG 约定后 MAP SELECTION / EASY / NORMAL / HARD / DESCRIPTION 反而倒置，已回退。
+
+### 14.4 同轮带出的两个共享缺口
+
+- **`NSBundle localizedStringForKey:value:table:` 从不加载 `.strings` 表**，直接回退到
+  `value` 或 key，所以界面上全是原始 key。新增 `bplist00` 读取器（字典 + ASCII / UTF-16BE /
+  UTF-8 字符串），并复用 32 位已有的标准 `.strings` 解析器
+  （`ns_bundle/strings.rs` 的 `parse` 改为 `pub(crate)`）。查找顺序改为 Foundation 语义：
+  先查表，再回退 `value`，最后回退 key。实测
+  `OfficialMapDescription01` → "Prevent enemies from crossing the grassy field and
+  infiltrating the base."、`ClassicModeDescription` → "Defend your territory using 4 towers
+  over 100 rounds."。
+- **`format_string` 忽略宽度 / 精度 / 标志**，只解析不应用，所以 `%02d` 产出
+  `OfficialMapName1`，而表里的 key 是 `OfficialMapName01`——地图名永远查不到。改为完整解析
+  flags / width / `*` / precision / 长度修饰符，并按 C 语义处理符号、零填充（补在符号之后）、
+  `0x` 前缀、指数至少两位。修好后 `OfficialMapName01` → "Grasslands"。
+
+### 14.5 验证
+
+- 单元测试 7 个全过：`arm64_text_rasteriser_*`（3）、`arm64_strings_table_*`（3）、
+  `arm64_format_string_honours_width_flags_and_precision`（1）。
+- 诊断探针 `arm64_fieldrunners_text_probe`（约 96 s）：地图配置页文字全部正向，
+  `draws=6 gray_contexts=6`。
+- 严格回归 `arm64_fieldrunners_strict_start_draws_visible_map`（约 170 s，已加文字断言）：
+  `draws=14 gray_contexts=14`，`drawInRect:withFont:lineBreakMode:alignment:` 不在
+  unrecognized 列表；HUD 出现 `15` / `0` / `20`、塔价 `$5 $10 $20 $70` 和
+  "Touch the screen to begin play"。
+- 本轮改动后复跑首局里程碑回归（防止文字 / 本地化 / 格式化改动影响玩法）：
+  `arm64_fieldrunners_strict_tower_placement`（319 s，`drag: ... valid=1 towerList 0 -> 1`，
+  `wave summary: damage_events=189`）与 `arm64_fieldrunners_strict_tower_rejection`
+  （291 s，占用格子 `valid=0`、金币不变）均通过；最小 ARM64 iOS 11 App
+  `minimal_arm64_ios11_app_launches_and_handles_touch` 通过。
+- 全量 `cargo test --lib`：409 通过 / 0 失败 / 20 跳过（此前 402 / 0 / 19，差值正好是新增
+  7 个测试和 1 个 ignored 探针）。
+- `cargo fmt --check` 干净（`cargo fmt` 只改动了 `src/arm64_session.rs` 与 `src/objc64.rs`，
+  其余未提交文件未被触碰）。
+
+### 14.6 已知限制（未处理，不影响本轮结论）
+
+- `appendFormat:` / `stringByAppendingFormat:` 的浮点变参没有从 d0–d7 取；本轮 trace 中
+  没有任何浮点格式串，未触发。
+- `stringWithFormat:` / `initWithFormat:` 的变参取自栈：trampoline 的 x2–x7 不携带变参，
+  实测栈值正确（`POMEHLE_ARM64_FORMAT_TRACE=1` 可复核），与 Apple ABI 的寄存器传参不同。
+- 语言选择固定优先 `en.lproj`，没有 per-user 语言偏好。
+- `_realloc` 未实现（无法得知旧块大小，会越界读）。
+- 仍未实现的符号（trace 实测次数）：`_CFAbsoluteTimeGetCurrent` 361、`_objc_sync_enter` /
+  `_objc_sync_exit` 各 90、`_UIImagePNGRepresentation` 41、`_CGImageRelease` 41、
+  `_printf` 11、`_dispatch_async` 10、`_SecItemCopyMatching` 7、`_dispatch_once` 5、
+  `_setxattr` 4、`_SecItemDelete` 2、`_objc_lookUpClass` 2、`_NSLog` 2 等。
+
+### 14.8 真实 macOS 窗口 + 真鼠标复测（2026-12-15）
+
+同一 `.app`、隔离存档 `/tmp/fr_win_docs4`、`POMEHLE_ARM64_EXPERIMENTAL=1 POMEHLE_ARM64_WINDOW=1`、
+CGEvent 真鼠标（`/tmp/winctl.swift`）：
+
+- 冷启动 → CANCEL → PLAY → Grasslands：地图配置页文字完整可见
+  （`dev-docs/arm64-evidence/fieldrunners-arm64-window-map-config-text-2026-12-15.png`）：
+  `MAP SELECTION` / `Grasslands` / `EASY` / `NORMAL` / `HARD` / `DESCRIPTION` + 真实描述 /
+  `MODES` / `Classic` / `Extended` / `Endless` / `START`，地图缩略图正常。
+- START 之后先进 LOADING。本轮驱动脚本把 `[countdown]` 的**第一行**当成了「地图已加载」，
+  提前点了触摸，所以脚本自己截图时仍在 LOADING——这是驱动脚本的误判，不是模拟器缺口：
+  复查时 `[countdown]` 已连续输出 184 行，停在 `state=1 countdown=10.0000`（等待
+  "Touch the screen to begin play"）。
+- 地图真正加载完后点一次 (240,160)：`state=1 → state=2`，倒计时
+  `10.0000 → 9.0286 → 9.0000 → 7.9429 → 7.9143 → 6.9143`，游戏靠自己的定时器推进。
+- 拖塔到 (3,6)：塔留在格子上，金币 **15 → 10**（窗口里可以直接读数，不再需要靠回归推断），
+  顶部显示 `Game will begin in 8`，`$5` 按钮变灰；再拖同一格被拒，金币仍为 10、
+  地图上仍只有一座塔（`fieldrunners-arm64-window-tower-and-coins-2026-12-15.png`、
+  `fieldrunners-arm64-window-rejected-placement-2026-12-15.png`）。
+- 32 位回归（不设任何 ARM64 gate）：同包 ARMv7 Fieldrunners
+  （`Loading armv7 slice for "Fieldrunners"`、有 glDrawArrays、0 panic）与 ARMv6 HoldEm
+  （`Loading armv6 slice for "HoldEm"`、0 panic）窗口均正常，日志与截图已归档。
+
+### 14.7 复现命令
+
+```sh
+export PATH="/opt/homebrew/bin:$HOME/.rustup/toolchains/stable-aarch64-apple-darwin/bin:$PATH"
+export CMAKE_POLICY_VERSION_MINIMUM=3.5
+cargo test --lib arm64_text_rasteriser
+cargo test --lib arm64_strings_table
+cargo test --lib arm64_format_string
+POMEHLE_ARM64_RUN_DEADLINE=900 \
+POMEHLE_ARM64_APP_BUNDLE=/tmp/fr_inspect/Payload/Fieldrunners.app \
+  cargo test --lib arm64_fieldrunners_text_probe -- --ignored --nocapture
+POMEHLE_ARM64_RUN_DEADLINE=900 \
+POMEHLE_ARM64_APP_BUNDLE=/tmp/fr_inspect/Payload/Fieldrunners.app \
+  cargo test --lib arm64_fieldrunners_strict_start_draws_visible_map -- --ignored --nocapture
+```
+
+诊断开关：`POMEHLE_ARM64_FORMAT_TRACE=1`（格式串的寄存器 / 栈 / 向量变参）、
+`POMEHLE_ARM64_GLES_TRACE=1`（纹理与未知 GL）、`POMEHLE_ARM64_UNKNOWN_TRACE=1`（未知符号）。
+
+## 15. 2026-12-16 启动后 Foundation/UIKit 缺口层：根因、实现与默认关闭的开关
+
+本节记录 dispatch 之后新暴露的那一层 Foundation/UIKit 选择器：上一轮补了 14 个选择器和
+7 个会话拦截后，四个严格回归同时失败；本轮定位根因、补上真正的缺口，并把整层放到
+默认关闭的能力开关后面。全部改动仍在工作区，未提交、未推送。
+
+### 15.1 先让 halt 自己说话
+
+- `src/cpu/arm64.rs`：8 个 bus 回调在访问失败时记录地址与访问类型
+  （`last_memory_fault()` / `clear_memory_fault()`）。
+- `src/arm64_session.rs`：halt 错误现在带 `insn at pc <word>`、
+  `last fault: <kind> at <addr>`、最近 12 条 host call、最近 16 条消息，以及新增的
+  `nil_sends` 环（最近 24 条「非 nil receiver 却返回 0」的发送，含类名、选择器、
+  receiver、调用点 lr）。
+
+改动前 `Error(MemoryError)` 只能说明「挂了」；改动后能直接读出「谁在哪个地址解引用了什么」。
+
+### 15.2 上一轮回归的根因：两个新注册的类
+
+| 改动 | 结果 |
+| --- | --- |
+| 关掉上一轮全部会话拦截 | 同一 halt（35–45 s） |
+| 只从会话 HLE 类表去掉 `NSUUID` / `NSTimeZone` | 探针恢复（96.7 s，`draws=6 gray_contexts=6 form="title_screen"`） |
+
+触发点不是某个拦截，而是**新注册的两个类**：`+[NSUUID UUID]`、
+`+[NSTimeZone localTimeZone]` 开始成功之后，Flurry / HockeyApp 的初始化走得更深，
+撞上下一层缺口。
+
+halt 现场（新增诊断后，`arm64-deep-foundation-sel_probe8.log`）：
+
+```
+last fault: read64 at 0x28   （x19 = 0x28）
+last nil sends: -[NSMutableArray count] / -[NSMutableData appendBytes:length:] /
+  -[NSMutableData appendData:] / -[NSMutableArray countByEnumeratingWithState:objects:count:] /
+  -[NSMutableDictionary countByEnumeratingWithState:objects:count:] /
+  +[FlurryDataSender instance]（类对象 0x100307668，otool -arch arm64 -ov 确认）
+```
+
+更下面的根因：`[[NSMutableArray alloc] init]` 这类对象从来没有 backing store——
+`+alloc` 只写 isa，`-init` 直接返回 receiver，于是 `-count`、
+`-appendBytes:length:`、快速枚举全部从空表里读出 nil。
+
+当前树里 `NSUUID` / `NSTimeZone` **不在**会话的 HLE 类表里，镜像的 classref 会落到
+`objc64::stub_class`（日志 `Using stub class NSTimeZone (all messages return nil)`），
+所以 `objc64::register_hle_class` 里这两个类的 arm 在本配置下不可达。
+
+### 15.3 本轮实现（共享、通用，无包名 / Bundle ID 特判）
+
+- `objc64::ensure_backing(instance, class_name)`：`+alloc`（`alloc_for_class`）与 `-init`
+  （`NativeMethod::Init`）给 NSArray/NSMutableArray、NSDictionary/NSMutableDictionary、
+  NSSet/NSMutableSet、NSData/NSMutableData、NSNumber 建空 backing。
+- 新增/补齐的选择器：`+arrayWithObject:`、`+dictionaryWithObject:forKey:`、
+  `+numberWithUnsignedLong:`、`-willChangeValueForKey:` / `-didChangeValueForKey:`（KVO 空实现）、
+  `+distantPast`、`-timeIntervalSinceReferenceDate`（新增 `dates` 表）、
+  `-addObserverForName:object:queue:usingBlock:`、`-initWithLocaleIdentifier:`、
+  `+timeZoneForSecondsFromGMT:`、`-applicationState`（0 = active）、
+  `-stringByTrimmingCharactersInSet:`、`+bundleForClass:`、NSUserDefaults `-valueForKey:`。
+- 会话拦截：`-bundleIdentifier`、`-executablePath`（读 Info.plist，新增 `bundle_info_string`）、
+  `+cancelPreviousPerformRequestsWithTarget:selector:object:`（真的从 `pending_performs` 里剔除）、
+  `-URLsForDirectory:inDomains:`（只答 NSDocumentDirectory = 9，其余返回空数组）；
+  新增 `alloc_file_url`。
+- double 返回值现在写 d0：`doubleValue`、`timeIntervalSinceReferenceDate`、
+  `timeIntervalSince1970`、`timeIntervalSinceDate:`、`timeIntervalSinceNow`。
+
+### 15.4 开关：`POMEHLE_ARM64_DEEP_FOUNDATION=1`（默认关）
+
+`objc64::is_deep_foundation_method()`（方法查找过滤 + `ensure_backing`）与会话侧 7 处拦截
+共用同一个门。默认行为 = 已验证的启动 / 选图 / 落塔路径。
+
+### 15.5 打开整层后的第一个真实阻塞（已复现）
+
+`POMEHLE_ARM64_DEEP_FOUNDATION=1` 跑标题探针，guest 走得更深，停在 HockeyApp 的崩溃上报 SDK：
+
+```
+___assert_rtn -[BITPLCrashReporter setCrashCallbacks:]
+  /Users/andreaslinde/Sourcecode/HA/PLCrashReporter/Source/PLCrashReporter.m:810  callbacks->version == 0
+```
+
+断言之后不再进入标题页（探针一直跑到被 kill 仍无进展）。
+日志：`arm64-deep-foundation-deep-on-2026-12-16.log`。
+
+同时暴露一个结构性缺口：`NSOperationQueue`、`NSDateFormatter`、`UIColor` 在运行时里是
+`objc64::stub_class` 建的（镜像里未绑定的 classref），不是会话注册的 HLE 类，
+`register_hle_class` 里新加的 arm 对它们不生效。打开开关后的 unrecognized 列表：
+
+- `+mainQueue`（NSOperationQueue，5 次）
+- `-setLocale:` / `-setDateFormat:` / `-setTimeZone:`（NSDateFormatter，6 个实例）
+- `+colorWithRed:green:blue:alpha:`（UIColor，6 次）
+- `+timeZoneForSecondsFromGMT:`（stub NSTimeZone，6 次）、`+UUID`（stub NSUUID，1 次）
+- `+stringWithString:`（NSMutableString）、`-localizedInfoDictionary`（NSBundle）、
+  `-copy`（NSDate）
+
+### 15.6 顺带修掉的一个真实分发 bug
+
+`install_native` 除了写 `self.native`，还会往类的方法表塞一条 `imp: 0` 的占位 `Method64`。
+原生方法被开关过滤掉之后，分发会落到这条占位上，变成「调用地址 0」：
+
+```
+Guest -[initWithObjects:forKeys:] at 0x0 failed: ... last fault: read32 at 0x0
+```
+
+修复：guest 方法搜索改为 `method.name == selector && method.imp != 0`，
+`responds_to_selector` 的方法表扫描同样要求 `imp != 0`，且其 native 表查询尊重 deep 过滤。
+（`arm64-deep-foundation-sel_probe12.log` 是修复前的失败，`sel_probe13.log` 是修复后的通过。）
+
+### 15.7 验证（默认行为，2026-12-16）
+
+| 测试 | 结果 |
+| --- | --- |
+| `arm64_fieldrunners_title_probe` | 通过，97.18 s，`draws=6 gray_contexts=6 form="title_screen"` |
+| `arm64_fieldrunners_strict_start_draws_visible_map` | 通过，172.37 s，`green_pixels=58687`，`draws=14 gray_contexts=14` |
+| `arm64_fieldrunners_strict_tower_placement` | 通过，344.90 s，`damage_events=189`，`lives 20 → 20` |
+| `arm64_fieldrunners_strict_tower_rejection` | 通过，365.01 s，道路落点被拒，`towers=[153, 228] resources=6 spent=4 cost=5` |
+| `minimal_arm64_ios11_app_launches_and_handles_touch` | 通过，`main returned 0`，`touchCount after one touch: 1` |
+| `cargo test --lib` | 410 passed，0 failed，20 ignored |
+| `cargo fmt --check` | 无差异 |
+
+批处理原始输出：`arm64-deep-foundation-regression-batch-2026-12-16.log`。
+
+32 位窗口回归（不设任何 ARM64 环境变量）：
+
+- 同包 ARMv7 Fieldrunners：横屏标题页，PLAY / RESUME / HELP / SCORES / MORE 文字正常
+  （`fieldrunners-armv7-window-deep-round-2026-12-16.png`）。
+- ARMv6 HoldEm：竖屏菜单，Single Player / Multiplayer / Settings / Statistics / Help 文字正常
+  （`holdem-armv6-window-deep-round-2026-12-16.png`）。
+
+### 15.8 复现命令
+
+```sh
+export PATH="/opt/homebrew/bin:$HOME/.rustup/toolchains/stable-aarch64-apple-darwin/bin:$PATH"
+export CMAKE_POLICY_VERSION_MINIMUM=3.5
+export POMEHLE_ARM64_RUN_DEADLINE=900
+export POMEHLE_ARM64_APP_BUNDLE=/tmp/fr_inspect/Payload/Fieldrunners.app
+
+cargo test --lib                                   # 410 passed
+cargo test --lib arm64_fieldrunners_title_probe -- --ignored --nocapture
+cargo test --lib arm64_fieldrunners_strict_start_draws_visible_map -- --ignored --nocapture
+cargo test --lib arm64_fieldrunners_strict_tower_placement -- --ignored --nocapture
+cargo test --lib arm64_fieldrunners_strict_tower_rejection -- --ignored --nocapture
+cargo test --lib minimal_arm64_ios11_app_launches_and_handles_touch -- --ignored --nocapture
+
+# 打开实验层（默认关），会停在 PLCrashReporter 断言：
+POMEHLE_ARM64_DEEP_FOUNDATION=1 POMEHLE_ARM64_RUN_DEADLINE=300 \
+  cargo test --lib arm64_fieldrunners_title_probe -- --ignored --nocapture
+
+# 32 位窗口回归（不设任何 ARM64 环境变量）：
+cargo build --bin PomeHLE
+target/debug/PomeHLE /tmp/fr_inspect/Payload/Fieldrunners.app   # ARMv7
+target/debug/PomeHLE /tmp/th_inspect/Payload/HoldEm.app        # ARMv6
+```
+
+### 15.9 下一步
+
+要打开这一层，先解决两件事：
+
+1. PLCrashReporter `setCrashCallbacks:` 的 `callbacks->version` 断言与随后的停滞；
+2. 把 `NSOperationQueue` / `NSDateFormatter` / `UIColor` 从 `stub_class` 升级为 HLE 类
+   （或加会话拦截），并补上 `+stringWithString:`（NSMutableString）、
+   `-localizedInfoDictionary`（NSBundle）、`-copy`（NSDate）——否则这些选择器永远拿不到实现。
+

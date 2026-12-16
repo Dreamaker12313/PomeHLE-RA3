@@ -191,6 +191,7 @@ pub const DYLIB: crate::dyld::HostDylib = crate::dyld::HostDylib {
         ns_object::CONSTANTS,
         ns_run_loop::CONSTANTS,
         ns_http_cookie_storage::CONSTANTS,
+        ns_url_session::CONSTANTS,
     ],
     function_exports: &[
         FUNCTIONS,

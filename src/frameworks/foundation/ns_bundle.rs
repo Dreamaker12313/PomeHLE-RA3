@@ -5,7 +5,7 @@
  */
 //! `NSBundle`.
 
-mod strings;
+pub(crate) mod strings;
 
 use super::{ns_string, NSUInteger};
 use crate::bundle::Bundle;

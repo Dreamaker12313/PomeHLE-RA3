@@ -779,7 +779,12 @@ impl Gles64 {
                 }
                 Ok(0)
             }
-            _ => Ok(0),
+            _ => {
+                if self.trace_textures {
+                    eprintln!("[gles-unknown] {name}");
+                }
+                Ok(0)
+            }
         }
     }
 

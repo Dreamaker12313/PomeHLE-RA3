@@ -438,7 +438,6 @@ pub fn handle_backspace(env: &mut Environment, text_field: id) {
         // TODO: refactor this to proper update() method
         () = msg![env; text_label setText:new_text];
         () = msg![env; text_field setNeedsDisplay];
-        release(env, new_text);
     }
 }
 

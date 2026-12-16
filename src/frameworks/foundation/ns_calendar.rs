@@ -167,6 +167,10 @@ pub const CLASSES: ClassExports = objc_classes! {
     autorelease(env, new)
 }
 
++ (id)autoupdatingCurrentCalendar {
+    msg![env; this currentCalendar]
+}
+
 - (id)initWithCalendarIdentifier:(id)identifier { // NSString*
     let gregorian = ns_string::get_static_str(env, NSGregorianCalendar);
     if !msg![env; identifier isEqualToString:gregorian] {

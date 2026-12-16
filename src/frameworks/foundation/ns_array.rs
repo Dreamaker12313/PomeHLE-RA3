@@ -231,10 +231,11 @@ pub const CLASSES: ClassExports = objc_classes! {
 
 
 + (id)allocWithZone:(NSZonePtr)zone {
-    // NSArray might be subclassed by something which needs allocWithZone:
-    // to have the normal behaviour. Unimplemented: call superclass alloc then.
-    assert!(this == env.objc.get_known_class("NSArray", &mut env.mem));
-    msg_class![env; _PomeHLE_NSArray allocWithZone:zone]
+    if this == env.objc.get_known_class("NSArray", &mut env.mem) {
+        msg_class![env; _PomeHLE_NSArray allocWithZone:zone]
+    } else {
+        env.objc.alloc_object(this, Box::new(crate::objc::TrivialHostObject), &mut env.mem)
+    }
 }
 
 + (id)array {
@@ -480,6 +481,56 @@ pub const CLASSES: ClassExports = objc_classes! {
     release(env, this);
 }
 
+- (id)filteredArrayUsingPredicate:(id)predicate { // NSPredicate*
+    let count: NSUInteger = msg![env; this count];
+    let mut kept = Vec::new();
+    for i in 0..count {
+        let obj: id = msg![env; this objectAtIndex:i];
+        let matched: bool = if predicate == nil {
+            false
+        } else {
+            msg![env; predicate evaluateWithObject:obj]
+        };
+        if matched {
+            retain(env, obj);
+            kept.push(obj);
+        }
+    }
+    let result = from_vec(env, kept);
+    autorelease(env, result)
+}
+
+- (id)objectEnumerator { // NSEnumerator*
+    let count: NSUInteger = msg![env; this count];
+    let mut vec = Vec::with_capacity(count as usize);
+    for i in 0..count {
+        vec.push(msg![env; this objectAtIndex:i]);
+    }
+    object_enumerator_inner_helper(env, this, vec)
+}
+- (id)reverseObjectEnumerator { // NSEnumerator*
+    let count: NSUInteger = msg![env; this count];
+    let mut vec = Vec::with_capacity(count as usize);
+    for i in (0..count).rev() {
+        vec.push(msg![env; this objectAtIndex:i]);
+    }
+    object_enumerator_inner_helper(env, this, vec)
+}
+
+// NSFastEnumeration implementation
+- (NSUInteger)countByEnumeratingWithState:(MutPtr<NSFastEnumerationState>)state
+                                  objects:(MutPtr<id>)stackbuf
+                                    count:(NSUInteger)len {
+    let count: NSUInteger = msg![env; this count];
+    fast_enumeration_helper(env, this, |env, idx| {
+        if idx < count {
+            msg![env; this objectAtIndex:idx]
+        } else {
+            nil
+        }
+    }, state, stackbuf, len)
+}
+
 @end
 
 // NSMutableArray is an abstract class. A subclass must provide everything
@@ -495,10 +546,11 @@ pub const CLASSES: ClassExports = objc_classes! {
 
 
 + (id)allocWithZone:(NSZonePtr)zone {
-    // NSArray might be subclassed by something which needs allocWithZone:
-    // to have the normal behaviour. Unimplemented: call superclass alloc then.
-    assert!(this == env.objc.get_known_class("NSMutableArray", &mut env.mem));
-    msg_class![env; _PomeHLE_NSMutableArray allocWithZone:zone]
+    if this == env.objc.get_known_class("NSMutableArray", &mut env.mem) {
+        msg_class![env; _PomeHLE_NSMutableArray allocWithZone:zone]
+    } else {
+        env.objc.alloc_object(this, Box::new(crate::objc::TrivialHostObject), &mut env.mem)
+    }
 }
 
 + (id)arrayWithCapacity:(NSUInteger)capacity {
@@ -586,6 +638,21 @@ pub const CLASSES: ClassExports = objc_classes! {
         () = msg![env; this addObject:object];
     } else {
         () = msg![env; this replaceObjectAtIndex:index withObject:object];
+    }
+}
+
+- (())filterUsingPredicate:(id)predicate { // NSPredicate*
+    let count: NSUInteger = msg![env; this count];
+    for i in (0..count).rev() {
+        let obj: id = msg![env; this objectAtIndex:i];
+        let matched: bool = if predicate == nil {
+            false
+        } else {
+            msg![env; predicate evaluateWithObject:obj]
+        };
+        if !matched {
+            () = msg![env; this removeObjectAtIndex:i];
+        }
     }
 }
 

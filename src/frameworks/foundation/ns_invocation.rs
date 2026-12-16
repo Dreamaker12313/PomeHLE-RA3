@@ -137,8 +137,38 @@ pub const CLASSES: ClassExports = objc_classes! {
     let argument_types: &Vec<String> = env.objc.borrow::<NSInvocationHostObject>(this).argument_types.as_ref();
     let arg_type = argument_types.get(idx as usize).unwrap();
     let new: MutVoidPtr = match arg_type.as_str() {
+        "c" | "C" | "B" => {
+            let arg_loc: MutPtr<u8> = arg_loc.cast();
+            let arg = env.mem.read(arg_loc);
+            env.mem.alloc_and_write(arg).cast()
+        }
+        "s" | "S" => {
+            let arg_loc: MutPtr<u16> = arg_loc.cast();
+            let arg = env.mem.read(arg_loc);
+            env.mem.alloc_and_write(arg).cast()
+        }
+        "i" | "I" | "l" | "L" => {
+            let arg_loc: MutPtr<u32> = arg_loc.cast();
+            let arg = env.mem.read(arg_loc);
+            env.mem.alloc_and_write(arg).cast()
+        }
+        "q" | "Q" => {
+            let arg_loc: MutPtr<u64> = arg_loc.cast();
+            let arg = env.mem.read(arg_loc);
+            env.mem.alloc_and_write(arg).cast()
+        }
         "f" => {
             let arg_loc: MutPtr<f32> = arg_loc.cast();
+            let arg = env.mem.read(arg_loc);
+            env.mem.alloc_and_write(arg).cast()
+        }
+        "d" => {
+            let arg_loc: MutPtr<f64> = arg_loc.cast();
+            let arg = env.mem.read(arg_loc);
+            env.mem.alloc_and_write(arg).cast()
+        }
+        ":" => {
+            let arg_loc: MutPtr<SEL> = arg_loc.cast();
             let arg = env.mem.read(arg_loc);
             env.mem.alloc_and_write(arg).cast()
         }
@@ -193,7 +223,11 @@ pub const CLASSES: ClassExports = objc_classes! {
             "@" => <id as GuestArg>::REG_COUNT,
             ":" => <SEL as GuestArg>::REG_COUNT,
             "f" => <f32 as GuestArg>::REG_COUNT,
-            "c" => <u8 as GuestArg>::REG_COUNT,
+            "d" => <f64 as GuestArg>::REG_COUNT,
+            "c" | "C" | "B" => <u8 as GuestArg>::REG_COUNT,
+            "s" | "S" => <u16 as GuestArg>::REG_COUNT,
+            "i" | "I" | "l" | "L" => <u32 as GuestArg>::REG_COUNT,
+            "q" | "Q" => <u64 as GuestArg>::REG_COUNT,
             "*" => <MutPtr<u8> as GuestArg>::REG_COUNT,
             // pointer cases
             _ if arg_type.starts_with('^') => <MutVoidPtr as GuestArg>::REG_COUNT,
@@ -235,18 +269,48 @@ pub const CLASSES: ClassExports = objc_classes! {
                 let arg_val = env.mem.read(arg);
                 let regs = env.cpu.regs_mut();
                 write_next_arg::<id>(&mut reg_offset, regs, &mut env.mem, arg_val);
-            },
+            }
+            ":" => {
+                let arg: ConstPtr<SEL> = arg_slot.cast().cast_const();
+                let arg_val = env.mem.read(arg);
+                let regs = env.cpu.regs_mut();
+                write_next_arg::<SEL>(&mut reg_offset, regs, &mut env.mem, arg_val);
+            }
             "f" => {
                 let arg: ConstPtr<f32> = arg_slot.cast().cast_const();
                 let arg_val = env.mem.read(arg);
                 let regs = env.cpu.regs_mut();
                 write_next_arg::<f32>(&mut reg_offset, regs, &mut env.mem, arg_val);
-            },
-            "c" => {
+            }
+            "d" => {
+                let arg: ConstPtr<f64> = arg_slot.cast().cast_const();
+                let arg_val = env.mem.read(arg);
+                let regs = env.cpu.regs_mut();
+                write_next_arg::<f64>(&mut reg_offset, regs, &mut env.mem, arg_val);
+            }
+            "c" | "C" | "B" => {
                 let arg: ConstPtr<u8> = arg_slot.cast().cast_const();
                 let arg_val = env.mem.read(arg);
                 let regs = env.cpu.regs_mut();
                 write_next_arg::<u8>(&mut reg_offset, regs, &mut env.mem, arg_val);
+            }
+            "s" | "S" => {
+                let arg: ConstPtr<u16> = arg_slot.cast().cast_const();
+                let arg_val = env.mem.read(arg);
+                let regs = env.cpu.regs_mut();
+                write_next_arg::<u16>(&mut reg_offset, regs, &mut env.mem, arg_val);
+            }
+            "i" | "I" | "l" | "L" => {
+                let arg: ConstPtr<u32> = arg_slot.cast().cast_const();
+                let arg_val = env.mem.read(arg);
+                let regs = env.cpu.regs_mut();
+                write_next_arg::<u32>(&mut reg_offset, regs, &mut env.mem, arg_val);
+            }
+            "q" | "Q" => {
+                let arg: ConstPtr<u64> = arg_slot.cast().cast_const();
+                let arg_val = env.mem.read(arg);
+                let regs = env.cpu.regs_mut();
+                write_next_arg::<u64>(&mut reg_offset, regs, &mut env.mem, arg_val);
             }
             "*" => {
                 let arg: ConstPtr<MutPtr<u8>> = arg_slot.cast().cast_const();

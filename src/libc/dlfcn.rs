@@ -24,12 +24,20 @@ fn is_known_library(path: &str) -> bool {
         .any(|dylib| dylib.path == path || dylib.aliases.contains(&path))
 }
 
-fn dlopen(env: &mut Environment, path: ConstPtr<u8>, _mode: i32) -> MutVoidPtr {
+fn dlopen(env: &mut Environment, path: ConstPtr<u8>, mode: i32) -> MutVoidPtr {
     if path.is_null() {
         return RTLD_DEFAULT;
     }
     // TODO: dlopen() support for real dynamic libraries.
-    assert!(is_known_library(env.mem.cstr_at_utf8(path).unwrap()));
+    let path_str = env.mem.cstr_at_utf8(path).unwrap();
+    if !is_known_library(path_str) {
+        log!(
+            "Warning: dlopen({:?}, {:#x}) for unknown library, returning NULL",
+            path_str,
+            mode
+        );
+        return Ptr::null();
+    }
     // For convenience, use the path as the handle.
     // TODO: Find out whether the handle is truly opaque on iPhone OS, and if
     // not, where it points.
@@ -37,6 +45,9 @@ fn dlopen(env: &mut Environment, path: ConstPtr<u8>, _mode: i32) -> MutVoidPtr {
 }
 
 fn dlsym(env: &mut Environment, handle: MutVoidPtr, symbol: ConstPtr<u8>) -> MutVoidPtr {
+    if handle.is_null() {
+        return Ptr::null();
+    }
     assert!(
         is_special_handle(handle) || is_known_library(env.mem.cstr_at_utf8(handle.cast()).unwrap())
     );
@@ -61,6 +72,9 @@ fn dlsym(env: &mut Environment, handle: MutVoidPtr, symbol: ConstPtr<u8>) -> Mut
 }
 
 fn dlclose(env: &mut Environment, handle: MutVoidPtr) -> i32 {
+    if handle.is_null() {
+        return -1;
+    }
     assert!(
         is_special_handle(handle) || is_known_library(env.mem.cstr_at_utf8(handle.cast()).unwrap())
     );

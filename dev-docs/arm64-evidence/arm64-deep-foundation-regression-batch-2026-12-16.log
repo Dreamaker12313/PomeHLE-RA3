@@ -1,0 +1,37 @@
+== map ==
+visible map after 2s: green_pixels=58687
+text: draws=14 gray_contexts=14 unrecognized=[("-lengthOfBytesUsingEncoding:", 5), ("-setBatteryMonitoringEnabled:", 4), ("-attributesOfFileSystemForPath:error:", 2), ("-initWithObjects:", 2), ("-isBatteryMonitoringEnabled", 2), ("+UUID", 1), ("+isMainThread", 1), ("+localTimeZone", 1), ("+stringWithCString:encoding:", 1), ("-addObject:", 1), ("-batteryLevel", 1), ("-batteryState", 1), ("-data", 1), ("-initWithDictionary:copyItems:", 1), ("-initWithObjects:forKeys:", 1), ("-isSupersetOfSet:", 1), ("-objectForInfoDictionaryKey:", 1), ("-performSelector:withObject:afterDelay:", 1), ("-removeItemAtPath:error:", 1)]
+test arm64_session::game_tests::arm64_fieldrunners_strict_start_draws_visible_map ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 429 filtered out; finished in 172.37s
+
+== placement ==
+[wave] t=58.0 enemies=5 projectiles=0 inRange=1 target=0x600314450 reload=0.000 radius=136.5 minRadius=0.0 lock=0 angle=171.0 fov=60.0 turn=270.0 lives=20 damage=179
+wave summary: damage_events=189 projectiles_seen=false lives 20 -> 20 lowest health -1.0000098
+test arm64_session::game_tests::arm64_fieldrunners_strict_tower_placement ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 429 filtered out; finished in 344.90s
+
+== rejection ==
+NSSet count receiver=0x600325770 len=1
+reject road: refused=None towers=[153, 228] resources=6 spent=4 cost=5 (offered 57 road tiles)
+test arm64_session::game_tests::arm64_fieldrunners_strict_tower_rejection ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 429 filtered out; finished in 365.01s
+
+== minimal ==
+main returned 0
+touchCount after one touch: 1
+test arm64_session::tests::minimal_arm64_ios11_app_launches_and_handles_touch ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 429 filtered out; finished in 0.19s
+
+== full lib ==
+test mach_o::segment_tests::legacy_string_copy_constructor_returns_this_after_running_original ... ok
+test mach_o64::tests::minimal_arm64_image_loads_and_runs_above_four_gib ... ok
+test stack::tests::startup_vectors_have_separate_terminators ... ok
+test frameworks::core_graphics::cg_bitmap_context::test_axis_aligned_coverage_matches_iter_transformed_pixels ... ok
+test frameworks::core_graphics::cg_bitmap_context::test_gamma_lookup_tables_match_direct_calculation ... ok
+
+test result: ok. 410 passed; 0 failed; 20 ignored; 0 measured; 0 filtered out; finished in 0.96s
+

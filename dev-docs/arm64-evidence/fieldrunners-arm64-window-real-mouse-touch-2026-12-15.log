@@ -1,0 +1,12 @@
+# real window, real mouse, Fieldrunners 1.8.180368 ARM64, 2026-12-15
+# first drag (291,288) -> (53.33,138.67) = tile (3,6)
+[touch] touchesEnded:withEvent: receiver=0x6002c62e0 class=Some("GameHudForm") cursor=0x0 type=-1 selected=-1 valid=0 bmtrack=0 mmtrack=0 touches=0x6002fb7c0
+[touch] touchesEnded:withEvent: receiver=0x6002c62e0 class=Some("GameHudForm") cursor=0x0 type=-1 selected=-1 valid=0 bmtrack=0 mmtrack=0 touches=0x6002fb7c0
+[touch] touchesEnded:withEvent: receiver=0x6002c62e0 class=Some("GameHudForm") cursor=0x6002ffb80 type=0 selected=-1 valid=1 bmtrack=0 mmtrack=0 touches=0x6003009c0
+[touch] touchesEnded:withEvent: receiver=0x6002c62e0 class=Some("GameHudForm") cursor=0x6002ffb80 type=0 selected=-1 valid=1 bmtrack=0 mmtrack=0 touches=0x6003009c0
+# second drag onto the same tile
+[touch] touchesEnded:withEvent: receiver=0x6002c62e0 class=Some("GameHudForm") cursor=0x60030e7e0 type=0 selected=-1 valid=0 bmtrack=0 mmtrack=0 touches=0x60030ee90
+[touch] touchesEnded:withEvent: receiver=0x6002c62e0 class=Some("GameHudForm") cursor=0x60030e7e0 type=0 selected=-1 valid=0 bmtrack=0 mmtrack=0 touches=0x60030ee90
+# countdown / wave
+[countdown] map=0x60004ae30 elapsed=0.028571 state=0 countdown=0.0000 wave=0 first_wave=0
+[countdown] map=0x60004ae30 elapsed=0.028571 state=2 countdown=-0.0000 wave=1 first_wave=0

@@ -104,6 +104,9 @@ pub const CLASSES: ClassExports = objc_classes! {
 }
 
 + (id)imageNamed:(id)name { // NSString*
+    if name == nil {
+        return nil;
+    }
     // TODO: figure out whether this is actually correct in all cases
     let bundle: id = msg_class![env; NSBundle mainBundle];
     let name_str = ns_string::to_rust_string(env, name).to_string();

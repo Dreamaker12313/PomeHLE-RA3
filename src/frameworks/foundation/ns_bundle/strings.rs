@@ -128,7 +128,7 @@ impl Parser<'_> {
     }
 }
 
-pub(super) fn parse(input: &[u16]) -> Option<Vec<Entry>> {
+pub(crate) fn parse(input: &[u16]) -> Option<Vec<Entry>> {
     let mut parser = Parser { input, position: 0 };
     let mut entries = Vec::new();
     loop {

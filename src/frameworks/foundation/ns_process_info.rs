@@ -45,6 +45,7 @@ impl GuestArg for NSOperatingSystemVersion {
 pub struct State {
     /// `NSProcessInfo*`
     process_info: Option<id>,
+    unique_counter: u64,
 }
 
 fn assert_process_info_singleton(env: &mut Environment, this: id) {
@@ -126,6 +127,27 @@ pub const CLASSES: ClassExports = objc_classes! {
     let main_bundle: id = msg_class![env; NSBundle mainBundle];
     let name_key: id = ns_string::get_static_str(env, "CFBundleName");
     msg![env; main_bundle objectForInfoDictionaryKey:name_key]
+}
+
+- (id)globallyUniqueString {
+    assert_process_info_singleton(env, this);
+    let state = &mut env.framework_state.foundation.ns_process_info;
+    state.unique_counter = state.unique_counter.wrapping_add(1);
+    let seq = state.unique_counter;
+    let nanos = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_or(0, |d| d.as_nanos());
+    let s = format!(
+        "{:08X}-{:04X}-4{:03X}-8{:03X}-{:012X}-{:04X}",
+        ((nanos >> 32) as u32) ^ (seq as u32),
+        (nanos >> 16) as u16,
+        (nanos as u16) & 0x0FFF,
+        (seq as u16) & 0x0FFF,
+        (nanos as u64) & 0xFFFF_FFFF_FFFF,
+        seq & 0xFFFF,
+    );
+    let string = ns_string::from_rust_string(env, s);
+    autorelease(env, string)
 }
 
 - (id)operatingSystemVersionString {

@@ -18,6 +18,50 @@ use crate::mem64::Mem64;
 use std::ffi::c_void;
 use PomeHLE_dynarmic_wrapper::a64::*;
 
+use std::sync::atomic::{AtomicU64, AtomicU8, Ordering};
+
+/// Address and kind of the most recent guest bus access that failed. A halt
+/// caused by a memory error is only actionable if the address is known, and
+/// the bus callbacks are the only place that sees it.
+static LAST_FAULT_ADDR: AtomicU64 = AtomicU64::new(0);
+static LAST_FAULT_KIND: AtomicU8 = AtomicU8::new(0);
+
+const FAULT_NONE: u8 = 0;
+const FAULT_READ8: u8 = 1;
+const FAULT_READ16: u8 = 2;
+const FAULT_READ32: u8 = 3;
+const FAULT_READ64: u8 = 4;
+const FAULT_WRITE8: u8 = 5;
+const FAULT_WRITE16: u8 = 6;
+const FAULT_WRITE32: u8 = 7;
+const FAULT_WRITE64: u8 = 8;
+
+fn record_fault(addr: u64, kind: u8) {
+    LAST_FAULT_ADDR.store(addr, Ordering::Relaxed);
+    LAST_FAULT_KIND.store(kind, Ordering::Relaxed);
+}
+
+/// Address and access kind of the last failed guest bus access, if any.
+pub fn last_memory_fault() -> Option<(u64, &'static str)> {
+    let kind = match LAST_FAULT_KIND.load(Ordering::Relaxed) {
+        FAULT_NONE => return None,
+        FAULT_READ8 => "read8",
+        FAULT_READ16 => "read16",
+        FAULT_READ32 => "read32",
+        FAULT_READ64 => "read64",
+        FAULT_WRITE8 => "write8",
+        FAULT_WRITE16 => "write16",
+        FAULT_WRITE32 => "write32",
+        _ => "write64",
+    };
+    Some((LAST_FAULT_ADDR.load(Ordering::Relaxed), kind))
+}
+
+/// Forget the last recorded fault, so a later halt cannot report a stale one.
+pub fn clear_memory_fault() {
+    LAST_FAULT_KIND.store(FAULT_NONE, Ordering::Relaxed);
+}
+
 /// Register numbers in the AArch64 integer register file.
 pub const X0: usize = 0;
 pub const X1: usize = 1;
@@ -182,6 +226,7 @@ unsafe extern "C" fn bus_read8(ctx: *mut c_void, addr: u64, error: *mut bool) ->
     match mem(ctx).read_u8(addr) {
         Some(value) => value,
         None => {
+            record_fault(addr, FAULT_READ8);
             *error = true;
             0
         }
@@ -194,6 +239,7 @@ unsafe extern "C" fn bus_read16(ctx: *mut c_void, addr: u64, error: *mut bool) -
         match mem(ctx).read_u8(addr + i) {
             Some(byte) => value |= (byte as u16) << (8 * i),
             None => {
+                record_fault(addr + i, FAULT_READ16);
                 *error = true;
                 return 0;
             }
@@ -208,6 +254,7 @@ unsafe extern "C" fn bus_read32(ctx: *mut c_void, addr: u64, error: *mut bool) -
         match mem(ctx).read_u8(addr + i) {
             Some(byte) => value |= (byte as u32) << (8 * i),
             None => {
+                record_fault(addr + i, FAULT_READ32);
                 *error = true;
                 return 0;
             }
@@ -222,6 +269,7 @@ unsafe extern "C" fn bus_read64(ctx: *mut c_void, addr: u64, error: *mut bool) -
         match mem(ctx).read_u8(addr + i) {
             Some(byte) => value |= (byte as u64) << (8 * i),
             None => {
+                record_fault(addr + i, FAULT_READ64);
                 *error = true;
                 return 0;
             }
@@ -231,7 +279,11 @@ unsafe extern "C" fn bus_read64(ctx: *mut c_void, addr: u64, error: *mut bool) -
 }
 
 unsafe extern "C" fn bus_write8(ctx: *mut c_void, addr: u64, value: u8) -> bool {
-    mem_mut(ctx).write_u8(addr, value).is_none()
+    if mem_mut(ctx).write_u8(addr, value).is_none() {
+        record_fault(addr, FAULT_WRITE8);
+        return true;
+    }
+    false
 }
 
 unsafe extern "C" fn bus_write16(ctx: *mut c_void, addr: u64, value: u16) -> bool {
@@ -240,6 +292,7 @@ unsafe extern "C" fn bus_write16(ctx: *mut c_void, addr: u64, value: u16) -> boo
             .write_u8(addr + i, (value >> (8 * i)) as u8)
             .is_none()
         {
+            record_fault(addr + i, FAULT_WRITE16);
             return true;
         }
     }
@@ -252,6 +305,7 @@ unsafe extern "C" fn bus_write32(ctx: *mut c_void, addr: u64, value: u32) -> boo
             .write_u8(addr + i, (value >> (8 * i)) as u8)
             .is_none()
         {
+            record_fault(addr + i, FAULT_WRITE32);
             return true;
         }
     }
@@ -264,6 +318,7 @@ unsafe extern "C" fn bus_write64(ctx: *mut c_void, addr: u64, value: u64) -> boo
             .write_u8(addr + i, (value >> (8 * i)) as u8)
             .is_none()
         {
+            record_fault(addr + i, FAULT_WRITE64);
             return true;
         }
     }

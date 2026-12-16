@@ -1,0 +1,291 @@
+warning: PomeHLE_version@0.3.0: Cargo.toml version (v0.3.0) is not a prefix of `git describe` version (v1.4.0-20-g362d4502)!
+   Compiling PomeHLE v0.3.0 (/Users/wesley/Documents/PomeHLE)
+warning: unreachable statement
+    --> src/arm64_session.rs:5033:9
+     |
+5032 |         return;
+     |         ------ any code following this expression is unreachable
+5033 |         println!("trace timer: {:?}", session.last_timer_fire());
+     |         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ unreachable statement
+     |
+     = note: `#[warn(unreachable_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: variable does not need to be mutable
+    --> src/arm64_session.rs:6724:13
+     |
+6724 |         let mut probe = |session: &mut Arm64Session, label: &str, tile: (u64, u64)| {
+     |             ----^^^^^
+     |             |
+     |             help: remove this `mut`
+     |
+     = note: `#[warn(unused_mut)]` (part of `#[warn(unused)]`) on by default
+
+warning: value assigned to `projectile_list` is never read
+    --> src/arm64_session.rs:7042:35
+     |
+7042 |         let mut projectile_list = read_u64(&session.mem, map + 88).unwrap_or(0);
+     |                                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ this value is reassigned later and never used
+...
+7093 |             projectile_list = read_u64(&session.mem, map + 88).unwrap_or(0);
+     |             --------------------------------------------------------------- `projectile_list` is overwritten here before the previous value is read
+     |
+     = note: `#[warn(unused_assignments)]` (part of `#[warn(unused)]`) on by default
+
+warning: `PomeHLE` (lib test) generated 3 warnings (run `cargo fix --lib -p PomeHLE --tests` to apply 1 suggestion)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 8.18s
+     Running unittests src/lib.rs (target/debug/deps/PomeHLE-c0b0ce2013f1931f)
+
+running 1 test
+PomeHLE::objc64: Using stub class UIActionSheet (all messages return nil)
+PomeHLE::objc64: Using stub class UIActivityIndicatorView (all messages return nil)
+PomeHLE::objc64: Using stub class UIAlertView (all messages return nil)
+PomeHLE::objc64: Using stub class UIBarButtonItem (all messages return nil)
+PomeHLE::objc64: Using stub class UIBezierPath (all messages return nil)
+PomeHLE::objc64: Using stub class UIButton (all messages return nil)
+PomeHLE::objc64: Using stub class UIColor (all messages return nil)
+PomeHLE::objc64: Using stub class UIControl (all messages return nil)
+PomeHLE::objc64: Using stub class UIDocumentInteractionController (all messages return nil)
+PomeHLE::objc64: Using stub class UIImagePickerController (all messages return nil)
+PomeHLE::objc64: Using stub class UIImageView (all messages return nil)
+PomeHLE::objc64: Using stub class UILabel (all messages return nil)
+PomeHLE::objc64: Using stub class UIMenuController (all messages return nil)
+PomeHLE::objc64: Using stub class UIPanGestureRecognizer (all messages return nil)
+PomeHLE::objc64: Using stub class UIPasteboard (all messages return nil)
+PomeHLE::objc64: Using stub class UIPinchGestureRecognizer (all messages return nil)
+PomeHLE::objc64: Using stub class UIRefreshControl (all messages return nil)
+PomeHLE::objc64: Using stub class UIScrollView (all messages return nil)
+PomeHLE::objc64: Using stub class UISegmentedControl (all messages return nil)
+PomeHLE::objc64: Using stub class UISwitch (all messages return nil)
+PomeHLE::objc64: Using stub class UITabBarController (all messages return nil)
+PomeHLE::objc64: Using stub class UITableView (all messages return nil)
+PomeHLE::objc64: Using stub class UITableViewCell (all messages return nil)
+PomeHLE::objc64: Using stub class UITableViewController (all messages return nil)
+PomeHLE::objc64: Using stub class UITapGestureRecognizer (all messages return nil)
+PomeHLE::objc64: Using stub class UITextField (all messages return nil)
+PomeHLE::objc64: Using stub class UITextView (all messages return nil)
+PomeHLE::objc64: Using stub class UIWebView (all messages return nil)
+PomeHLE::objc64: Using stub class PHAsset (all messages return nil)
+PomeHLE::objc64: Using stub class PHFetchOptions (all messages return nil)
+PomeHLE::objc64: Using stub class PHImageManager (all messages return nil)
+PomeHLE::objc64: Using stub class PHImageRequestOptions (all messages return nil)
+PomeHLE::objc64: Using stub class PHPhotoLibrary (all messages return nil)
+PomeHLE::objc64: Using stub class ALAssetsFilter (all messages return nil)
+PomeHLE::objc64: Using stub class ALAssetsLibrary (all messages return nil)
+PomeHLE::objc64: Using stub class QLPreviewController (all messages return nil)
+PomeHLE::objc64: Using stub class MPMusicPlayerController (all messages return nil)
+PomeHLE::objc64: Using stub class NSAssertionHandler (all messages return nil)
+PomeHLE::objc64: Using stub class NSAttributedString (all messages return nil)
+PomeHLE::objc64: Using stub class NSDataDetector (all messages return nil)
+PomeHLE::objc64: Using stub class NSDateFormatter (all messages return nil)
+PomeHLE::objc64: Using stub class NSDecimalNumber (all messages return nil)
+PomeHLE::objc64: Using stub class NSFileHandle (all messages return nil)
+PomeHLE::objc64: Using stub class NSHTTPCookie (all messages return nil)
+PomeHLE::objc64: Using stub class NSHTTPCookieStorage (all messages return nil)
+PomeHLE::objc64: Using stub class NSHTTPURLResponse (all messages return nil)
+PomeHLE::objc64: Using stub class NSIndexPath (all messages return nil)
+PomeHLE::objc64: Using stub class NSJSONSerialization (all messages return nil)
+PomeHLE::objc64: Using stub class NSMutableAttributedString (all messages return nil)
+PomeHLE::objc64: Using stub class NSMutableCharacterSet (all messages return nil)
+PomeHLE::objc64: Using stub class NSMutableString (all messages return nil)
+PomeHLE::objc64: Using stub class NSMutableURLRequest (all messages return nil)
+PomeHLE::objc64: Using stub class NSNumberFormatter (all messages return nil)
+PomeHLE::objc64: Using stub class NSOperation (all messages return nil)
+PomeHLE::objc64: Using stub class NSOperationQueue (all messages return nil)
+PomeHLE::objc64: Using stub class NSPredicate (all messages return nil)
+PomeHLE::objc64: Using stub class NSProcessInfo (all messages return nil)
+PomeHLE::objc64: Using stub class NSPropertyListSerialization (all messages return nil)
+PomeHLE::objc64: Using stub class NSProxy (all messages return nil)
+PomeHLE::objc64: Using stub class NSRecursiveLock (all messages return nil)
+PomeHLE::objc64: Using stub class NSRegularExpression (all messages return nil)
+PomeHLE::objc64: Using stub class NSSortDescriptor (all messages return nil)
+PomeHLE::objc64: Using stub class NSTextCheckingResult (all messages return nil)
+PomeHLE::objc64: Using stub class NSURLConnection (all messages return nil)
+PomeHLE::objc64: Using stub class NSURLCredential (all messages return nil)
+PomeHLE::objc64: Using stub class NSURLCredentialStorage (all messages return nil)
+PomeHLE::objc64: Using stub class NSURLProtectionSpace (all messages return nil)
+PomeHLE::objc64: Using stub class NSURLRequest (all messages return nil)
+PomeHLE::objc64: Using stub class NSURLResponse (all messages return nil)
+PomeHLE::objc64: Using stub class NSURLSession (all messages return nil)
+PomeHLE::objc64: Using stub class NSURLSessionConfiguration (all messages return nil)
+PomeHLE::objc64: Using stub class NSUUID (all messages return nil)
+PomeHLE::objc64: Using stub class NSValue (all messages return nil)
+PomeHLE::objc64: Using stub class NSXMLParser (all messages return nil)
+PomeHLE::objc64: Using stub class CAGradientLayer (all messages return nil)
+PomeHLE::objc64: Using stub class CALayer (all messages return nil)
+PomeHLE::objc64: Using stub class CAMediaTimingFunction (all messages return nil)
+PomeHLE::objc64: Using stub class CAShapeLayer (all messages return nil)
+PomeHLE::objc64: Using stub class CATransaction (all messages return nil)
+PomeHLE::objc64: Using stub class MKAnnotationView (all messages return nil)
+PomeHLE::objc64: Using stub class CLLocation (all messages return nil)
+PomeHLE::objc64: Using stub class CLLocationManager (all messages return nil)
+PomeHLE::objc64: Using stub class SKPayment (all messages return nil)
+PomeHLE::objc64: Using stub class SKPaymentQueue (all messages return nil)
+PomeHLE::objc64: Using stub class SKPaymentTransaction (all messages return nil)
+PomeHLE::objc64: Using stub class SKProductsRequest (all messages return nil)
+PomeHLE::objc64: Using stub class GKAchievement (all messages return nil)
+PomeHLE::objc64: Using stub class GKAchievementDescription (all messages return nil)
+PomeHLE::objc64: Using stub class GKLeaderboard (all messages return nil)
+PomeHLE::objc64: Using stub class GKLocalPlayer (all messages return nil)
+PomeHLE::objc64: Using stub class GKPlayer (all messages return nil)
+PomeHLE::objc64: Using stub class GKScore (all messages return nil)
+PomeHLE::objc64: Using stub class NSCalendar (all messages return nil)
+PomeHLE::objc64: Using stub class NSException (all messages return nil)
+PomeHLE::objc64: Using stub class NSInputStream (all messages return nil)
+PomeHLE::objc64: Using stub class NSOutputStream (all messages return nil)
+PomeHLE::objc64: Using stub class NSRunLoop (all messages return nil)
+PomeHLE::objc64: Using stub class NSTimeZone (all messages return nil)
+PomeHLE::objc64: NSBundle pathForResource: "title_screen_wide" ofType: "form" -> /tmp/fr_inspect/Payload/Fieldrunners.app/title_screen_wide.form
+PomeHLE::objc64: CXMLDocument parsed 11 nodes
+initTextureFromFile: file=0x600003510 name="title_screen_wide.png"
+PomeHLE::objc64: UIImage imageWithContentsOfFile: /tmp/pomehle-arm64-title-docs/CachedTextures/title_screen_wide.png failed
+PomeHLE::objc64: NSBundle pathForResource: "title_screen_wide" ofType: "png" -> /tmp/fr_inspect/Payload/Fieldrunners.app/title_screen_wide.png
+PomeHLE::objc64: UIImage imageWithContentsOfFile: /tmp/fr_inspect/Payload/Fieldrunners.app/title_screen_wide.png -> 2436x1125
+PomeHLE::objc64: UIImage CGImage receiver=0x600004000 class=Some("UIImage")
+PomeHLE::objc64: UIImage imageWithCGImage: source=0x600004010
+PomeHLE::arm64_session: performSelector:onThread: initWithData: receiver=0x100304328
+initTextureFromFile: file=0x600004910 name="title_frame.png"
+PomeHLE::objc64: UIImage imageWithContentsOfFile: /tmp/pomehle-arm64-title-docs/CachedTextures/title_frame.png failed
+PomeHLE::objc64: NSBundle pathForResource: "title_frame" ofType: "png" -> /tmp/fr_inspect/Payload/Fieldrunners.app/title_frame.png
+PomeHLE::objc64: UIImage imageWithContentsOfFile: /tmp/fr_inspect/Payload/Fieldrunners.app/title_frame.png -> 1620x1080
+PomeHLE::objc64: UIImage CGImage receiver=0x600004e10 class=Some("UIImage")
+PomeHLE::objc64: UIImage imageWithCGImage: source=0x600004e20
+PomeHLE::arm64_session: performSelector:onThread: initWithData: receiver=0x100304328
+initTextureFromFile: file=0x600005870 name="title_screen_button01_selection.png"
+PomeHLE::objc64: UIImage imageWithContentsOfFile: /tmp/pomehle-arm64-title-docs/CachedTextures/title_screen_button01_selection.png failed
+PomeHLE::objc64: NSBundle pathForResource: "title_screen_button01_selection" ofType: "png" -> /tmp/fr_inspect/Payload/Fieldrunners.app/title_screen_button01_selection.png
+PomeHLE::objc64: UIImage imageWithContentsOfFile: /tmp/fr_inspect/Payload/Fieldrunners.app/title_screen_button01_selection.png -> 128x64
+PomeHLE::objc64: UIImage CGImage receiver=0x600005e20 class=Some("UIImage")
+PomeHLE::objc64: UIImage imageWithCGImage: source=0x600005e30
+PomeHLE::arm64_session: performSelector:onThread: initWithData: receiver=0x100304328
+initTextureFromFile: file=0x600006880 name="title_screen_button02_selection.png"
+PomeHLE::objc64: UIImage imageWithContentsOfFile: /tmp/pomehle-arm64-title-docs/CachedTextures/title_screen_button02_selection.png failed
+PomeHLE::objc64: NSBundle pathForResource: "title_screen_button02_selection" ofType: "png" -> /tmp/fr_inspect/Payload/Fieldrunners.app/title_screen_button02_selection.png
+PomeHLE::objc64: UIImage imageWithContentsOfFile: /tmp/fr_inspect/Payload/Fieldrunners.app/title_screen_button02_selection.png -> 128x64
+PomeHLE::objc64: UIImage CGImage receiver=0x600006e30 class=Some("UIImage")
+PomeHLE::objc64: UIImage imageWithCGImage: source=0x600006e40
+PomeHLE::arm64_session: performSelector:onThread: initWithData: receiver=0x100304328
+initTextureFromFile: file=0x600007890 name="title_screen_button03_selection.png"
+PomeHLE::objc64: UIImage imageWithContentsOfFile: /tmp/pomehle-arm64-title-docs/CachedTextures/title_screen_button03_selection.png failed
+PomeHLE::objc64: NSBundle pathForResource: "title_screen_button03_selection" ofType: "png" -> /tmp/fr_inspect/Payload/Fieldrunners.app/title_screen_button03_selection.png
+PomeHLE::objc64: UIImage imageWithContentsOfFile: /tmp/fr_inspect/Payload/Fieldrunners.app/title_screen_button03_selection.png -> 128x64
+PomeHLE::objc64: UIImage CGImage receiver=0x600007e40 class=Some("UIImage")
+PomeHLE::objc64: UIImage imageWithCGImage: source=0x600007e50
+PomeHLE::arm64_session: performSelector:onThread: initWithData: receiver=0x100304328
+initTextureFromFile: file=0x6000088a0 name="title_screen_button04_selection.png"
+PomeHLE::objc64: UIImage imageWithContentsOfFile: /tmp/pomehle-arm64-title-docs/CachedTextures/title_screen_button04_selection.png failed
+PomeHLE::objc64: NSBundle pathForResource: "title_screen_button04_selection" ofType: "png" -> /tmp/fr_inspect/Payload/Fieldrunners.app/title_screen_button04_selection.png
+PomeHLE::objc64: UIImage imageWithContentsOfFile: /tmp/fr_inspect/Payload/Fieldrunners.app/title_screen_button04_selection.png -> 128x64
+PomeHLE::objc64: UIImage CGImage receiver=0x600008e50 class=Some("UIImage")
+PomeHLE::objc64: UIImage imageWithCGImage: source=0x600008e60
+PomeHLE::arm64_session: performSelector:onThread: initWithData: receiver=0x100304328
+initTextureFromFile: file=0x6000098b0 name="title_screen_button05_selection.png"
+PomeHLE::objc64: UIImage imageWithContentsOfFile: /tmp/pomehle-arm64-title-docs/CachedTextures/title_screen_button05_selection.png failed
+PomeHLE::objc64: NSBundle pathForResource: "title_screen_button05_selection" ofType: "png" -> /tmp/fr_inspect/Payload/Fieldrunners.app/title_screen_button05_selection.png
+PomeHLE::objc64: UIImage imageWithContentsOfFile: /tmp/fr_inspect/Payload/Fieldrunners.app/title_screen_button05_selection.png -> 128x64
+PomeHLE::objc64: UIImage CGImage receiver=0x600009e60 class=Some("UIImage")
+PomeHLE::objc64: UIImage imageWithCGImage: source=0x600009e70
+PomeHLE::arm64_session: performSelector:onThread: initWithData: receiver=0x100304328
+initTextureFromFile: file=0x60000a8c0 name="button_selection_credits.png"
+PomeHLE::objc64: UIImage imageWithContentsOfFile: /tmp/pomehle-arm64-title-docs/CachedTextures/button_selection_credits.png failed
+PomeHLE::objc64: NSBundle pathForResource: "button_selection_credits" ofType: "png" -> /tmp/fr_inspect/Payload/Fieldrunners.app/button_selection_credits.png
+PomeHLE::objc64: UIImage imageWithContentsOfFile: /tmp/fr_inspect/Payload/Fieldrunners.app/button_selection_credits.png -> 142x38
+PomeHLE::objc64: UIImage CGImage receiver=0x60000ae40 class=Some("UIImage")
+PomeHLE::objc64: UIImage imageWithCGImage: source=0x60000ae50
+PomeHLE::arm64_session: performSelector:onThread: initWithData: receiver=0x100304328
+initTextureFromFile: file=0x60000aff0 name="disabled_resume.png"
+PomeHLE::objc64: UIImage imageWithContentsOfFile: /tmp/pomehle-arm64-title-docs/CachedTextures/disabled_resume.png failed
+PomeHLE::objc64: NSBundle pathForResource: "disabled_resume" ofType: "png" -> /tmp/fr_inspect/Payload/Fieldrunners.app/disabled_resume.png
+PomeHLE::objc64: UIImage imageWithContentsOfFile: /tmp/fr_inspect/Payload/Fieldrunners.app/disabled_resume.png -> 168x89
+PomeHLE::objc64: UIImage CGImage receiver=0x60000b5e0 class=Some("UIImage")
+PomeHLE::objc64: UIImage imageWithCGImage: source=0x60000b5f0
+PomeHLE::arm64_session: performSelector:onThread: initWithData: receiver=0x100304328
+PomeHLE::objc64: NSBundle pathForResource: "theme" ofType: "m4a" -> /tmp/fr_inspect/Payload/Fieldrunners.app/theme.m4a
+PomeHLE::arm64_session: _printf: %s: %d
+
+PomeHLE::arm64_session: _printf: %s: %d
+
+PomeHLE::arm64_session: _printf: %s: %d
+
+PomeHLE::arm64_session: _printf: %s: %d
+
+PomeHLE::arm64_session: _printf: %s: %d
+
+(The previous line is being repeated; further repeats are hidden.)
+(The previous line was repeated 5 more times.)
+PomeHLE::arm64_session: _printf: Error priming queue
+PomeHLE::objc64: NSFileManager fileExistsAtPath: /tmp/pomehle-arm64-title-docs/default.sav -> false
+PomeHLE::objc64: NSFileManager fileExistsAtPath: /tmp/pomehle-arm64-title-docs/skip.dat -> false
+PomeHLE::objc64: NSFileManager fileExistsAtPath: /tmp/pomehle-arm64-title-docs/upsell.dat -> false
+PomeHLE::objc64: NSBundle pathForResource: "fr2_upsell_wide" ofType: "form" -> /tmp/fr_inspect/Payload/Fieldrunners.app/fr2_upsell_wide.form
+PomeHLE::objc64: CXMLDocument parsed 5 nodes
+initTextureFromFile: file=0x60000bb00 name="FR2_purchase.png"
+PomeHLE::objc64: UIImage imageWithContentsOfFile: /tmp/pomehle-arm64-title-docs/CachedTextures/FR2_purchase.png failed
+PomeHLE::objc64: NSBundle pathForResource: "FR2_purchase" ofType: "png" -> /tmp/fr_inspect/Payload/Fieldrunners.app/FR2_purchase.png
+PomeHLE::objc64: UIImage imageWithContentsOfFile: /tmp/fr_inspect/Payload/Fieldrunners.app/FR2_purchase.png -> 960x640
+PomeHLE::objc64: UIImage CGImage receiver=0x60000c5b0 class=Some("UIImage")
+PomeHLE::objc64: UIImage imageWithCGImage: source=0x60000c5c0
+PomeHLE::arm64_session: performSelector:onThread: initWithData: receiver=0x100304328
+initTextureFromFile: file=0x60000d090 name="title_screen_button05_selection.png"
+initTextureFromFile: file=0x60000ddc0 name="title_screen_button01_selection.png"
+PomeHLE::objc64: NSBundle pathForResource: "audio" ofType: "config" -> /tmp/fr_inspect/Payload/Fieldrunners.app/audio.config
+PomeHLE::objc64: CXMLDocument parsed 2 nodes
+PomeHLE::objc64: NSFileManager fileAttributesAtPath: /tmp/pomehle-arm64-title-docs/default.sav size=0
+PomeHLE::objc64: NSFileManager fileExistsAtPath: /tmp/pomehle-arm64-title-docs/default.sav -> false
+PomeHLE::objc64: NSFileManager fileExistsAtPath: /tmp/pomehle-arm64-title-docs/FlurryFiles -> false
+PomeHLE::objc64: NSFileManager createDirectoryAtPath: /tmp/pomehle-arm64-title-docs/FlurryFiles (intermediates=true) -> YES
+PomeHLE::objc64: NSFileManager fileExistsAtPath: /tmp/pomehle-arm64-title-docs/FlurryFiles/.flurryPropertiesData-521845918_139.archive -> false
+PomeHLE::objc64: NSFileManager fileExistsAtPath: /tmp/pomehle-arm64-title-docs/FlurryFiles -> true
+PomeHLE::objc64: NSFileManager fileExistsAtPath: /tmp/pomehle-arm64-title-docs/FlurryFiles/.flurryCkData-521845918_139.archive -> false
+PomeHLE::arm64_session: arm64 _bzero: refusing implausible length 0x100273448 at 0x7000ffe18
+PomeHLE::objc64: NSBundle pathForResource: "embedded" ofType: "mobileprovision" -> /tmp/fr_inspect/Payload/Fieldrunners.app/embedded.mobileprovision
+PomeHLE::objc64: objc_msgSend: unrecognized selector +UUID on 0x6000025d0 (NSUUID)
+PomeHLE::objc64: objc_msgSend: unrecognized selector +colorWithRed:green:blue:alpha: on 0x600001180 (UIColor)
+PomeHLE::objc64: objc_msgSend: unrecognized selector -setLocale: on 0x60001a760 (NSDateFormatter)
+PomeHLE::objc64: objc_msgSend: unrecognized selector -setDateFormat: on 0x60001a760 (NSDateFormatter)
+PomeHLE::objc64: objc_msgSend: unrecognized selector +timeZoneForSecondsFromGMT: on 0x600002df0 (NSTimeZone)
+PomeHLE::objc64: objc_msgSend: unrecognized selector -setTimeZone: on 0x60001a760 (NSDateFormatter)
+PomeHLE::objc64: NSFileManager fileExistsAtPath: /tmp/pomehle-arm64-title-docs/net.hockeyapp.sdk.ios -> false
+PomeHLE::objc64: NSFileManager createDirectoryAtPath: /tmp/pomehle-arm64-title-docs/net.hockeyapp.sdk.ios (intermediates=true) -> YES
+PomeHLE::objc64: NSFileManager fileExistsAtPath: /tmp/pomehle-arm64-title-docs/net.hockeyapp.sdk.ios/BITCrashManager.analyzer -> false
+PomeHLE::objc64: objc_msgSend: unrecognized selector +colorWithRed:green:blue:alpha: on 0x600001180 (UIColor)
+PomeHLE::objc64: objc_msgSend: unrecognized selector -setLocale: on 0x60001ab70 (NSDateFormatter)
+PomeHLE::objc64: objc_msgSend: unrecognized selector -setDateFormat: on 0x60001ab70 (NSDateFormatter)
+PomeHLE::objc64: objc_msgSend: unrecognized selector +timeZoneForSecondsFromGMT: on 0x600002df0 (NSTimeZone)
+PomeHLE::objc64: objc_msgSend: unrecognized selector -setTimeZone: on 0x60001ab70 (NSDateFormatter)
+PomeHLE::objc64: objc_msgSend: unrecognized selector -copy on 0x60001abc0 (NSDate)
+PomeHLE::objc64: NSBundle localizedStringForKey: "HockeyAppNamePlaceholder" value="" table="" -> "HockeyAppNamePlaceholder"
+PomeHLE::objc64: NSBundle localizedStringForKey: "HockeyAppNamePlaceholder" value="" table="HockeySDK" -> "HockeyAppNamePlaceholder"
+PomeHLE::objc64: objc_msgSend: unrecognized selector -localizedInfoDictionary on 0x600002ff0 (NSBundle)
+PomeHLE::objc64: objc_msgSend: unrecognized selector +colorWithRed:green:blue:alpha: on 0x600001180 (UIColor)
+PomeHLE::objc64: objc_msgSend: unrecognized selector -setLocale: on 0x60001aea0 (NSDateFormatter)
+PomeHLE::objc64: objc_msgSend: unrecognized selector -setDateFormat: on 0x60001aea0 (NSDateFormatter)
+PomeHLE::objc64: objc_msgSend: unrecognized selector +timeZoneForSecondsFromGMT: on 0x600002df0 (NSTimeZone)
+PomeHLE::objc64: objc_msgSend: unrecognized selector -setTimeZone: on 0x60001aea0 (NSDateFormatter)
+PomeHLE::objc64: objc_msgSend: unrecognized selector +colorWithRed:green:blue:alpha: on 0x600001180 (UIColor)
+PomeHLE::objc64: objc_msgSend: unrecognized selector -setLocale: on 0x60001af90 (NSDateFormatter)
+PomeHLE::objc64: objc_msgSend: unrecognized selector -setDateFormat: on 0x60001af90 (NSDateFormatter)
+PomeHLE::objc64: objc_msgSend: unrecognized selector +timeZoneForSecondsFromGMT: on 0x600002df0 (NSTimeZone)
+PomeHLE::objc64: objc_msgSend: unrecognized selector -setTimeZone: on 0x60001af90 (NSDateFormatter)
+PomeHLE::objc64: objc_msgSend: unrecognized selector +colorWithRed:green:blue:alpha: on 0x600001180 (UIColor)
+PomeHLE::objc64: objc_msgSend: unrecognized selector -setLocale: on 0x60001b0b0 (NSDateFormatter)
+PomeHLE::objc64: objc_msgSend: unrecognized selector -setDateFormat: on 0x60001b0b0 (NSDateFormatter)
+PomeHLE::objc64: objc_msgSend: unrecognized selector +timeZoneForSecondsFromGMT: on 0x600002df0 (NSTimeZone)
+PomeHLE::objc64: objc_msgSend: unrecognized selector -setTimeZone: on 0x60001b0b0 (NSDateFormatter)
+PomeHLE::objc64: objc_msgSend: unrecognized selector +stringWithString: on 0x600001f40 (NSMutableString)
+PomeHLE::objc64: objc_msgSend: unrecognized selector +colorWithRed:green:blue:alpha: on 0x600001180 (UIColor)
+PomeHLE::objc64: objc_msgSend: unrecognized selector -setLocale: on 0x60001b140 (NSDateFormatter)
+PomeHLE::objc64: objc_msgSend: unrecognized selector -setDateFormat: on 0x60001b140 (NSDateFormatter)
+PomeHLE::objc64: objc_msgSend: unrecognized selector +timeZoneForSecondsFromGMT: on 0x600002df0 (NSTimeZone)
+PomeHLE::objc64: objc_msgSend: unrecognized selector -setTimeZone: on 0x60001b140 (NSDateFormatter)
+PomeHLE::objc64: objc_msgSend: unrecognized selector +mainQueue on 0x600002080 (NSOperationQueue)
+PomeHLE::objc64: objc_msgSend: unrecognized selector +mainQueue on 0x600002080 (NSOperationQueue)
+PomeHLE::objc64: objc_msgSend: unrecognized selector +mainQueue on 0x600002080 (NSOperationQueue)
+PomeHLE::objc64: objc_msgSend: unrecognized selector +mainQueue on 0x600002080 (NSOperationQueue)
+PomeHLE::objc64: objc_msgSend: unrecognized selector +mainQueue on 0x600002080 (NSOperationQueue)
+(The previous line is being repeated; further repeats are hidden.)
+(The previous line was repeated 1 more times.)
+PomeHLE::objc64: NSFileManager fileExistsAtPath: /tmp/pomehle-arm64-title-docs/net.hockeyapp.sdk.ios/BITCrashManager.plist -> false
+PomeHLE::objc64: NSFileManager fileExistsAtPath: /tmp/pomehle-arm64-title-docs/com.plausiblelabs.crashreporter.data/com.subatomicstudios.Fieldrunners/live_report.plcrash -> false
+___assert_rtn -[BITPLCrashReporter setCrashCallbacks:] /Users/andreaslinde/Sourcecode/HA/PLCrashReporter/Source/PLCrashReporter.m:810: callbacks->version == 0
+test arm64_session::game_tests::arm64_fieldrunners_title_probe has been running for over 60 seconds
+exit=124

@@ -23,7 +23,7 @@ use crate::frameworks::foundation::ns_run_loop::{
 };
 use crate::frameworks::foundation::ns_thread::{detach_new_thread_inner, thread_id_for_ns_thread};
 use crate::libc::semaphore::{host_destroy_semaphore, sem_wait};
-use crate::mem::{ConstVoidPtr, MutVoidPtr};
+use crate::mem::{ConstPtr, ConstVoidPtr, MutPtr, MutVoidPtr};
 use crate::objc::{
     autorelease, class_conformsToProtocol, class_get_method_imp_ptr, id, msg, msg_class, msg_send,
     msg_send_no_type_checking, nil, objc_classes, release, retain, Class, ClassExports, NSZonePtr,
@@ -227,6 +227,9 @@ pub const CLASSES: ClassExports = objc_classes! {
 + (Class)class {
     this
 }
++ (Class)superclass {
+    env.objc.get_superclass(this)
+}
 + (id)self {
     this
 }
@@ -319,6 +322,10 @@ pub const CLASSES: ClassExports = objc_classes! {
 
 - (Class)class {
     ObjC::read_isa(this, &env.mem)
+}
+- (Class)superclass {
+    let this_class: Class = msg![env; this class];
+    env.objc.get_superclass(this_class)
 }
 - (id)self {
     this
@@ -533,6 +540,23 @@ forUndefinedKey:(id)key { // NSString*
     }
 }
 
+- (id)dictionaryWithValuesForKeys:(id)keys { // NSArray*
+    let count: NSUInteger = if keys == nil {
+        0
+    } else {
+        msg![env; keys count]
+    };
+    let dict: id = msg_class![env; NSMutableDictionary dictionaryWithCapacity:count];
+    let ns_null: id = msg_class![env; NSNull null];
+    for i in 0..count {
+        let key: id = msg![env; keys objectAtIndex:i];
+        let val: id = msg![env; this valueForKey:key];
+        let val = if val == nil { ns_null } else { val };
+        () = msg![env; dict setObject:val forKey:key];
+    }
+    dict
+}
+
 - (())setValuesForKeysWithDictionary:(id)keyed_values { // NSDictionary*
     if keyed_values == nil {
         return;
@@ -606,6 +630,9 @@ forUndefinedKey:(id)key { // NSString*
 
 - (())performSelectorOnMainThread:(SEL)sel withObject:(id)arg waitUntilDone:(bool)wait {
     log_dbg!("performSelectorOnMainThread:{} withObject:{:?} waitUntilDone:{}", sel.as_str(&env.mem), arg, wait);
+    if env.bundle.bundle_identifier() == "com.ea.nfss2.inc" && sel.as_str(&env.mem) == "closeQueue:" {
+        retain_nfss2_pending_close_player(env, arg);
+    }
     if wait && env.current_thread == 0 {
         if sel.as_str(&env.mem).ends_with(':') {
             () = msg_send(env, (this, sel, arg));
@@ -731,6 +758,76 @@ forUndefinedKey:(id)key { // NSString*
 
 
 };
+
+fn read_nfss2_u32(env: &Environment, addr: u32) -> Option<u32> {
+    let bytes = env.mem.get_bytes_fallible(ConstPtr::from_bits(addr), 4)?;
+    Some(u32::from_le_bytes(bytes[0..4].try_into().unwrap()))
+}
+
+/// NFS Shift 2 (`com.ea.nfss2.inc`) schedules `-[AudioQueueCloser closeQueue:]`
+/// from `midp::PlayerIPhoneCoreAudio::close()` with
+/// `performSelectorOnMainThread:withObject:waitUntilDone:NO`. The argument
+/// (`AudioQueueStructObject`) only wraps a struct that holds a raw
+/// `midp::Player*`, and `closeQueue:` releases a reference it never took:
+/// `MediaManager::freeMedia` has already dropped the media manager's
+/// reference by then, so the pending close releases the one the player's
+/// manager still holds and frees the player while it is still in the manager's
+/// list. The manager's timer then walks freed memory, and PomeHLE zeroes
+/// freed blocks, so it faults immediately.
+///
+/// Retaining the player while the request is queued keeps the count balanced:
+/// the pending `closeQueue:` releases this reference, and the manager removes
+/// and destroys the player on a later update, like every other player whose
+/// count has reached one. Nothing is patched or called into in the guest, and
+/// every step is skipped unless the memory really looks like a `midp::Player`.
+fn retain_nfss2_pending_close_player(env: &mut Environment, arg: id) {
+    if arg.is_null() {
+        return;
+    }
+    // `-[AudioQueueStructObject initWithAudioQueue:]` stores the struct
+    // pointer in its only ivar, right after the isa pointer.
+    let Some(struct_ptr) = read_nfss2_u32(env, arg.to_bits().wrapping_add(4)) else {
+        return;
+    };
+    if struct_ptr == 0 {
+        return;
+    }
+    let Some(player) = read_nfss2_u32(env, struct_ptr.wrapping_add(0x10)) else {
+        return;
+    };
+    if player == 0 {
+        return;
+    }
+    // Only touch something that really is a `midp::Player`: a vtable in the
+    // app's own data segment, a small offset to the `midp::Object` base, and a
+    // plausible reference count in the word after it.
+    let Some(vtable) = read_nfss2_u32(env, player) else {
+        return;
+    };
+    if !(0x3d0000..0x400000).contains(&vtable) {
+        return;
+    }
+    let Some(base_offset) = read_nfss2_u32(env, vtable.wrapping_sub(12)) else {
+        return;
+    };
+    if base_offset > 0x1000 {
+        return;
+    }
+    let count_addr = player.wrapping_add(base_offset).wrapping_add(4);
+    let Some(count) = read_nfss2_u32(env, count_addr) else {
+        return;
+    };
+    if count > 0xffff {
+        return;
+    }
+    env.mem
+        .write(MutPtr::<u32>::from_bits(count_addr), count + 1);
+    log!(
+        "Applying game-specific hack for NFS Shift 2: retained player {:#x} for a pending closeQueue: (count {})",
+        player,
+        count + 1
+    );
+}
 
 fn invoke_kvc_getter(
     env: &mut crate::Environment,

@@ -25,8 +25,9 @@
 //! HTTP status codes (including 4xx/5xx) are returned as normal responses;
 //! only transport failures are reported through NSError. Background sessions
 //! are executed in-process and do not survive emulator shutdown.
-use super::NSUInteger;
+use super::{NSInteger, NSUInteger};
 use crate::abi::{CallFromHost, GuestFunction};
+use crate::dyld::{ConstantExports, HostConstant};
 use crate::frameworks::foundation::url_loading;
 use crate::mem::{ConstVoidPtr, Ptr};
 use crate::objc::{
@@ -35,6 +36,17 @@ use crate::objc::{
 };
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::mpsc::TryRecvError;
+
+pub const CONSTANTS: ConstantExports = &[
+    (
+        "_NSURLSessionTransferSizeUnknown",
+        HostConstant::Custom(|env| env.mem.alloc_and_write(-1i64).cast().cast_const()),
+    ),
+    (
+        "_NSURLErrorFailingURLErrorKey",
+        HostConstant::NSString("NSErrorFailingURLKey"),
+    ),
+];
 
 // NSURLSessionTaskState values (Apple's enum).
 const NS_URL_SESSION_TASK_STATE_RUNNING: i64 = 0;
@@ -75,8 +87,17 @@ struct NSURLSessionConfigurationHostObject {
     url_cache: id,
     /// NSURLRequestCachePolicy / NSUInteger.
     request_cache_policy: NSUInteger,
+    /// NSURLRequestNetworkServiceType / NSUInteger.
+    network_service_type: NSUInteger,
     timeout_interval_for_request: f64,
     timeout_interval_for_resource: f64,
+    http_should_use_pipelining: bool,
+    http_should_set_cookies: bool,
+    http_cookie_accept_policy: NSUInteger,
+    http_maximum_connections_per_host: NSInteger,
+    discretionary: bool,
+    session_sends_launch_events: bool,
+    waits_for_connectivity: bool,
 }
 impl HostObject for NSURLSessionConfigurationHostObject {}
 
@@ -483,9 +504,18 @@ pub const CLASSES: ClassExports = objc_classes! {
         host.allows_cellular_access = true;
         // NSURLRequestUseProtocolCachePolicy is the documented default.
         host.request_cache_policy = 0;
+        host.network_service_type = 0;
         // Apple defaults: 60s request timeout, 7 days resource timeout.
         host.timeout_interval_for_request = 60.0;
         host.timeout_interval_for_resource = 604800.0;
+        host.http_should_use_pipelining = false;
+        host.http_should_set_cookies = true;
+        // NSHTTPCookieAcceptPolicyOnlyFromMainDocumentDomain = 2.
+        host.http_cookie_accept_policy = 2;
+        host.http_maximum_connections_per_host = 4;
+        host.discretionary = false;
+        host.session_sends_launch_events = true;
+        host.waits_for_connectivity = false;
     }
     this
 }
@@ -552,6 +582,94 @@ pub const CLASSES: ClassExports = objc_classes! {
         .request_cache_policy = policy;
 }
 
+- (NSUInteger)networkServiceType {
+    env.objc
+        .borrow::<NSURLSessionConfigurationHostObject>(this)
+        .network_service_type
+}
+- (())setNetworkServiceType:(NSUInteger)service_type {
+    env.objc
+        .borrow_mut::<NSURLSessionConfigurationHostObject>(this)
+        .network_service_type = service_type;
+}
+
+- (bool)HTTPShouldUsePipelining {
+    env.objc
+        .borrow::<NSURLSessionConfigurationHostObject>(this)
+        .http_should_use_pipelining
+}
+- (())setHTTPShouldUsePipelining:(bool)value {
+    env.objc
+        .borrow_mut::<NSURLSessionConfigurationHostObject>(this)
+        .http_should_use_pipelining = value;
+}
+
+- (bool)HTTPShouldSetCookies {
+    env.objc
+        .borrow::<NSURLSessionConfigurationHostObject>(this)
+        .http_should_set_cookies
+}
+- (())setHTTPShouldSetCookies:(bool)value {
+    env.objc
+        .borrow_mut::<NSURLSessionConfigurationHostObject>(this)
+        .http_should_set_cookies = value;
+}
+
+- (NSUInteger)HTTPCookieAcceptPolicy {
+    env.objc
+        .borrow::<NSURLSessionConfigurationHostObject>(this)
+        .http_cookie_accept_policy
+}
+- (())setHTTPCookieAcceptPolicy:(NSUInteger)policy {
+    env.objc
+        .borrow_mut::<NSURLSessionConfigurationHostObject>(this)
+        .http_cookie_accept_policy = policy;
+}
+
+- (NSInteger)HTTPMaximumConnectionsPerHost {
+    env.objc
+        .borrow::<NSURLSessionConfigurationHostObject>(this)
+        .http_maximum_connections_per_host
+}
+- (())setHTTPMaximumConnectionsPerHost:(NSInteger)value {
+    env.objc
+        .borrow_mut::<NSURLSessionConfigurationHostObject>(this)
+        .http_maximum_connections_per_host = value;
+}
+
+- (bool)isDiscretionary {
+    env.objc
+        .borrow::<NSURLSessionConfigurationHostObject>(this)
+        .discretionary
+}
+- (())setDiscretionary:(bool)value {
+    env.objc
+        .borrow_mut::<NSURLSessionConfigurationHostObject>(this)
+        .discretionary = value;
+}
+
+- (bool)sessionSendsLaunchEvents {
+    env.objc
+        .borrow::<NSURLSessionConfigurationHostObject>(this)
+        .session_sends_launch_events
+}
+- (())setSessionSendsLaunchEvents:(bool)value {
+    env.objc
+        .borrow_mut::<NSURLSessionConfigurationHostObject>(this)
+        .session_sends_launch_events = value;
+}
+
+- (bool)waitsForConnectivity {
+    env.objc
+        .borrow::<NSURLSessionConfigurationHostObject>(this)
+        .waits_for_connectivity
+}
+- (())setWaitsForConnectivity:(bool)value {
+    env.objc
+        .borrow_mut::<NSURLSessionConfigurationHostObject>(this)
+        .waits_for_connectivity = value;
+}
+
 - (f64)timeoutIntervalForRequest {
     env.objc
         .borrow::<NSURLSessionConfigurationHostObject>(this)
@@ -581,8 +699,16 @@ pub const CLASSES: ClassExports = objc_classes! {
         http_additional_headers,
         url_cache,
         request_cache_policy,
+        network_service_type,
         timeout_interval_for_request,
         timeout_interval_for_resource,
+        http_should_use_pipelining,
+        http_should_set_cookies,
+        http_cookie_accept_policy,
+        http_maximum_connections_per_host,
+        discretionary,
+        session_sends_launch_events,
+        waits_for_connectivity,
     } = env
         .objc
         .borrow::<NSURLSessionConfigurationHostObject>(this);
@@ -608,8 +734,16 @@ pub const CLASSES: ClassExports = objc_classes! {
         host.http_additional_headers = copied_headers;
         host.url_cache = url_cache;
         host.request_cache_policy = request_cache_policy;
+        host.network_service_type = network_service_type;
         host.timeout_interval_for_request = timeout_interval_for_request;
         host.timeout_interval_for_resource = timeout_interval_for_resource;
+        host.http_should_use_pipelining = http_should_use_pipelining;
+        host.http_should_set_cookies = http_should_set_cookies;
+        host.http_cookie_accept_policy = http_cookie_accept_policy;
+        host.http_maximum_connections_per_host = http_maximum_connections_per_host;
+        host.discretionary = discretionary;
+        host.session_sends_launch_events = session_sends_launch_events;
+        host.waits_for_connectivity = waits_for_connectivity;
     }
     copy
 }

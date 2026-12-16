@@ -629,6 +629,26 @@ aarch64-linux-android/release`、`jniLibs` 副本、APK 内 `lib/arm64-v8a` 三�
   - **Fieldrunners 2 回归**（自动 iOS `11.2`）：原 `setHTTPShouldUsePipelining:` panic 清除，`First glViewport(0, 0, 640, 960)`，已提交 `glDrawArrays` + `glDrawElements`，无报错/panic。
 - 尚未验证（需用户真机操作）：Fieldrunners 1 实际进关布塔玩法、音频与存档读档。
 
+### Fieldrunners 2 iOS 11.2 联网/SDK 启动链修复 r26（FR2-IOS11-001，2026-12-15）
+
+- 现象：在自动选中 **iOS 11.2**（`DTPlatformVersion="11.2"`）后，`Fieldrunners2.app`（v1.9.180445，`fieldrunners2.iphone`）进入 Chartboost/联网初始化阶段依次触发 5 处共享 Foundation / libc 缺失崩溃（无单游戏特判）：
+  1. `-[NSMutableURLRequest setNetworkServiceType:]` 未实现。
+  2. `src/libc/dlfcn.rs` `dlopen()` 对未实现的系统框架直接 `assert!` 崩溃，而非按 POSIX/Darwin 规范返回 `NULL`。
+  3. `-[NSNumber encodeWithCoder:]` 对 `LongLong` 变体触发 `unimplemented!`。
+  4. `-[NSProcessInfo globallyUniqueString]` 未实现。
+  5. `-[NSURLSessionConfiguration setNetworkServiceType:]` 未实现。
+  6. `-[NSString canBeConvertedToEncoding:]` 未实现。
+  7. 缺少外部常量符号 `_NSURLSessionTransferSizeUnknown`（`int64_t = -1`），未解析时被留为 `0x0` 导致在 `0x294b46` 解引用空指针崩溃。
+- 改动位置（全部为通用标准 Foundation / Darwin libc 实现）：
+  - `src/frameworks/foundation/ns_url_request.rs`：补齐 `networkServiceType`、`allowsCellularAccess`、`mainDocumentURL` 及其 setter 与拷贝/释放。
+  - `src/libc/dlfcn.rs`：`dlopen` 遇到未知库记录警告并返回 `NULL`，`dlsym`/`dlclose` 安全处理 `NULL` 句柄。
+  - `src/frameworks/foundation/ns_value.rs`：`-[NSNumber encodeWithCoder:]` 补齐全部 10 种数值变体（含 `LongLong` / `UnsignedLongLong` / `Float` 等）。
+  - `src/frameworks/foundation/ns_process_info.rs`：实现 `-[NSProcessInfo globallyUniqueString]`。
+  - `src/frameworks/foundation/ns_url_session.rs` & `src/frameworks/foundation.rs`：补齐 `NSURLSessionConfiguration` 标准属性（`networkServiceType`、`HTTPShouldUsePipelining`、`HTTPShouldSetCookies`、`HTTPCookieAcceptPolicy`、`HTTPMaximumConnectionsPerHost`、`isDiscretionary`、`sessionSendsLaunchEvents`、`waitsForConnectivity`），并导出 `_NSURLSessionTransferSizeUnknown` 与 `_NSURLErrorFailingURLErrorKey`。
+  - `src/frameworks/foundation/ns_string.rs`：实现 `-[NSString canBeConvertedToEncoding:]`。
+  - `src/frameworks/foundation/ns_array.rs`：实现 `-[NSArray filteredArrayUsingPredicate:]` 与 `-[NSMutableArray filterUsingPredicate:]`。
+- 验证：`rustfmt --check` 通过，`cargo test --lib` **402 通过 / 0 失败 / 19 跳过**；`hyperhlesync` APK（`libPomeHLE.so` SHA-256 `547768ae…6e339737` 三方一致）安装至华为真机（`172.20.10.6:5555`），零版本覆盖下自动选中 **iOS 11.2**，20 秒实测稳定 **60.00 FPS**（`58.76–60.07`），无 panic/致命错误。
+
 ### 真机复测 r19（WARLORDS-STRING-ABI-001，2026-12-10）
 
 - 现象：Warlords 2.11 能进入主菜单（L3），进入地图时在 `0x48a5a`
@@ -805,6 +825,20 @@ aarch64-linux-android/release`、`jniLibs` 副本、APK 内 `lib/arm64-v8a` 三�
   录接收者与分隔符，便于后续结合用户日志定位真正的类型错误。
 - 验证：`cargo build`、`cargo test --lib`（327 passed / 1 ignored）、
   `format.sh --check`、`lint.sh` 均通过。真机验证待反馈用户。
+
+### 2026-12-15 INOTIA2-005（安卓软键盘重弹、回车确认与退格删字修复）
+
+- 现象（华为 `SUP-AL90a`，`Inotia2Luone` v1.1.7，自动 iOS `5.0`）：
+  1. 角色命名界面反复点击输入框后软键盘无法再弹起，顶部白条 `UITextField` 卡住无法关闭（日志连续 17 次 `textInputOpen:`）。
+  2. 首轮修复后可以输入并确认进入游戏，但按安卓软键盘退格键无法删除已输入字符。
+- 根因（纯共享 UIKit / Android SDL 输入逻辑，无游戏特判）：
+  - `src/frameworks/uikit/ui_view/ui_control/ui_text_field.rs`：`becomeFirstResponder` 在 `editing == true` 时直接返回，安卓用户收起键盘后未触发 `resignFirstResponder` 导致再也唤不起软键盘；单行 `UITextField` 的 `handle_text` 未将安卓多行 IME 提交的 `"\n"`/`"\r"` 转为 `handle_return`；`handle_backspace` 对 `substringToIndex:` 返回的 autoreleased `NSString` 存在多余 `release`。
+  - SDL2 安卓端 `SDLInputConnection` 未覆写 API 24+ `deleteSurroundingTextInCodePoints`，在空缓冲区/无选区时 `deleteSurroundingText` 不发退格，且 `sendKeyEvent(KEYCODE_DEL)` 携带 `SOURCE_UNKNOWN` 时被 `SDLActivity.handleKeyEvent` 丢弃。
+- 修复：
+  - `src/frameworks/uikit/ui_view/ui_control/ui_text_field.rs`：`editing == true` 时仍重调 `window.start_text_input()`；`handle_text` 遇 `"\n"`/`"\r"` 自动触发 `handle_return`；移除 `handle_backspace` 多余 `release`。
+  - `src/window.rs`：补充 `KpEnter` 映射为 `TextInputEvent::Return`。
+  - `android/app/src/main/java/org/libsdl/app/PomeHleTextEdit.java` & `MainActivity.java`：不改 `vendor/SDL` 子模块，预装 `PomeHleTextEdit` 完整处理 `KEYCODE_DEL`、`deleteSurroundingText`、`deleteSurroundingTextInCodePoints` 与 `performEditorAction`。
+- 验证：`rustfmt --check` 通过，`cargo test --lib` 402 通过 / 0 失败 / 17 跳过；`hyperhlesync` APK（`libPomeHLE.so` SHA-256 `1b6cd4ea…6e4b30a` 三方一致）安装至华为真机后，用户实测确认输入、退格删字、确认并进入游戏均正常。
 
 ### 2026-12-03 RA-003（背景音乐变电流声：AudioFile 交回压缩帧，AudioQueue 解码）
 
@@ -1077,7 +1111,6 @@ CALayer 按 contentsScale 分配绘制位图并映射逻辑坐标，UIKit 文字
 
 - Real Racing 3 长时间稳定性抽查（RR3-001 已修启动崩溃，实机开赛并由用户确认无问题，L5）。
 - Inotia 2 默认名字确认后是否还能继续进入游戏（INOTIA2-004）。
-- Inotia 2 角色命名：输入、退格、确认后名字带进游戏（INOTIA2-003）。
 - 红警 iPad/iPhone 版背景音乐是否恢复，含 48 kHz 的
   `JapanCombat2Triumphal.mp3`（RA-003）。
 - Driver 存档与长时间运行（DRIVER-002/003 已确认标题、主菜单、比赛与音效）。
@@ -1091,6 +1124,7 @@ CALayer 按 contentsScale 分配绘制位图并映射逻辑坐标，UIKit 文字
 
 - 2026-12-03：MC4 音频断续已由用户真机试听确认修复（预缓冲 + 崩溃回归
   修复版）。AUDIO-PREBUFFER-001/002 收尾。
+- 2026-12-15：Inotia 2 角色命名（键盘重弹、输入、退格删字、回车确认）已由用户华为真机实测确认正常（INOTIA2-003/005 收尾）。
 
 ### Fieldrunners 地图选择透明度与十六进制扫描（FR-MAP-001，2026-12-11）
 
@@ -1148,6 +1182,108 @@ CALayer 按 contentsScale 分配绘制位图并映射逻辑坐标，UIKit 文字
 - 修复 `nodePool` 崩溃：libxml2 解析/新建文档返回的 32 位 guest 文档镜像与 `node->doc` 共用同一地址，保留 guest 写入的 `_private`；补充文档/节点释放及常见树修改时的镜像维护。文档尾部及部分树修改仍未完全模拟。XML 文档与节点生命周期定向测试通过；完整自动测试 398 通过、10 忽略。隔离 APK `e5ee9620b29cb46c940f6b62fc74bd0b6acfeb962bf2a11f3000563d8aa44d59` 已启动并监控，待用户验证关卡；未确认后续关卡问题。正常存档版已构建待安装，SHA-256 `5300c19c9508687435d67cfa4f5018b7d5704aaa8fd299eac0434213111bfe5f`。
 - XML 修复隔离测试进程以 status 0 正常退出，日志未记录新 panic，未收到用户进入关卡的结果，不能据此评定可玩。已覆盖安装正常存档版 APK `5300c19c9508687435d67cfa4f5018b7d5704aaa8fd299eac0434213111bfe5f`；关卡实际显示、操作、音频待用户复测。
 
+### Fieldrunners ARM64 首局落塔、开火、非法落点（FR-ARM64-004，2026-12-15）
+
+- 同一 `com.subatomicstudios.Fieldrunners` 1.8.180368 armv7+arm64 `.app`，隔离存档，
+  正式 tick + 真实触摸路径（`arm64_fieldrunners_strict_tower_placement`，
+  `--ignored`，334 s）。**本轮实测到：落塔、金币扣除、第一波推进、塔开火。**
+  - 拖到 `(3,6)`：`_towerList` 由 0 变 1（游戏帧循环在松手后第 3 tick 提交），
+    `_resources` 15 → 10，扣的正是这座塔的 cost 5。
+  - 60 s 观察窗内 189 次伤害事件，敌人被打死；玩家 `_health` 20 → 20 未变。
+- 根因与修复（都是共享缺口，非游戏特判）：
+  - **塔不开火**：ARM64 HLE 没有 libm，未知符号兜底返回 `x0 = 0`，
+    `-[Vector2f computeAngleBetweenVector:]` 末尾 `fcvt d0,s0; bl _acos` 恒得 0，
+    炮塔永远对不准。已在宿主符号表补 libm（按 Apple ARM64 ABI 走 `d0/d1`、
+    `s0/s1`，`_lround` 返回 `x0`）。
+  - **寻路/合法落点**：`CFBinaryHeap` 的 compare 回调在结构体偏移 32（不是 24），
+    `CFBinaryHeapCreate` 第 4 参是 `const CFBinaryHeapCompareContext *`、回调第三参取
+    其 `info`。之前按 FIFO 实现，ARM64 路径已改成真最小堆；32 位
+    `cf_binary_heap.rs` 未动。
+  - **触摸集合**：`NSSet`/`NSMutableSet` 补装
+    `countByEnumeratingWithState:objects:count:`。
+- 非法落点（`arm64_fieldrunners_strict_tower_rejection`）：
+  - **已占格子**：游戏自己报 `isValidBuildLocation=0`，松手后塔数、金币都不变
+    ——“拒绝且不扣钱”成立。
+  - **道路格子**：Grasslands 路足够宽，单座塔压上去仍有路可走，
+    `-[Map isValidBuildLocation:]` 重跑 A* 后判**合法**，敌人路径绕行。测试改为
+    断言不变量（拒绝则塔数/金币不变；接受则恰好加一座并扣它自己的 cost）。
+  - 更正 FR-ARM64-003 的扫描结论：“tile y=7/y=9 全部非法”是在堆还是 FIFO 时测的，
+    而 `isValidBuildLocation:` 每次都要重跑 A*，当时它的答案本身不可信。
+- 仍存在的缺口（不影响本轮结论，未修）：HUD 金币/文字未绘制
+  （`drawInRect:withFont:lineBreakMode:alignment:` 未实现）；
+  `_projectileList`（map+88）全程为空但伤害确实发生，弹道列表位置未查清；
+  墙钟 API（`_CFAbsoluteTimeGetCurrent`、`_mach_timebase_info` 等）全缺，
+  真实窗口约 1.71 倍速；本轮无声。
+- 证据：`dev-docs/arm64-evidence/fieldrunners-arm64-strict-tower-placement-pass-2026-12-15.log`、
+  `...-tower-fires-after-libm-2026-12-15.log`、
+  `...-strict-tower-rejection-road-accepted-2026-12-15.log`、
+  `fieldrunners-arm64-tower-placed-2026-12-15.png`；细节见 `dev-docs/arm64.md` §13。
+- 未提交、未推送。ARM64 实验默认关闭，双架构包默认仍走 ARMv7。
+
+### Fieldrunners ARM64 真实窗口真鼠标（FR-ARM64-005，2026-12-15）
+
+- 同一 `.app`、隔离存档、`POMEHLE_ARM64_EXPERIMENTAL=1 POMEHLE_ARM64_WINDOW=1`，
+  CGEvent 真鼠标：冷启动 → CANCEL → PLAY → Grasslands → START → 地图与 HUD 可见 →
+  点一次解暂停 → **拖塔到 (3,6) 落地** → 再拖同一格被游戏拒绝（`valid=0`）→
+  第一波推进并被打完（`_waveIndex` 0 → 1）。
+- 更正：上一版把“倒计时恒 10”记成阻塞点，实际是地图还在 LOADING 时就点了触摸；
+  地图出来后再点一次即解暂停，模拟器无缺口。
+- 窗口截图里看不到塔体（(3,6) 在树冠下），金币数字也不显示
+  （`drawInRect:withFont:lineBreakMode:alignment:` 未实现）；扣钱与开火由严格回归核对。
+- 证据：`dev-docs/arm64-evidence/fieldrunners-arm64-window-*-2026-12-15.png`、
+  `fieldrunners-arm64-window-real-mouse-touch-2026-12-15.log`；见 `dev-docs/arm64.md` §13.7。
+- 未提交、未推送。
+
+### Fieldrunners ARM64 文字绘制与本地化（FR-ARM64-006，2026-12-15）
+
+- 补齐共享缺口后，HUD 与菜单文字真实可见：金币 `15`、分数 `0`、生命 `20`、塔价
+  `$5 / $10 / $20 / $70`、地图配置页的 `MAP SELECTION / EASY / NORMAL / HARD /
+  DESCRIPTION / MODES / Classic / Extended / Endless / START`，首局提示为
+  "Touch the screen to begin play"（此前全部不显示）。
+- 根因四个：选择器未实现；`fontWithName:size:` 把 double 位模式低 32 位当 float（字号恒 0）；
+  `_calloc` 未实现导致 `RawTextureData set_data:` 拿到 0、`glTexImage2D` 的 `ptr=0x0`；
+  blitter 少了 32 位的行翻转（CG 原点左下、内存行自上而下）。
+- 同轮带出两个共享缺口：`localizedStringForKey:value:table:` 从不加载 `.strings`
+  （新增 `bplist00` 读取器 + 复用 32 位解析器）；`format_string` 忽略宽度 / 精度 / 标志，
+  `%02d` 产出 `OfficialMapName1` 而表里是 `OfficialMapName01`，地图名查不到。
+- 更正 FR-ARM64-005 的备注：「金币数字不显示」已由本条目修复，真实窗口现在可以目视核对扣钱。
+- 验证：7 个新单元测试、诊断探针 `arm64_fieldrunners_text_probe`（约 96 s）、
+  严格回归 `arm64_fieldrunners_strict_start_draws_visible_map`（约 170 s，含文字断言）；
+  全量 `cargo test --lib` 409 通过 / 0 失败 / 20 跳过；`cargo fmt --check` 干净。
+- 仍不宣称可玩或通用 iOS 11 兼容：本条目只说明文字渲染链路已通。
+- 详见 `dev-docs/arm64.md` §14；证据在 `dev-docs/arm64-evidence/fieldrunners-arm64-text-*.log/png`。
+- 未提交、未推送。
+
+### Fieldrunners ARM64 启动后缺口层与默认关闭的实验开关（FR-ARM64-007，2026-12-16）
+
+- 上一轮补的 Foundation/UIKit 选择器让四个严格回归同时 halt（35–45 s）。根因不是拦截，
+  而是新注册的 `NSUUID` / `NSTimeZone`：`+[NSUUID UUID]`、`+[NSTimeZone localTimeZone]`
+  一成功，Flurry / HockeyApp 初始化走得更深，撞上集合对象没有 backing store
+  （`+alloc` 只写 isa、`-init` 直接返回 receiver），`-count`、`-appendBytes:length:`、
+  快速枚举全返回 nil，guest 把 nil 当对象解引用（`read64 at 0x28`）。去掉这两个类后探针恢复。
+- 本轮补齐：`ensure_backing`（数组 / 字典 / 集合 / 数据 / 数字）、`+arrayWithObject:`、
+  `+dictionaryWithObject:forKey:`、`+numberWithUnsignedLong:`、KVO 空实现、`+distantPast`、
+  `-timeIntervalSinceReferenceDate`、`-addObserverForName:object:queue:usingBlock:`、
+  `-initWithLocaleIdentifier:`、`-applicationState`、`-stringByTrimmingCharactersInSet:`、
+  `+bundleForClass:`、NSUserDefaults `-valueForKey:`、`-bundleIdentifier`、`-executablePath`、
+  `+cancelPreviousPerformRequestsWithTarget:selector:object:`、`-URLsForDirectory:inDomains:`，
+  以及 double 返回值写 d0。
+- 整层放在 `POMEHLE_ARM64_DEEP_FOUNDATION=1` 后面，默认关闭；默认行为保持已验证的
+  标题页 → 选图 → 地图 → 落塔 / 非法落点 / 开火 / 第一波。
+- 打开后的第一个可复现阻塞：HockeyApp 的
+  `___assert_rtn -[BITPLCrashReporter setCrashCallbacks:] PLCrashReporter.m:810 callbacks->version == 0`，
+  之后进不了标题页。另有结构性缺口：`NSOperationQueue` / `NSDateFormatter` / `UIColor` 是
+  `stub_class`，`+mainQueue`、`-setDateFormat:`、`+colorWithRed:green:blue:alpha:` 拿不到实现。
+- 顺带修掉一个真实分发 bug：`install_native` 写入的 `imp: 0` 占位方法会让被过滤掉的原生方法
+  分发到地址 0；guest 方法搜索与 `respondsToSelector:` 现在都忽略 `imp == 0`。
+- 验证（默认行为）：标题探针 97.18 s、地图严格回归 172.37 s（`green_pixels=58687`）、
+  落塔 344.90 s（`damage_events=189`）、非法落点 365.01 s、最小 ARM64 App、
+  全量 `cargo test --lib` 410 通过 / 0 失败 / 20 跳过、`cargo fmt --check` 无差异；
+  32 位窗口回归：同包 ARMv7 Fieldrunners 标题页、ARMv6 HoldEm 菜单，文字均正常。
+- 详见 `dev-docs/arm64.md` §15；证据在 `dev-docs/arm64-evidence/arm64-deep-foundation-*.log`、
+  `*-window-deep-round-2026-12-16.png`。
+- 未提交、未推送。
+
 ### MC4 片头后黑屏排查（MC4-MENU-20261214）
 
 - 用户确认 Fieldrunners 正常。MC4 1.2.1 在华为热点设备上播放片头后黑屏，视频结束通知和 GL draw 已出现，当前日志没有明确 panic。菜单截图为全黑；与 12 月 10 日启动黑帧场景类似，尚不能断言何时回归。
@@ -1177,3 +1313,64 @@ CALayer 按 contentsScale 分配绘制位图并映射逻辑坐标，UIKit 文字
 - 华为同一存档页显示鬼剑士标志、返回键和文字，但背景、按钮底图及角色均消失。游戏为 `com.nexonmobile.dnfswordman` 1.2.2，自动 iOS 4.3，视口 480×320。反汇编确认 `Documents` 资源打开失败后会主动从游戏包回退；相关素材实际存在。临时对照旧默认 iOS 7.1.2 仍缺图。
 - 游戏按 `CGImageGetAlphaInfo` 选择 RGBX 位图，把 `CGContextDrawImage` 的结果直接上传为 RGBA 纹理。未写入的 X 字节为零，纹理因而全透明。同样的正常绘制在原生 Core Graphics 会把覆盖像素的 X 字节写为 255。PomeHLE 修正 RGBX/XRGB 正常图像绘制的填充写入，覆盖大、小端字节序，保留未覆盖像素。
 - 修复版 APK SHA-256 `7a4d007836fa13b59cb1326ff2b85628e134b28c5a043cb5dde0665e7bce3696` 覆盖安装华为。从正常入口回到同一存档页，背景、四个角色预览、选中框和按钮底图恢复。库测试 402 通过、17 忽略。原生参考和实机截图在 `/private/tmp/pomehle-dnf-swordman`。未进入实际关卡，未提交或推送。
+
+### 2026-12-15 NFSS2-001（《极品飞车：变速2》启动崩溃链与主菜单黑屏修复）
+
+- 基本信息：`com.ea.nfss2.inc`（`nfss2_iphone_NA.app`）v1.2.93，加载 `armv7` 切片；`Info.plist`：`DTPlatformVersion="5.0"`、`DTSDKName="iphoneos5.0"`、`MinimumOSVersion="3.0"`，自动选择有效 iOS 版本 `5.0`（零版本覆盖、零包名特判）；真机华为 `SUP-AL90a`（Maleoon 920A，Native OpenGL ES 2.0 + Core Animation ES 1.1 合成器）。
+- 失败点与纯共享框架修复：
+  1. `NSInvocation setArgument:atIndex:` 遇 `@encode(SEL)`（`:`）panic -> 在 `src/frameworks/foundation/ns_invocation.rs` 补齐 `:` 及标量类型编码（`c`/`C`/`B`/`s`/`S`/`i`/`I`/`l`/`L`/`q`/`Q`/`d`）的存储、寄存器计数与参数写入。
+  2. `+[NSObject superclass]` 缺失（`AS_RequestData`）-> 在 `src/frameworks/foundation/ns_object.rs` 实现 `+[NSObject superclass]` 与 `-[NSObject superclass]`。
+  3. `-[NSObject dictionaryWithValuesForKeys:]` 缺失（`AS_RequestData`）-> 在 `src/frameworks/foundation/ns_object.rs` 实现标准 KVC `dictionaryWithValuesForKeys:`。
+  4. `+[NSArray allocWithZone:]` 断言不支持子类分配 -> 在 `src/frameworks/foundation/ns_array.rs` 使 `NSArray` / `NSMutableArray` 支持自定义子类分配（与 `NSDictionary` 一致），并在基类补齐 `objectEnumerator`、`reverseObjectEnumerator` 与 `NSFastEnumeration`。
+  5. `AS_NSDictionaryJSONSerializable`（`NSDictionary` 自定义子类）调用 `allKeys` 失败 -> 在 `src/frameworks/foundation/ns_dictionary.rs` 基类补齐基于 `keyEnumerator` 的通用 `allKeys` 与 `NSFastEnumeration`。
+  6. `[UIImage imageNamed:nil]` 触发 `objects.rs:325` 空对象 `unwrap()` -> 在 `src/frameworks/uikit/ui_image.rs` 对 `name == nil` 提前返回 `nil`。
+  7. 启动后 60 FPS 播放音乐但仅显示左上角 Origin 图标、主菜单全黑 -> 图层树与读回诊断证实 `read_renderbuffer` 正常读回 640×960 非黑帧（最大 RGB `[255,255,255]`），但 `CAEAGLLayer` 同时带有初始 `displayIfNeeded` 留下的全黑 `cg_context`，导致 `src/frameworks/core_animation/composition.rs` 在上传 `presented_pixels` 后紧接着被 `cg_context` 覆盖回全黑（且 UV 翻转判断也受 `cg_context` 干扰）。修复为 `presented_pixels` 存在时跳过 `contents`/`cg_context` 覆盖并始终使用翻转 UV，同时补充 `upload_rgba8_pixels` 的 `GL_CLAMP_TO_EDGE` 并在 `draw_opaque` 时跳过多余的 `GL_COMBINE`。
+  8. 点击菜单进入比赛后黑屏 -> Origin 叠层隐藏后切回 GLES2 直呈快路径（`present_renderbuffer_es2`），诊断证实 `CopyTexSubImage2D` 已正确拷出非黑像素（`src_mid == tex_mid == [19,21,21,45]`），但缓存的全屏四边形 VBO（`quad_vbo=1`）被游戏侧在切换场景时清理/覆盖为 `vbo_size=0`。在 `src/frameworks/opengles/eagl.rs` 的 `ensure_present_objects` / `ensure_present_program` 补充 `IsBuffer` + 大小校验及 `IsTexture` / `IsFramebuffer` / `IsProgram` 失效自动重建。
+- 同步修复（来自前一份 `PomeHLE_log_previous.txt` 中 Fieldrunners 2 的延迟崩溃）：在 `src/frameworks/foundation/ns_calendar.rs` 补齐 `+[NSCalendar autoupdatingCurrentCalendar]`。
+- 验证：`rustfmt --edition 2021 --check` 通过，`cargo test --lib` 402 通过 / 0 失败 / 19 跳过；`hyperhlesync` APK（`libPomeHLE.so` 三方 SHA-256 `50a1a8c350b51714f628f998ce0a9aaa552d84cf42ff0c8278e33547020d3404` 一致）安装至华为真机后，0 覆盖启动到达主菜单，点击 `QUICK RACE TRIALS` 后不再黑屏，已正常显示 **SPRINT Loading...** 赛道加载画面（截屏 `/tmp/pomehle-android-logs/nfss2-fix/nfss2_race_fixed.png`）。加载末尾触发一次 `Attempted null-page access at 0x9`（`ServerTime::isServerTimeValid`，`s_instance = 0x1`），待复测与进一步定位。未提交、未推送。
+
+- 2026-12-15 后续：华为 Wi-Fi 当前崩溃为同一游戏。日志 `/private/tmp/pomehle-live-crash/org.pomehle.android.hyperhlesync-PomeHLE_log.txt` 的主线程 PC `0x91fe0` 在 `midp::Manager::update` 访问一个 vtable 为 0 的对象。前一次 `...PomeHLE_log_previous.txt` 的 PC `0x5d868` 在 `m3g::IndexBuffer::setIndices`，因 `OpenGLESManager::m_gl` 为 1 而访问空页。
+- 反汇编发现有确切的越界候选：`OpenGLESManager::removeBuffer` 不检查写入索引，256 项的 `s_buffersToBeDeleted` 位于 `0x415c50`。第 256 次写入落到 `m_gl`（`0x416050`），第 318 次写入落到先前也出现值 1 的 `ServerTime::s_instance`（`0x416148`）。这能解释两处指针损坏，但尚无运行时证据证明队列达到上述索引，也不能单凭此解释主线程 player 对象 vtable=0。下一步应在隔离存档环境监测 `removeBuffer` 和 `flushDeletedTextures` 的队列长度、线程、GL 上下文及越界写入者，再确定修复方式。
+- 当前故障未修复；未修改或安装 APK，未重启游戏。旧日志与可执行文件已只读备份到 `/private/tmp/pomehle-live-crash`。CodeBuddy 因沙箱拒绝监听 localhost（EPERM）无法启动，独立只读审查由工作智能体完成。
+- 2026-12-15 本轮隔离复现：华为 `192.168.1.38:5555`、`NFS Shift 2` v1.2.93、默认 iOS 5.0；测试版使用单独的 `PomeHLE_nfss2_probe` 和 `probe_nfss2_...` SQLite 命名空间，未改写原始存档。最初复制出来的 SQLite 文件属主为 shell，应用无法打开；修正**副本**权限后再次复现同一 `0x91fe0` 崩溃。日志 `/private/tmp/pomehle-live-crash/stack-race.log`、`aq-race.log`。
+- 动态证据：`Manager::update` 遍历 `Player` 时读取空虚表。引用计数和释放调用栈表明 `TrackObject::destroy → MediaManager::freeMedia` 后，主线程音频播放器通知路径对对象最后一次 `_decRef`（旧值 1），`PlayerIPhoneCoreAudio` 析构并 free；管理器随后仍持有该对象指针。`Mem::free_in_heap` 默认清零小块堆内存，因此出现空虚表；目前不能断定让释放内存不清零能安全修复根因。一次崩溃现场的图形删除队列长度为 24；不足以证实此前猜测的 256 项越界。
+- 音频队列探针发现同一队列连续出现 `stopped` 通知，与 [Apple 音频队列状态通知说明](https://developer.apple.com/documentation/audiotoolbox/kaudioqueueproperty_isrunning) 中的状态变化行为不一致。试验仅在状态实际改变时通知的共享修正：Android 构建成功，但同场景仍以同一 `0x91fe0`、同样的音频播放器释放路径崩溃（`/private/tmp/pomehle-live-crash/fix-race.log`），因此作为本次修复 **REJECT** 并已撤回；不得宣称已经解决，也不应仅靠关闭释放清零隐藏问题。
+- 后续：追踪 AudioQueue 属性通知向游戏主线程投递时的对象持有关系、`midp::Manager` 两个 Player 容器的生命周期及线程时序；对照真实 iOS 或已知可工作的旧版，确认回调时序，再做通用修复和音频游戏回归。调查结束已覆盖安装回原 `hyperhlesync` APK（`/private/tmp/pomehle-live-crash/current.apk`），诊断副本权限已收紧；未改原始存档、未推送。
+### 2026-12-15 NFSS2-002（AudioQueue IsRunning 通知改为 run loop 投递，游戏进入实际比赛）
+
+- 根因（共享框架，非游戏特判）：PomeHLE 在 `AudioQueueStart` / `AudioQueueStop` 内部**同步**调用 `kAudioQueueProperty_IsRunning` 监听器。Core Audio 的属性监听回调由队列的 run loop 投递，同步调用会让应用代码在"启动/停止队列的那一次调用"里重入。NFSS2 的 `midp::Manager::update`（run loop 定时器任务）持有 `s_Manager_lock` 遍历自己的 Player 向量并调用 `PlayerIPhoneCoreAudio::update(flag)` → `[AudioQueueAction startQueue:/pauseQueue:]` → `AudioQueueStart/AudioQueuePause`，同步通知于是把 `midp::AudioQueue_property → propertyCB → Player::stop()/notifyListeners` 嵌进遍历循环，客体在循环中销毁 Player，随后 `Manager::update` 在 `0x91fe0` 读到空虚表。
+- 修改（仅 `src/frameworks/audio_toolbox/audio_queue.rs`）：
+  1. `AudioQueueHostObject` 增加 `pending_is_running_notification`；`notify_aq_is_running` 只记录状态变化，由 `handle_audio_queue`（run loop）投递；监听器已移除或队列已销毁则不投递。
+  2. 仅在运行状态**真正变化**时通知：`AudioQueueStart` 已运行、`AudioQueueStop` 已停止（例如 `AudioQueuePause` 之后）不再重复通知。
+  3. `AudioQueueRemovePropertyListener` 在移除监听器前先投递挂起的变化，避免"同一函数内停止队列并注销监听"的应用永久丢失该通知。
+- 实机验证（华为 `192.168.1.38:5555`，`org.pomehle.android.hyperhlesync`，默认 iOS 5.0，零版本覆盖）：启动后进入比赛并持续运行，完整 3D 赛道与 HUD（POS/TIME/PTS/转速/时速），截图 `/private/tmp/pomehle-live-crash/async-aq-run1.png`、`final-run.png`；此前同一路径在加载末尾即崩溃。这是本轮确认的进展。
+- 仍未解决：比赛结束回到菜单（Origin 叠层重新出现）时仍会崩溃，本轮观察到两种形态：
+  - `midp::Manager::update` 第二循环读到已释放 Player（PC `0x91fe0`，与此前相同）；
+  - `-[AudioQueueCloser closeQueue:]`（PC `0x90e70`）读到已被复用为字符串数据的 20 字节结构体。
+- 完整生命周期探针（只记录 Player 的引用计数，环形缓冲不再被无关事件冲掉）给出的记账：
+  `createPlayer` 分配 → `+1`(调用者) `+1`(Manager 向量 `addElement`) `+1`(MediaManager) `−1` → 2；`MediaManager::freeMedia`（线程 3）`+1`/`−1`/`−1` → 1；主线程 `closeQueue:` 再 `−1` → 0 并析构，而 Manager 向量仍持有该指针（崩溃时 dump：该条目 `vtable=0x0 refcount=0`）。
+  结论：客体在 `PlayerIPhoneCoreAudio::close()` 里用 `performSelectorOnMainThread:withObject:waitUntilDone:NO` 异步排入 `closeQueue:`，结构体只保存**裸** Player 指针；`closeQueue:` 的 `decRef` 释放的正是 Manager 向量持有的那一份引用，Manager 侧没有对应移除，因此 `closeQueue:` 先跑还是 `Manager::update` 先跑都会出问题。这是客体自身的引用计数/时序缺陷，尚未找到可在共享框架内安全修复的方式；不得用"释放内存不清零"掩盖。
+- 上一轮的"仅在状态变化时通知"试验是在**同步**投递下做的，因此无效；本轮改为 run loop 投递后才生效。
+- 验证：`cargo test --lib` 409 通过 / 0 失败 / 20 跳过；`dev-scripts/format.sh --check` 干净；最终 APK `/private/tmp/pomehle-live-crash/nfss2-aq-final.apk` 已覆盖安装到华为并复测进入比赛。未提交、未推送。
+- 注意：本轮诊断探针曾临时把 `SANDBOX_DIR` 改为 `PomeHLE_nfss2_probe`，期间另一个本地会话的回归测试把沙箱写到了仓库根的 `PomeHLE_nfss2_probe/`；探针代码已全部还原（`src/paths.rs`、`src/libc/stdlib.rs`、`src/libc/libkern/os_atomic.rs`、`src/environment.rs`、`src/frameworks/libsqlite3.rs`），该目录为遗留物，未删除。证据日志在 `/private/tmp/pomehle-nfss2-probe2/`。
+### 2026-12-15 NFSS2-003（回菜单崩溃定位与定向引用保持，比赛→菜单全流程通过）
+
+- 上一条（NFSS2-002）遗留的崩溃已定位为客体自身的引用计数缺口，并用一个带守卫的定向规避补上。
+- 完整记账（探针只记录 Player 引用计数，环形缓冲不再被无关事件冲掉）：
+  `Manager::createPlayer` 分配 → `+1`(调用者) `+1`(Manager 向量 `addElement`) `+1`(`MediaManager::loadMedia`) `−1`(调用者引用转交) → 2，即 {Manager 向量, MediaManager 向量}；
+  `MediaManager::freeMedia`（线程 3）`+1`(临时) `−1`(MediaManager 向量) → 调用 `Player::close()` → `−1`(临时) → 1；
+  主线程 `-[AudioQueueCloser closeQueue:]` 再 `−1` → 0 并析构，而 Manager 向量仍持有该指针。
+  反汇编确认 `PlayerIPhoneCoreAudio::close()`（`0x8fa5c`）与 `-[AudioQueueStructObject initWithAudioQueue:]`（`0x8e444`）都**没有**为挂起的 `closeQueue:` 取引用，`closeQueue:` 释放的正是 Manager 向量那一份，因此无论 `closeQueue:` 先跑还是 `Manager::update` 先跑都会出问题（前者让 `Manager::update` 读到已释放 Player，后者让 `closeQueue:` 读到已复用为字符串的结构体）。
+- 规避（`src/frameworks/foundation/ns_object.rs`，仅 `com.ea.nfss2.inc` + 选择子 `closeQueue:` 时生效）：在 `performSelectorOnMainThread:withObject:waitUntilDone:` 入队时，为参数对象（`AudioQueueStructObject`，结构体指针在唯一 ivar、偏移 4）里 `+0x10` 的 Player 引用计数加一。不打补丁、不调用客体函数；vtable 必须落在应用数据段、基类偏移 ≤ 0x1000、计数 ≤ 0xffff，任一不满足即跳过。挂起的 `closeQueue:` 随后释放这一份，Manager 的定时器按既有逻辑在计数降到 1 时移除并析构 Player，两条路径都不再碰到已释放内存。
+- 实机验证（华为 `192.168.1.38:5555`，`hyperhlesync`，默认 iOS 5.0）：启动 → 自动进入比赛 → 跑完 → 回到主菜单（`SHIFT 2 UNLEASHED` 标题与 `QUICK RACE TRIALS / CAREER / RACE FRIENDS / SINGLE RACE`），全程 0 panic；规避共触发 34 次（日志 `Applying game-specific hack for NFS Shift 2: retained player ...`）。截图 `/private/tmp/pomehle-live-crash/retain-run.png`、`retain-tap2.png`。此前的 `0x91fe0` / `0x90e70` 崩溃不再出现。
+- 未验证：手动点击菜单开始比赛（一次 `input tap` 后仍停在菜单，疑似该游戏菜单的输入路径未被这次点击命中），关卡内操作与音频听感未验证。
+- 验证：`cargo test --lib` 410 通过 / 0 失败 / 20 跳过；`dev-scripts/format.sh --check` 干净；APK `/private/tmp/pomehle-live-crash/nfss2-retain.apk` 已覆盖安装。未提交、未推送。
+
+### 2026-12-16 NFSS2-004（Shift 2 加速音效失真，真机听感已确认）
+
+- 环境与复现：华为 SUP_AL90a，独立测试版，解压安装的 NFS Shift 2 1.2.93，生效 iOS 5.0。Quick Race Trials → SHIFT CUP → 第一场，踩油门。用户在隔离存档上先确认失真，修复后同场确认油门声正常。此项 PASS，已进入比赛，未重评整款游戏的长期稳定性。
+- 根因：游戏在 0x91bfc 和 0x91c38 查询 ffmt、dfmt，只有 WAVE + lpcm 走 PlayerIPhoneOpenAL，其他走 PlayerIPhoneCoreAudio。旧实现将普通 WAV 也报为 caff，发动机循环样本走了没有动态调音路径的 AudioQueue。修前比赛日志有 16 个单声道队列，没有客体 alBufferData 或 AL_PITCH。
+- 修改：src/audio.rs 在解析时保留 WAV/CAF 容器，含高位深 WAV 转 PCM16 和 CAF 内 AAC。src/frameworks/audio_toolbox/audio_file.rs 按容器回答文件类型，取代 Mirror’s Edge 的包名判断。其他未识别容器仍使用旧的 CAF 回退。未修改游戏、音量、系统版本或已存在的退出崩溃修复。
+- 对照：修后捕获 32 次 OpenAL 上传，13 个 22050 Hz 单声道 PCM16 缓冲区与 R34 发动机样本长度对应（文件长度减 4096 字节）。前 1000 次 AL_PITCH 调用均为 1.0，记录上限使本轮无法从数值证明后续变调幅度。听感结论来自用户真机对照。临时证据在 /private/tmp/shift-audio-pkg/ 的 race6.log、after5.log、engines.txt。
+- CodeBuddy NFSS2-004-R 只读复核：提醒 WAV 非对齐字节读取、短读和旧包名特判的回归风险。Lead 核对 hound 的 seek 会乘声道数，整帧定位无误。该游戏从 0 按实际 PCM 字节数整段读取，未调整其他读取契约。非对齐读、其他解码后端回退和 Mirror’s Edge 真机交叉验证待单独跟进。
+- 验证：最终 cargo test --lib 411 通过、0 失败、20 忽略，涉及 Rust 文件格式和 diff 检查通过。移除本轮临时隔离及音高探针后重新构建并覆盖安装，手机与本地 fix.apk 的 SHA-256 均为 cecd22d1187a74f925b4f50de3d0bbbc0b317bdd5f7944ab3bde3956317ea55b。最终包未再次操作真实存档。
