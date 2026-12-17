@@ -34,6 +34,7 @@ pub fn run(bundle_path: &Path, options: &mut Options) -> Result<(), String> {
 
     let mut last_frame = Instant::now();
     let trace = std::env::var("POMEHLE_ARM64_WINDOW_TRACE").as_deref() == Ok("1");
+    let game_trace = trace && std::env::var("POMEHLE_ARM64_GAME_TRACE").as_deref() == Ok("1");
     let mut last_good_frame: Option<Vec<u8>> = None;
     let mut frame_number: u64 = 0;
     loop {
@@ -83,7 +84,9 @@ pub fn run(bundle_path: &Path, options: &mut Options) -> Result<(), String> {
                 }
             }
         }
-        let (debug_forms, debug_timers) = if trace && frame_number.is_multiple_of(60) {
+        let trace_frame = trace && frame_number.is_multiple_of(60);
+        let mut game_snapshot = None;
+        let (debug_forms, debug_timers) = if trace_frame {
             (
                 Some(session.debug_form_names()),
                 Some(session.timer_debug()),
@@ -91,15 +94,20 @@ pub fn run(bundle_path: &Path, options: &mut Options) -> Result<(), String> {
         } else {
             (None, None)
         };
-        let debug_hud = if trace
-            && frame_number.is_multiple_of(60)
-            && std::env::var("POMEHLE_ARM64_GAME_TRACE").as_deref() == Ok("1")
-        {
-            session.debug_hud_state()
+        // Gameplay diagnostics are read-only getters. In addition to the
+        // 60-frame window trace, log them every 5 frames when GAME_TRACE=1 so
+        // short-lived projectile/damage events remain observable in a real
+        // window run.
+        let debug_hud = if trace_frame || (game_trace && frame_number.is_multiple_of(5)) {
+            let snapshot = session.debug_hud_state();
+            if !trace_frame {
+                game_snapshot = snapshot.clone();
+            }
+            snapshot
         } else {
             None
         };
-        let gl_state = if trace && frame_number.is_multiple_of(60) {
+        let gl_state = if trace_frame {
             Some(session.gles.debug_state())
         } else {
             None
@@ -128,6 +136,8 @@ pub fn run(bundle_path: &Path, options: &mut Options) -> Result<(), String> {
                 session.last_timer_fire(),
                 debug_hud
             );
+        } else if let Some(hud) = game_snapshot {
+            eprintln!("[arm64-game] frame={frame_number} {hud}");
         }
         frame_number = frame_number.wrapping_add(1);
         // Some iOS 11 apps clear the single software framebuffer on every

@@ -442,23 +442,6 @@ impl Environment {
                 log!("Warning: {}", e);
             }
 
-            let launch_image_path = bundle.launch_image_path();
-            let launch_image = if fs.is_file(&launch_image_path) {
-                let res = fs
-                    .read(launch_image_path)
-                    .map_err(|_| "Could not read launch image file".to_string())
-                    .and_then(|bytes| {
-                        image::Image::from_bytes(&bytes)
-                            .map_err(|e| format!("Could not parse launch image: {e}"))
-                    });
-                if let Err(ref e) = res {
-                    log!("Warning: {}", e);
-                };
-                res.ok()
-            } else {
-                None
-            };
-
             Some(Box::new(window::Window::new(
                 &format!(
                     "{} (PomeHLE {})",
@@ -472,11 +455,53 @@ impl Environment {
                     super::VERSION
                 ),
                 icon.ok(),
-                launch_image,
+                /* launch_image: loaded once the device profile is resolved */ None,
                 &mut options,
                 Some((&bundle, &device_support)),
             )))
         };
+        let mut window = window;
+        if let Some(window) = window.as_mut() {
+            // Window::new resolved the device profile (family, screen size and
+            // scale), so the right launch image can be chosen the way iOS does.
+            let family = options
+                .device_family
+                .unwrap_or(window::DeviceFamily::iPhone);
+            let portrait_size = options
+                .device_screen_size
+                .unwrap_or_else(|| family.portrait_size());
+            let launch_image_path = bundle.launch_image_path(
+                &fs,
+                family,
+                portrait_size,
+                options.screen_scale(),
+                options.initial_orientation,
+            );
+            match &launch_image_path {
+                Some(path) => log!("Launch image: {:?}", path),
+                None => log!("No launch image found for device profile."),
+            }
+            if let Some(launch_image_path) = launch_image_path {
+                let res = fs
+                    .read(launch_image_path)
+                    .map_err(|_| "Could not read launch image file".to_string())
+                    .and_then(|bytes| {
+                        image::Image::from_bytes(&bytes)
+                            .map_err(|e| format!("Could not parse launch image: {e}"))
+                    });
+                if let Err(ref e) = res {
+                    log!("Warning: {}", e);
+                }
+                if let Ok(image) = res {
+                    log!(
+                        "Showing launch image ({}x{}).",
+                        image.dimensions().0,
+                        image.dimensions().1
+                    );
+                    window.set_splash_image(Some(image));
+                }
+            }
+        }
 
         let mut mem = mem::Mem::new();
 
@@ -680,6 +705,7 @@ impl Environment {
         bins.insert(0, executable);
 
         let mut objc = objc::ObjC::new();
+        objc.runtime_os = options.effective_ios_version.version;
 
         let mut dyld = dyld::Dyld::new();
         dyld.do_initial_linking(&bins, &mut mem, &mut objc);
@@ -964,6 +990,7 @@ impl Environment {
         let bins = Vec::new();
 
         let mut objc = objc::ObjC::new();
+        objc.runtime_os = options.effective_ios_version.version;
 
         let mut dyld = dyld::Dyld::new();
         dyld.do_initial_linking_with_no_bins(&mut mem, &mut objc);

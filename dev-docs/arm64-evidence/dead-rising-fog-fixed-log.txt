@@ -1,0 +1,158 @@
+PomeHLE v1.4.0-21-gca1a279a — https://github.com/shawnw67/PomeHLE
+
+PomeHLE: Base path for PomeHLE files: /storage/emulated/0/Android/data/org.pomehle.android.hyperhlesync/files
+PomeHLE::paths: Warning: Couldn't create /storage/emulated/0/Android/data/org.pomehle.android.hyperhlesync/files/PomeHLE_apps/README.txt: Permission denied (os error 13)
+App bundle info:
+- Display name: DeadRising
+- Version: 2.20.01
+- Identifier: jp.co.capcom.deadrisingus
+- Internal name (canonical): deadrisingUS.app
+- Minimum OS version: 4.1
+- Required device capabilities: armv7
+- Device family: iPhone
+
+Using options from PomeHLE_default_options.txt for this app: --device-model=iPhone3,1 --subpixel-offset=0.01
+No options found for this app in /storage/emulated/0/Android/data/org.pomehle.android.hyperhlesync/files/PomeHLE_options.txt
+
+App Info.plist version fields: DTPlatformVersion=4.2 Seed 2, DTSDKName=iphoneos4.2, MinimumOSVersion=4.1
+Effective iOS version: 4.2 (profile 4.1, Darwin 10.3.1, Build 8B117, CF 550.38, NSFoundation 751.37, libc++=false)
+iOS version selection reason: Info.plist DTSDKName="iphoneos4.2" -> 4.2 (DTPlatformVersion="4.2 Seed 2" invalid)
+
+PomeHLE::environment: iPhone device family is chosen.
+PomeHLE::device_profiles: Device: iPhone 4 (iPhone3,1), 320x480 points, 640x960 pixels.
+PomeHLE::window: Accelerometer detected: acc_s011_001.
+PomeHLE::android_media::imp: HostMedia: activity=ok sdk=31 rear=true front=true mic=true cameraPerm=false micPerm=false micRunning=false
+PomeHLE::android_media::imp: Native camera/microphone bridge ready
+PomeHLE::gles: Creating an OpenGL ES 1.1 context:
+PomeHLE::gles: Trying: Native OpenGL ES 1.1
+PomeHLE::gles: => Success!
+PomeHLE::gles::gles1_native: GLES1Native: GL_IMG_texture_compression_pvrtc NOT advertised by host driver (PVRTC textures will be software-decoded to RGBA before upload on this driver)
+PomeHLE::window: Driver info: OpenGL ES-CM 1.1 B280 / HUAWEI / Maleoon 920A
+PomeHLE::environment: Launch image: GuestPathBuf("/var/mobile/Applications/00000000-0000-0000-0000-000000000000/deadrisingUS.app/Default@2x.png")
+PomeHLE::environment: Showing launch image (640x960).
+PomeHLE::environment: Applying game-specific hack for Dead Rising: zeroing memory on alloc instead of free.
+PomeHLE::mach_o: Loading armv6 slice for "deadrisingUS"
+PomeHLE::environment: Loaded system dylib "/usr/lib/libsqlite3.dylib" from "PomeHLE_dylibs/libsqlite3.dylib" (effective iOS 4.2)
+PomeHLE::mach_o: Loading armv7 slice for "libsqlite3.dylib"
+PomeHLE::environment: Loaded system dylib "/usr/lib/libz.1.dylib" from "PomeHLE_dylibs/libz.1.dylib" (effective iOS 4.2)
+PomeHLE::mach_o: Loading armv7 slice for "libz.1.dylib"
+PomeHLE::environment: Loaded system dylib "/usr/lib/libstdc++.6.dylib" from "PomeHLE_dylibs/libstdc++.6.0.9.dylib" (effective iOS 4.2)
+PomeHLE::mach_o: Loading armv7 slice for "libstdc++.6.dylib"
+PomeHLE::environment: Loaded system dylib "/usr/lib/libgcc_s.1.dylib" from "PomeHLE_dylibs/libgcc_s.1.dylib" (effective iOS 4.2)
+PomeHLE::mach_o: Loading armv7 slice for "libgcc_s.1.dylib"
+PomeHLE::mach_o: Adapted ARM32 return value of 10 bundled GNU C++ constructor/destructor symbols
+PomeHLE::dyld: Warning: unhandled external relocation "dyld_stub_binder" in "deadrisingUS" at 0x22f98c
+PomeHLE::dyld: Warning: unhandled external relocation "dyld_stub_binder" in "libstdc++.6.dylib" at 0x374d5024
+PomeHLE::dyld: Warning: unhandled external relocation "dyld_stub_binder" in "libgcc_s.1.dylib" at 0x30009000
+PomeHLE::objc::classes: Note: substituting fake class for FBDialog to improve compatibility
+PomeHLE::objc::classes: Note: substituting fake class for FBLoginDialog to improve compatibility
+PomeHLE::objc::classes: Note: substituting fake class for FBRequest to improve compatibility
+CPU emulation begins now.
+PomeHLE::environment: Found sorted order ["libz.1.dylib", "libgcc_s.1.dylib", "libsqlite3.dylib", "libstdc++.6.dylib", "deadrisingUS"]
+PomeHLE::frameworks::uikit::ui_nib: TODO: UIProxyObject replacement for IBFirstResponder, instance 0x36479b70 left unreplaced
+PomeHLE::gles: Creating an OpenGL ES 1.1 context:
+PomeHLE::gles: Trying: Native OpenGL ES 1.1
+PomeHLE::gles: => Success!
+PomeHLE::gles::gles1_native: GLES1Native: GL_IMG_texture_compression_pvrtc NOT advertised by host driver (PVRTC textures will be software-decoded to RGBA before upload on this driver)
+PomeHLE::frameworks::opengles::eagl: Driver info: OpenGL ES-CM 1.1 B280 / HUAWEI / Maleoon 920A
+PomeHLE::frameworks::opengles::eagl: fix_texture_min_filter: ON (after every level-0 texture upload, GL_TEXTURE_MIN_FILTER will be forced to GL_LINEAR if the guest never set it). This avoids flat-black/white-textured geometry on strict drivers (Mali, Adreno) for iOS games that don't ship mipmaps. Disable with --no-fix-texture-min-filter if a game genuinely needs mipmap minification.
+PomeHLE::frameworks::uikit::ui_view: TODO: ignoring setExclusiveTouch:true for view 0x3647a2c0
+PomeHLE::frameworks::opengles::gles_guest: First glClearColor(0, 0, 0, 1) [this log will only be shown once]
+PomeHLE::frameworks::foundation::ns_locale: The app requested your preferred languages. ["zh-Hans"] will be reported based on your system language preferences.
+PomeHLE::frameworks::opengles::gles_guest: First glCompressedTexImage2D(64x64, internalformat=0x8c00, image_size=2048) (app uploading PVRTC/compressed texture) [this log will only be shown once]
+PomeHLE::window: This app uses the accelerometer.
+PomeHLE::window: Your device's accelerometer will be used for accelerometer simulation.
+PomeHLE::window: Connect a controller if you would prefer to use an analog stick.
+PomeHLE::frameworks::uikit::ui_view_controller: Unable to load 0x3651f770 GameCenterController view controller's view by nib, using plain UIView
+PomeHLE::frameworks::libsqlite3: libsqlite3: sqlite3_open requested "/var/mobile/Applications/00000000-0000-0000-0000-000000000000/Documents/cloudiaDatabase.db" => "/storage/emulated/0/Android/data/org.pomehle.android.hyperhlesync/files/PomeHLE_sqlite/jp.co.capcom.deadrisingus__var_mobile_Applications_00000000-0000-0000-0000-000000000000_Documents_cloudiaDatabase.db"
+PomeHLE::frameworks::libsqlite3: libsqlite3: sqlite3_exec: CREATE TABLE RUN_COUNT(ID INTEGER NOT NULL PRIMARY KEY,RUN_DATE TEXT);
+PomeHLE::frameworks::libsqlite3: libsqlite3: sqlite3_exec error: table RUN_COUNT already exists in CREATE TABLE RUN_COUNT(ID INTEGER NOT NULL PRIMARY KEY,RUN_DATE TEXT); at offset 13
+PomeHLE::frameworks::libsqlite3: libsqlite3: sqlite3_exec: CREATE TABLE BANNER_TAP_COUNT(ID INTEGER NOT NULL PRIMARY KEY,TAP_DATE TEXT,SCREEN_ID INTEGER);
+PomeHLE::frameworks::libsqlite3: libsqlite3: sqlite3_exec error: table BANNER_TAP_COUNT already exists in CREATE TABLE BANNER_TAP_COUNT(ID INTEGER NOT NULL PRIMARY KEY,TAP_DATE TEXT,SCREEN_ID INTEGER); at offset 13
+PomeHLE::frameworks::libsqlite3: libsqlite3: sqlite3_exec: CREATE TABLE DETAIL_SHOW_COUNT (ID INTEGER NOT NULL PRIMARY KEY,SHOW_DATE TEXT,APPLICATION_ID INTEGER, TYPE INTEGER);
+PomeHLE::frameworks::libsqlite3: libsqlite3: sqlite3_exec error: table DETAIL_SHOW_COUNT already exists in CREATE TABLE DETAIL_SHOW_COUNT (ID INTEGER NOT NULL PRIMARY KEY,SHOW_DATE TEXT,APPLICATION_ID INTEGER, TYPE INTEGER); at offset 13
+PomeHLE::frameworks::libsqlite3: libsqlite3: sqlite3_exec: CREATE TABLE LINK_TAP_COUNT (ID INTEGER NOT NULL PRIMARY KEY,LINK_TAP_DATE TEXT,APPLICATION_ID INTEGER,LINK_TYPE INTEGER
+PomeHLE::frameworks::libsqlite3: libsqlite3: sqlite3_exec error: table LINK_TAP_COUNT already exists in CREATE TABLE LINK_TAP_COUNT (ID INTEGER NOT NULL PRIMARY KEY,LINK_TAP_DATE TEXT,APPLICATION_ID INTEGER,LINK_TYPE INTEGER); at offset 13
+PomeHLE::frameworks::libsqlite3: libsqlite3: sqlite3_exec: CREATE TABLE FIRST_RUN(FIRST_RUN_DATE TEXT);
+PomeHLE::frameworks::libsqlite3: libsqlite3: sqlite3_exec error: table FIRST_RUN already exists in CREATE TABLE FIRST_RUN(FIRST_RUN_DATE TEXT); at offset 13
+PomeHLE::frameworks::libsqlite3: libsqlite3: sqlite3_exec: CREATE TABLE CACHE (ACTIVE_CACHE INTEGER, DOWNLOAD_CACHE  INTEGER, REVISION INTEGER, UPDATE_FLAG INTEGER, ACCOUNT_INVALI
+PomeHLE::frameworks::libsqlite3: libsqlite3: sqlite3_exec error: table CACHE already exists in CREATE TABLE CACHE (ACTIVE_CACHE INTEGER, DOWNLOAD_CACHE  INTEGER, REVISION INTEGER, UPDATE_FLAG INTEGER, ACCOUNT_INVALID INTEGER); at offset 13
+PomeHLE::frameworks::libsqlite3: libsqlite3: sqlite3_exec: INSERT INTO 'CACHE' VALUES(0,1,0,0,0);
+PomeHLE::frameworks::libsqlite3: libsqlite3: sqlite3_exec error: table CACHE has 6 columns but 5 values were supplied
+PomeHLE::frameworks::libsqlite3: libsqlite3: sqlite3_open requested "/var/mobile/Applications/00000000-0000-0000-0000-000000000000/Documents/cloudiaDatabase.db" => "/storage/emulated/0/Android/data/org.pomehle.android.hyperhlesync/files/PomeHLE_sqlite/jp.co.capcom.deadrisingus__var_mobile_Applications_00000000-0000-0000-0000-000000000000_Documents_cloudiaDatabase.db"
+PomeHLE::frameworks::libsqlite3: libsqlite3: sqlite3_exec: alter table CACHE add OLD_XMLNAME VARCHAR(40);
+PomeHLE::frameworks::libsqlite3: libsqlite3: sqlite3_exec error: duplicate column name: OLD_XMLNAME
+PomeHLE::frameworks::libsqlite3: libsqlite3: sqlite3_exec: CREATE TABLE  ADVERTISEMENT(ID INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, ADVERTISEMENT_ID INTEGER NOT NULL, REVISION I
+PomeHLE::frameworks::libsqlite3: libsqlite3: sqlite3_exec error: table ADVERTISEMENT already exists in CREATE TABLE  ADVERTISEMENT(ID INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, ADVERTISEMENT_ID INTEGER NOT NULL, REVISION INTEGER NOT NULL, XML_NAME VARCHAR(50)); at offset 14
+PomeHLE::frameworks::libsqlite3: libsqlite3: sqlite3_exec: CREATE TABLE  ADV_APP(ADVERTISEMENT_ID INTEGER NOT NULL, REVISION INTEGER NOT NULL, APP_ID INTEGER, APP_KEY VARCHAR(50),
+PomeHLE::frameworks::libsqlite3: libsqlite3: sqlite3_exec error: table ADV_APP already exists in CREATE TABLE  ADV_APP(ADVERTISEMENT_ID INTEGER NOT NULL, REVISION INTEGER NOT NULL, APP_ID INTEGER, APP_KEY VARCHAR(50), APP_NAME VARCHAR(100), APP_PRICE VARCHAR(20), APP_DETAIL_URL VARCHAR(200), APP_STORE_URL VARCHAR(200), APP_YOUTUBE_URL VARCHAR(200), APP_DETAIL TEXT, APP_ICON_PATH VARCHAR(200), APP_ICON_NAME VARCHAR (200), APP_ICON_SIZE FLOAT, APP_INDEX INTEGER, URL_IDENTIFIER VARCHAR(255), URL_SCHEMES VARCHAR(255),IS_NEW INTEGER,IS_UPDATED INTEGER,IS_APP_NAME_UPDATED INTEGER,IS_APP_PRICE_UPDATED INTEGER,IS_APP_DETAIL_URL_UPDATED INTEGER,IS_APP_STORE_URL_UPDATED INTEGER,IS_APP_YOUTUBE_URL_UPDATED INTEGER,IS_APP_DETAIL_UPDATED INTEGER,IS_APP_ICON_UPDATED INTEGER,IS_BILLBOARD_UPDATED INTEGER); at offset 14
+PomeHLE::frameworks::libsqlite3: libsqlite3: sqlite3_exec: CREATE TABLE  BILLBOARD(ADVERTISEMENT_ID INTEGER NOT NULL, REVISION INTEGER NOT NULL, APP_ID INTEGER, BILLBOARD_PATH VAR
+PomeHLE::frameworks::libsqlite3: libsqlite3: sqlite3_exec error: table BILLBOARD already exists in CREATE TABLE  BILLBOARD(ADVERTISEMENT_ID INTEGER NOT NULL, REVISION INTEGER NOT NULL, APP_ID INTEGER, BILLBOARD_PATH VARCHAR(200), BILLBOARD_NAME VARCHAR(200), BILLBOARD_SIZE FLOAT,BILLBOARD_INDEX INTEGER, IS_NEW INTEGER,IS_UPDATED INTEGER); at offset 14
+PomeHLE::frameworks::libsqlite3: libsqlite3: sqlite3_exec: CREATE TABLE  SCENARIO(ADVERTISEMENT_ID INTEGER NOT NULL, REVISION INTEGER NOT NULL, SCENARIO_ID INTEGER, SCENARIO_NAME 
+PomeHLE::frameworks::libsqlite3: libsqlite3: sqlite3_exec error: table SCENARIO already exists in CREATE TABLE  SCENARIO(ADVERTISEMENT_ID INTEGER NOT NULL, REVISION INTEGER NOT NULL, SCENARIO_ID INTEGER, SCENARIO_NAME VARCHAR(100), APPEARANCE_PROB FLOAT,IS_NEW INTEGER, IS_UPDATED INTEGER, IS_APPEARANCE_PROB_UPDATED INTEGER); at offset 14
+PomeHLE::frameworks::libsqlite3: libsqlite3: sqlite3_exec: CREATE TABLE  SCREEN(ADVERTISEMENT_ID INTEGER NOT NULL, REVISION INTEGER NOT NULL, SCENARIO_ID INTEGER,  SCREEN_ID INTEG
+PomeHLE::frameworks::libsqlite3: libsqlite3: sqlite3_exec error: table SCREEN already exists in CREATE TABLE  SCREEN(ADVERTISEMENT_ID INTEGER NOT NULL, REVISION INTEGER NOT NULL, SCENARIO_ID INTEGER,  SCREEN_ID INTEGER, SCREEN_TYPE VARCHAR(20), BANNER_PATH VARCHAR(200), BANNER_NAME VARCHAR(200), BANNER_SIZE FLOAT, BANNER_IOCX FLOAT, BANNER_IOCY FLOAT, BANNER_POSITION_FLAG INTEGER, DETAIL_PIC_PATH VARCHAR(200), DETAIL_PIC_NAME VARCHAR(200), DETAIL_PIC_SIZE FLOAT, DETAIL_PIC_PATH_H VARCHAR(200), DETAIL_PIC_NAME_H VARCHAR(200), DETAIL_PIC_SIZE_H FLOAT, FULL_SCREEN_APP_ID INTEGER, DEPTH INTEGER,IS_NEW INTEGER, IS_UPDATED INTEGER, IS_BANNER_UPDATED INTEGER, IS_DETAIL_PIC_UPDATED INTEGER, IS_FULL_SCREEN_APPID_UPDATED INTEGER); at offset 14
+PomeHLE::frameworks::libsqlite3: libsqlite3: sqlite3_exec: CREATE TABLE  CLOUDIA_INFO(ADVERTISEMENT_ID INTEGER NOT NULL, REVISION INTEGER NOT NULL, INFO_TITLE VARCHAR(100));
+PomeHLE::frameworks::libsqlite3: libsqlite3: sqlite3_exec error: table CLOUDIA_INFO already exists in CREATE TABLE  CLOUDIA_INFO(ADVERTISEMENT_ID INTEGER NOT NULL, REVISION INTEGER NOT NULL, INFO_TITLE VARCHAR(100)); at offset 14
+PomeHLE::frameworks::libsqlite3: libsqlite3: sqlite3_exec: CREATE TABLE  CLOUDIA_INFO_PIC(ADVERTISEMENT_ID INTEGER NOT NULL, REVISION INTEGER NOT NULL, INFO_PIC_PATH VARCHAR(200),
+PomeHLE::frameworks::libsqlite3: libsqlite3: sqlite3_exec error: table CLOUDIA_INFO_PIC already exists in CREATE TABLE  CLOUDIA_INFO_PIC(ADVERTISEMENT_ID INTEGER NOT NULL, REVISION INTEGER NOT NULL, INFO_PIC_PATH VARCHAR(200), INFO_PIC_NAME VARCHAR(200), INFO_PIC_SIZE FLOAT, INFO_PIC_PATH_H VARCHAR(200), INFO_PIC_NAME_H VARCHAR(200), INFO_PIC_SIZE_H FLOAT, PIC_INDEX INTEGER); at offset 14
+deadrisingUS[0] ネットワーク利用不可
+PomeHLE::frameworks::libsqlite3: libsqlite3: sqlite3_prepare_v2: SELECT COUNT(*) FROM FIRST_RUN
+PomeHLE::frameworks::foundation::ns_date_formatter: TODO: [(NSDateFormatter*) 0x364d7d50 setTimeZone:0x364d6600]
+PomeHLE::frameworks::libsqlite3: libsqlite3: sqlite3_prepare_v2: INSERT INTO RUN_COUNT(RUN_DATE) VALUES(?)
+deadrisingUS[0] ネットワーク利用不可
+PomeHLE::frameworks::opengles::gles_guest: First glClear(mask=0x4100) [this log will only be shown once]
+PomeHLE::frameworks::opengles::gles_guest: First glViewport(0, 0, 640, 960) [this log will only be shown once]
+PomeHLE::frameworks::audio_toolbox::audio_session: TODO: AudioSessionInitialize((null), (null), GuestFunction(0x337f8), (null)) -> 0
+PomeHLE::frameworks::audio_toolbox::audio_session: TODO: AudioSessionSetProperty(1633902964, 4, 0xfffffe18 ([105, 98, 109, 97])) -> 0
+PomeHLE::frameworks::audio_toolbox::audio_session: TODO: AudioSessionSetActive(true) -> 0
+PomeHLE::frameworks::audio_toolbox::audio_session: TODO: AudioSessionSetProperty(1768907364, 4, 0xfffffe10 ([198, 55, 62, 60])) -> 0
+PomeHLE::libc::pthread::thread: TODO: pthread_attr_setinheritsched(0xfffffd74, 2)
+PomeHLE::libc::pthread::thread: TODO: pthread_attr_setschedpolicy(0xfffffd74, 2) (ignored)
+PomeHLE::libc::pthread::thread: TODO: pthread_attr_setschedparam(0xfffffd74, sched_param { sched_priority: 0 }) (ignored)
+PomeHLE::frameworks::audio_toolbox::audio_unit: AudioUnit render diag: rate=48000 hw_rate=44100 max_slice=1024 mixer=false mixer_rate=1 planar=false frames=1024 elapsed_ms=47.33 queued=0 produce=6
+PomeHLE::frameworks::audio_toolbox::audio_unit: AudioUnit render diag: rate=48000 hw_rate=44100 max_slice=1024 mixer=false mixer_rate=1 planar=false frames=1024 elapsed_ms=47.33 queued=0 produce=6
+PomeHLE::frameworks::audio_toolbox::audio_unit: AudioUnit render diag: rate=48000 hw_rate=44100 max_slice=1024 mixer=false mixer_rate=1 planar=false frames=1024 elapsed_ms=47.33 queued=0 produce=6
+PomeHLE::frameworks::audio_toolbox::audio_unit: AudioUnit render diag: rate=48000 hw_rate=44100 max_slice=1024 mixer=false mixer_rate=1 planar=false frames=1024 elapsed_ms=47.33 queued=0 produce=6
+PomeHLE::frameworks::audio_toolbox::audio_unit: AudioUnit render diag: rate=48000 hw_rate=44100 max_slice=1024 mixer=false mixer_rate=1 planar=false frames=1024 elapsed_ms=47.33 queued=0 produce=6
+(The previous line is being repeated; further repeats are hidden.)
+(The previous line was repeated 1 more times.)
+PomeHLE::frameworks::audio_toolbox::audio_unit: AudioUnit render diag: rate=48000 hw_rate=44100 max_slice=1024 mixer=false mixer_rate=1 planar=false frames=1024 elapsed_ms=30.07 queued=4 produce=2
+PomeHLE::frameworks::audio_toolbox::audio_unit: AudioUnit render diag: rate=48000 hw_rate=44100 max_slice=1024 mixer=false mixer_rate=1 planar=false frames=1024 elapsed_ms=30.07 queued=4 produce=2
+PomeHLE::frameworks::audio_toolbox::audio_unit: AudioUnit render diag: rate=48000 hw_rate=44100 max_slice=1024 mixer=false mixer_rate=1 planar=false frames=783 elapsed_ms=16.32 queued=5 produce=1
+PomeHLE::libc::stdio: TODO: ferror() support. [this log will only be shown once]
+PomeHLE::frameworks::audio_toolbox::audio_unit: AudioUnit render diag: rate=48000 hw_rate=44100 max_slice=1024 mixer=false mixer_rate=1 planar=false frames=791 elapsed_ms=16.50 queued=5 produce=1
+PomeHLE::frameworks::opengles::gles_guest: First glTexImage2D(1024x512, internalformat=0x1908, format=0x1908, type=0x1401) (app uploading texture data) [this log will only be shown once]
+PomeHLE::frameworks::opengles::gles_guest: First fix_texture_min_filter override: forcing GL_TEXTURE_MIN_FILTER=GL_LINEAR after glTexImage2D(level=0) [this log will only be shown once]
+PomeHLE::frameworks::audio_toolbox::audio_unit: AudioUnit render diag: rate=48000 hw_rate=44100 max_slice=1024 mixer=false mixer_rate=1 planar=false frames=1024 elapsed_ms=54.27 queued=3 produce=3
+PomeHLE::frameworks::audio_toolbox::audio_unit: AudioUnit render diag: rate=48000 hw_rate=44100 max_slice=1024 mixer=false mixer_rate=1 planar=false frames=1024 elapsed_ms=54.27 queued=3 produce=3
+PomeHLE::frameworks::opengles::gles_guest: First glTexParameteri(target=0xde1, pname=0x2802, param=0x812f) [this log will only be shown once]
+PomeHLE::frameworks::opengles::gles_guest: First glDrawArrays(mode=0x5, first=0, count=4) (app submitting first draw) [this log will only be shown once]
+PomeHLE::window: Guest presented its first non-blank frame; hiding launch image.
+PomeHLE::gles::util: PVRTC upload 1024x1024: decode 24.1 ms, upload 4.4 ms (4.0 MiB RGBA)
+PomeHLE::frameworks::opengles::gles_guest: First glDrawElements(mode=0x5, count=64, type=0x1403) (app submitting first indexed draw) [this log will only be shown once]
+PomeHLE::frameworks::uikit::ui_activity_indicator_view: TODO: [(UIActivityIndicatorView*) 0x3655e5c0 setActivityIndicatorViewStyle:0]
+PomeHLE::frameworks::uikit::ui_activity_indicator_view: TODO: [(UIActivityIndicatorView*) 0x3655ecc0 setActivityIndicatorViewStyle:0]
+PomeHLE::frameworks::uikit::ui_activity_indicator_view: TODO: [(UIActivityIndicatorView *)0x3655e5c0 stopAnimating]
+PomeHLE::frameworks::uikit::ui_activity_indicator_view: TODO: [(UIActivityIndicatorView *)0x3655e5c0 stopAnimating]
+PomeHLE::frameworks::uikit::ui_activity_indicator_view: TODO: [(UIActivityIndicatorView *)0x3655e5c0 stopAnimating]
+PomeHLE::frameworks::uikit::ui_activity_indicator_view: TODO: [(UIActivityIndicatorView *)0x3655e5c0 stopAnimating]
+PomeHLE::frameworks::uikit::ui_activity_indicator_view: TODO: [(UIActivityIndicatorView *)0x3655e5c0 stopAnimating]
+(The previous line is being repeated; further repeats are hidden.)
+(The previous line was repeated 4 more times.)
+PomeHLE::frameworks::media_player::movie_player: TODO: [(MPMoviePlayerController*)0x3651c3f0 initWithContentURL:0x36519d10 (GuestPathBuf("/var/mobile/Applications/00000000-0000-0000-0000-000000000000/deadrisingUS.app/data/movie/opening.mp4"))]
+PomeHLE::frameworks::media_player::movie_player: TODO: [(MPMoviePlayerController*) 0x3651c3f0 setControlStyle:2]
+PomeHLE::frameworks::media_player::movie_player: [(MPMoviePlayerController*)0x3651c3f0 play]
+PomeHLE::frameworks::media_player::movie_player: Playing movie GuestPathBuf("/var/mobile/Applications/00000000-0000-0000-0000-000000000000/deadrisingUS.app/data/movie/opening.mp4")
+PomeHLE::frameworks::media_player::movie_player: Movie playback finished
+PomeHLE::frameworks::media_player::movie_player: [(MPMoviePlayerController*)0x3651c3f0 stop]
+PomeHLE::host_fonts: host font: using /system/fonts/NotoSansCJK-Regular.ttc#0 (?, axes=none, weight=400, italic=false)
+PomeHLE::mem::allocator: Attempting to grow heap.
+PomeHLE::mem::allocator: Attempting to grow heap.
+PomeHLE::mem::allocator: Attempting to grow heap.
+PomeHLE::mem::allocator: Attempting to grow heap.
+PomeHLE::mem::allocator: Attempting to grow heap.
+(The previous line is being repeated; further repeats are hidden.)
+(The previous line was repeated 6 more times.)
+PomeHLE::gles::gles1_native: GLES1Native: re-asserting fog state (mode=0x2601 density=1 start=3400 end=3600) before draws (driver fog pipeline diverges from queried state)
+PomeHLE::gles::util: PVRTC upload 1024x1024: decode 25.6 ms, upload 2.1 ms (4.0 MiB RGBA)

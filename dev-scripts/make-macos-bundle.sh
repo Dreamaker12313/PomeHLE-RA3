@@ -26,7 +26,6 @@ if [[ $# == 3 ]]; then
     mkdir -p "$APP_NAME.app"/Contents/MacOS "$APP_NAME.app"/Contents/Resources
     cp $PATH_TO_BINARY "$APP_NAME.app"/Contents/MacOS/PomeHLE
     cp -r ../PomeHLE_dylibs "$APP_NAME.app"/Contents/Resources/
-    cp -r ../PomeHLE_fonts "$APP_NAME.app"/Contents/Resources/
     cp -r ../PomeHLE_default_options.txt "$APP_NAME.app"/Contents/Resources/
     cp "$ICON_NAME.icns" "$APP_NAME.app"/Contents/Resources/
 

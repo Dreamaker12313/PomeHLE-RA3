@@ -13,7 +13,6 @@ if [[ $# == 1 ]]; then
     mkdir PomeHLE_windows_bundle
     cp $PATH_TO_BINARY PomeHLE_windows_bundle/
     cp -r ../PomeHLE_dylibs PomeHLE_windows_bundle/
-    cp -r ../PomeHLE_fonts PomeHLE_windows_bundle/
     cp -r ../PomeHLE_default_options.txt PomeHLE_windows_bundle/
 else
     echo "Incorrect usage."

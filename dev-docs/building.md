@@ -98,6 +98,8 @@ cargo ndk -t arm64-v8a build
 
 ## Other considerations
 
-The `PomeHLE_dylibs` and `PomeHLE_fonts` directories contain files that the resulting binary will need at runtime, so you'll need to copy them if you want to distribute the result. You also should include the license files.
+The `PomeHLE_dylibs` directory contains files that the resulting binary will need at runtime, so you'll need to copy it if you want to distribute the result. You also should include the license files.
+
+PomeHLE bundles no fonts: text is drawn with fonts the app itself provides or with fonts the host operating system already has installed.
 
 If you're building PomeHLE for the purpose of contributing, you might want to generate HTML documentation with `cargo doc --workspace --no-deps --open`. The code has been extensively commented with `cargo doc` in mind.

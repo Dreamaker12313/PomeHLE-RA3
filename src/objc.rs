@@ -134,6 +134,8 @@ pub type NSZonePtr = crate::mem::MutVoidPtr;
 
 /// Main type holding Objective-C runtime state.
 pub struct ObjC {
+    // Fixed before linking so static references and dynamic lookups agree.
+    pub(crate) runtime_os: crate::ios_version::IosVersion,
     /// Known selectors (interned method name strings).
     selectors: crate::fast_hash::FastHashMap<String, SEL>,
 
@@ -188,6 +190,7 @@ impl ObjC {
 
     pub fn new() -> ObjC {
         ObjC {
+            runtime_os: crate::ios_version::GLOBAL_DEFAULT_IOS_VERSION,
             selectors: Default::default(),
             objects: Default::default(),
             classes: Default::default(),

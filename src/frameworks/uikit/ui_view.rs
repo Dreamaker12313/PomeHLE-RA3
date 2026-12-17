@@ -50,6 +50,17 @@ use crate::objc::{
 };
 use crate::Environment;
 
+/// Common gate for `-[UIView hitTest:withEvent:]`: hidden, nearly transparent
+/// and interaction-disabled views must not receive touches. Subclasses that
+/// override `hitTest` without calling `super` need to apply the same gate.
+pub(crate) fn allows_hit_test(
+    hidden: bool,
+    alpha: CGFloat,
+    user_interaction_enabled: bool,
+) -> bool {
+    !hidden && alpha >= 0.01 && user_interaction_enabled
+}
+
 // Internal keys used to store UIView animation parameters in the wrapped
 // CATransaction created by beginAnimations, set by the various setAnimation*
 // methods, and later read by commitAnimations.
@@ -906,7 +917,7 @@ pub const CLASSES: ClassExports = objc_classes! {
     let hidden: bool = msg![env; this isHidden];
     let alpha: CGFloat = msg![env; this alpha];
     let interactible: bool = msg![env; this isUserInteractionEnabled];
-    if hidden || alpha < 0.01 || !interactible {
+    if !allows_hit_test(hidden, alpha, interactible) {
         return nil;
     }
     if !msg![env; this pointInside:point withEvent:event] {
@@ -1136,3 +1147,16 @@ pub const CLASSES: ClassExports = objc_classes! {
 @end
 
 };
+
+#[cfg(test)]
+mod tests {
+    use super::allows_hit_test;
+
+    #[test]
+    fn hidden_transparent_or_disabled_views_do_not_receive_hits() {
+        assert!(allows_hit_test(false, 1.0, true));
+        assert!(!allows_hit_test(true, 1.0, true));
+        assert!(!allows_hit_test(false, 0.0, true));
+        assert!(!allows_hit_test(false, 1.0, false));
+    }
+}

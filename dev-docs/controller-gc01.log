@@ -1,0 +1,435 @@
+GC-01 | selected raw diagnostic lines | macOS SDL virtual pad, ARMv7 guest | not Android gameplay
+
+stock 94a95a4bfaabc0f08b1d521f25c270a1707d9d134788419267a7c75a49f53fdf
+identity 94a95a4bfaabc0f08b1d521f25c270a1707d9d134788419267a7c75a49f53fdf
+variant fe495143d78977339211ce47ab6083efd7928f9eedfc7751e0c6d6ecd57d3fb8
+auto fe495143d78977339211ce47ab6083efd7928f9eedfc7751e0c6d6ecd57d3fb8
+
+[base-6.1]
+sha256=e8353b1c7eb57ac83b06d5f91274b94aa11017dc3f519df1bc62c74834f3e9bd
+options=['--system-version=6.1']
+- Version: 1
+- Identifier: org.pomehle.controller-smoke
+No options found for this app in PomeHLE_default_options.txt
+Warning: Could not open ./PomeHLE_options.txt: No such file or directory (os error 2)
+App Info.plist version fields: DTPlatformVersion=(none), DTSDKName=(none), MinimumOSVersion=(none)
+Effective iOS version: 6.1 (profile 6.0, Darwin 13.0.0, Build 10A403, CF 793.00, NSFoundation 992.00, libc++=true)
+iOS version selection reason: explicit --system-version=6.1 override
+PomeHLE::mach_o: Loading armv7 slice for "ControllerSmoke"
+GUEST global block callback PASS
+GUEST Objective-C block copy/retain/release PASS
+GUEST runtime=6.1
+GUEST FAIL: GameController below iOS 7
+
+[base-MHP2G_JP]
+sha256=e8353b1c7eb57ac83b06d5f91274b94aa11017dc3f519df1bc62c74834f3e9bd
+options=['--system-version=7.0']
+- Version: 1.00.02
+- Identifier: jp.co.capcom.mhp2gjp
+Warning: Could not open ./PomeHLE_options.txt: No such file or directory (os error 2)
+App Info.plist version fields: DTPlatformVersion=7.0, DTSDKName=iphoneos7.0, MinimumOSVersion=6.0
+Effective iOS version: 7.0 (profile 7.0, Darwin 14.0.0, Build 11A465, CF 847.20, NSFoundation 1047.20, libc++=true)
+iOS version selection reason: explicit --system-version=7.0 override
+PomeHLE::mach_o: Loading armv7 slice for "MHP2G"
+PomeHLE::frameworks::game_controller: App requested native GameController input
+PomeHLE::window: New controller connected: Virtual Controller. Left stick = device tilt. Right stick = touch input (press the stick or shoulder button to tap/hold).
+PomeHLE::frameworks::game_controller: GameController connected: 0x374f63c0
+[controller-smoke] A down
+[controller-smoke] A up
+[controller-smoke] sequence complete (injection only)
+PomeHLE::window: Warning: Controller disconnected: Virtual Controller
+
+[base-MHP2G]
+sha256=e8353b1c7eb57ac83b06d5f91274b94aa11017dc3f519df1bc62c74834f3e9bd
+options=['--system-version=7.0']
+- Version: 1.00.09
+- Identifier: jp.co.capcom.mhp2gjp.tb.9K6HTZG27T
+No options found for this app in PomeHLE_default_options.txt
+Warning: Could not open ./PomeHLE_options.txt: No such file or directory (os error 2)
+App Info.plist version fields: DTPlatformVersion=8.4, DTSDKName=iphoneos8.4, MinimumOSVersion=6.0
+Effective iOS version: 7.0 (profile 7.0, Darwin 14.0.0, Build 11A465, CF 847.20, NSFoundation 1047.20, libc++=true)
+iOS version selection reason: explicit --system-version=7.0 override
+PomeHLE::mach_o: Loading armv7 slice for "MHP2G"
+PomeHLE::frameworks::game_controller: App requested native GameController input
+PomeHLE::window: New controller connected: Virtual Controller. Left stick = device tilt. Right stick = touch input (press the stick or shoulder button to tap/hold).
+PomeHLE::frameworks::game_controller: GameController connected: 0x374f5cb0
+[controller-smoke] SDL keyboard focus confirmed before A down
+[controller-smoke] A down
+[controller-smoke] A up
+[controller-smoke] sequence complete (injection only)
+PomeHLE::window: Warning: Controller disconnected: Virtual Controller
+
+[final-MHP2G_JP]
+sha256=8d814512ff2e784f7bb7fddab436092f2853517063812a997357a4721352dfa5
+options=['--system-version=7.0']
+- Version: 1.00.02
+- Identifier: jp.co.capcom.mhp2gjp
+No options found for this app in PomeHLE_default_options.txt
+Warning: Could not open ./PomeHLE_options.txt: No such file or directory (os error 2)
+App Info.plist version fields: DTPlatformVersion=7.0, DTSDKName=iphoneos7.0, MinimumOSVersion=6.0
+Effective iOS version: 7.0 (profile 7.0, Darwin 14.0.0, Build 11A465, CF 847.20, NSFoundation 1047.20, libc++=true)
+iOS version selection reason: explicit --system-version=7.0 override
+PomeHLE::mach_o: Loading armv7 slice for "MHP2G"
+PomeHLE::frameworks::game_controller: App requested native GameController input
+PomeHLE::window: New controller connected: Virtual Controller. Left stick = device tilt. Right stick = touch input (press the stick or shoulder button to tap/hold).
+PomeHLE::frameworks::game_controller: GameController connected: 0x374f63b0, extended=true
+PomeHLE::frameworks::game_controller: App enumerated a connected GameController [this log will only be shown once]
+[controller-smoke] SDL keyboard focus confirmed before A down
+[controller-smoke] A down
+[controller-smoke] A up
+[controller-smoke] ERROR SDL window unfocused at end of input
+[controller-smoke] sequence complete (injection only)
+PomeHLE::window: Warning: Controller disconnected: Virtual Controller
+PomeHLE::frameworks::game_controller: GameController disconnected: 0x374f63b0
+
+[final-MHP2G]
+sha256=8d814512ff2e784f7bb7fddab436092f2853517063812a997357a4721352dfa5
+options=['--system-version=7.0']
+- Version: 1.00.09
+- Identifier: jp.co.capcom.mhp2gjp.tb.9K6HTZG27T
+No options found for this app in PomeHLE_default_options.txt
+Warning: Could not open ./PomeHLE_options.txt: No such file or directory (os error 2)
+App Info.plist version fields: DTPlatformVersion=8.4, DTSDKName=iphoneos8.4, MinimumOSVersion=6.0
+Effective iOS version: 7.0 (profile 7.0, Darwin 14.0.0, Build 11A465, CF 847.20, NSFoundation 1047.20, libc++=true)
+iOS version selection reason: explicit --system-version=7.0 override
+PomeHLE::mach_o: Loading armv7 slice for "MHP2G"
+PomeHLE::frameworks::game_controller: App requested native GameController input
+PomeHLE::window: New controller connected: Virtual Controller. Left stick = device tilt. Right stick = touch input (press the stick or shoulder button to tap/hold).
+PomeHLE::frameworks::game_controller: GameController connected: 0x374f5cb0, extended=true
+PomeHLE::frameworks::game_controller: App enumerated a connected GameController [this log will only be shown once]
+[controller-smoke] SDL keyboard focus confirmed before A down
+[controller-smoke] A down
+[controller-smoke] A up
+[controller-smoke] sequence complete (injection only)
+PomeHLE::window: Warning: Controller disconnected: Virtual Controller
+PomeHLE::frameworks::game_controller: GameController disconnected: 0x374f5cb0
+
+[stock]
+sha256=8d814512ff2e784f7bb7fddab436092f2853517063812a997357a4721352dfa5
+options=['--system-version=7.0']
+- Version: 1.00.02
+- Identifier: jp.co.capcom.mhp2gjp
+No options found for this app in PomeHLE_default_options.txt
+Warning: Could not open ./PomeHLE_options.txt: No such file or directory (os error 2)
+App Info.plist version fields: DTPlatformVersion=7.0, DTSDKName=iphoneos7.0, MinimumOSVersion=6.0
+Effective iOS version: 7.0 (profile 7.0, Darwin 14.0.0, Build 11A465, CF 847.20, NSFoundation 1047.20, libc++=true)
+iOS version selection reason: explicit --system-version=7.0 override
+PomeHLE::mach_o: Loading armv7 slice for "MHP2G"
+PomeHLE::frameworks::game_controller: App requested native GameController input
+PomeHLE::window: New controller connected: Virtual Controller. Left stick = device tilt. Right stick = touch input (press the stick or shoulder button to tap/hold).
+PomeHLE::frameworks::game_controller: GameController connected: 0x374f63b0, extended=true
+PomeHLE::frameworks::game_controller: App enumerated a connected GameController [this log will only be shown once]
+[controller-smoke] SDL keyboard focus confirmed before A down
+[controller-smoke] A down
+[controller-smoke] A up
+[controller-smoke] sequence complete (injection only)
+PomeHLE::window: Warning: Controller disconnected: Virtual Controller
+PomeHLE::frameworks::game_controller: GameController disconnected: 0x374f63b0
+
+[identity]
+sha256=8d814512ff2e784f7bb7fddab436092f2853517063812a997357a4721352dfa5
+options=['--system-version=7.0']
+- Version: 1.00.02
+- Identifier: jp.co.capcom.mhp2gjp.tb.9K6HTZG27T
+No options found for this app in PomeHLE_default_options.txt
+Warning: Could not open ./PomeHLE_options.txt: No such file or directory (os error 2)
+App Info.plist version fields: DTPlatformVersion=7.0, DTSDKName=iphoneos7.0, MinimumOSVersion=6.0
+Effective iOS version: 7.0 (profile 7.0, Darwin 14.0.0, Build 11A465, CF 847.20, NSFoundation 1047.20, libc++=true)
+iOS version selection reason: explicit --system-version=7.0 override
+PomeHLE::mach_o: Loading armv7 slice for "MHP2G"
+PomeHLE::frameworks::game_controller: App requested native GameController input
+PomeHLE::window: New controller connected: Virtual Controller. Left stick = device tilt. Right stick = touch input (press the stick or shoulder button to tap/hold).
+PomeHLE::frameworks::game_controller: GameController connected: 0x374f63b0, extended=true
+PomeHLE::frameworks::game_controller: App enumerated a connected GameController [this log will only be shown once]
+[controller-smoke] SDL keyboard focus confirmed before A down
+[controller-smoke] A down
+[controller-smoke] A up
+[controller-smoke] sequence complete (injection only)
+PomeHLE::window: Warning: Controller disconnected: Virtual Controller
+PomeHLE::frameworks::game_controller: GameController disconnected: 0x374f63b0
+
+[variant]
+sha256=8d814512ff2e784f7bb7fddab436092f2853517063812a997357a4721352dfa5
+options=['--system-version=7.0']
+- Version: 1.00.09
+- Identifier: jp.co.capcom.mhp2gjp.tb.9K6HTZG27T
+No options found for this app in PomeHLE_default_options.txt
+Warning: Could not open ./PomeHLE_options.txt: No such file or directory (os error 2)
+App Info.plist version fields: DTPlatformVersion=8.4, DTSDKName=iphoneos8.4, MinimumOSVersion=6.0
+Effective iOS version: 7.0 (profile 7.0, Darwin 14.0.0, Build 11A465, CF 847.20, NSFoundation 1047.20, libc++=true)
+iOS version selection reason: explicit --system-version=7.0 override
+PomeHLE::mach_o: Loading armv7 slice for "MHP2G"
+PomeHLE::frameworks::game_controller: App requested native GameController input
+PomeHLE::window: New controller connected: Virtual Controller. Left stick = device tilt. Right stick = touch input (press the stick or shoulder button to tap/hold).
+PomeHLE::frameworks::game_controller: GameController connected: 0x374f5cb0, extended=true
+PomeHLE::frameworks::game_controller: App enumerated a connected GameController [this log will only be shown once]
+[controller-smoke] SDL keyboard focus confirmed before A down
+[controller-smoke] A down
+[controller-smoke] A up
+[controller-smoke] sequence complete (injection only)
+PomeHLE::window: Warning: Controller disconnected: Virtual Controller
+PomeHLE::frameworks::game_controller: GameController disconnected: 0x374f5cb0
+
+[auto]
+sha256=8d814512ff2e784f7bb7fddab436092f2853517063812a997357a4721352dfa5
+options=[]
+- Version: 1.00.09
+- Identifier: jp.co.capcom.mhp2gjp.tb.9K6HTZG27T
+No options found for this app in PomeHLE_default_options.txt
+Warning: Could not open ./PomeHLE_options.txt: No such file or directory (os error 2)
+App Info.plist version fields: DTPlatformVersion=8.4, DTSDKName=iphoneos8.4, MinimumOSVersion=6.0
+Effective iOS version: 8.4 (profile 8.1, Darwin 14.0.0, Build 12B411, CF 1141.14, NSFoundation 1141.14, libc++=true)
+iOS version selection reason: Info.plist DTPlatformVersion="8.4"
+PomeHLE::mach_o: Loading armv7 slice for "MHP2G"
+PomeHLE::frameworks::game_controller: App requested native GameController input
+PomeHLE::window: New controller connected: Virtual Controller. Left stick = device tilt. Right stick = touch input (press the stick or shoulder button to tap/hold).
+PomeHLE::frameworks::game_controller: GameController connected: 0x374f5cb0, extended=true
+PomeHLE::frameworks::game_controller: App enumerated a connected GameController [this log will only be shown once]
+[controller-smoke] SDL keyboard focus confirmed before A down
+[controller-smoke] A down
+[controller-smoke] A up
+[controller-smoke] sequence complete (injection only)
+PomeHLE::frameworks::game_controller: GameController disconnected: 0x374f5cb0
+PomeHLE::window: Warning: Controller disconnected: Virtual Controller
+
+[verify-6.1-1]
+sha256=8d814512ff2e784f7bb7fddab436092f2853517063812a997357a4721352dfa5
+options=['--system-version=6.1']
+guest_sha256=3c600287ab2880e45b6d723900612f0d7a1036dc37e49f72715be3c8b6a20cf9
+- Version: 1
+- Identifier: org.pomehle.controller-smoke
+No options found for this app in PomeHLE_default_options.txt
+Warning: Could not open ./PomeHLE_options.txt: No such file or directory (os error 2)
+App Info.plist version fields: DTPlatformVersion=(none), DTSDKName=(none), MinimumOSVersion=(none)
+Effective iOS version: 6.1 (profile 6.0, Darwin 13.0.0, Build 10A403, CF 793.00, NSFoundation 992.00, libc++=true)
+iOS version selection reason: explicit --system-version=6.1 override
+PomeHLE::mach_o: Loading armv7 slice for "ControllerSmoke"
+GUEST global block callback PASS
+GUEST Objective-C block copy/retain/release PASS
+GUEST runtime=6.1
+GUEST PASS: GameController unavailable
+
+[verify-7.0-1]
+sha256=8d814512ff2e784f7bb7fddab436092f2853517063812a997357a4721352dfa5
+options=['--system-version=7.0']
+guest_sha256=3c600287ab2880e45b6d723900612f0d7a1036dc37e49f72715be3c8b6a20cf9
+- Version: 1
+- Identifier: org.pomehle.controller-smoke
+No options found for this app in PomeHLE_default_options.txt
+Warning: Could not open ./PomeHLE_options.txt: No such file or directory (os error 2)
+App Info.plist version fields: DTPlatformVersion=(none), DTSDKName=(none), MinimumOSVersion=(none)
+Effective iOS version: 7.0 (profile 7.0, Darwin 14.0.0, Build 11A465, CF 847.20, NSFoundation 1047.20, libc++=true)
+iOS version selection reason: explicit --system-version=7.0 override
+PomeHLE::mach_o: Loading armv7 slice for "ControllerSmoke"
+GUEST global block callback PASS
+GUEST Objective-C block copy/retain/release PASS
+GUEST runtime=7.0
+PomeHLE::frameworks::game_controller: App requested native GameController input
+GUEST ready: observer waiting for virtual attach
+PomeHLE::window: New controller connected: Virtual Controller. Left stick = device tilt. Right stick = touch input (press the stick or shoulder button to tap/hold).
+PomeHLE::frameworks::game_controller: GameController connected: 0x36479290, extended=true
+PomeHLE::frameworks::game_controller: App enumerated a connected GameController [this log will only be shown once]
+PomeHLE::frameworks::game_controller: App queried a supported GameController profile [this log will only be shown once]
+GUEST type hierarchy: button is Element, not Axis; extended is NSObject, not Gamepad
+GUEST pressedChangedHandler available=0
+PomeHLE::frameworks::game_controller: App installed a GameController extended gamepad callback [this log will only be shown once]
+GUEST enumerated: handlers installed
+[controller-smoke] SDL keyboard focus confirmed before A down
+[controller-smoke] A down
+GUEST A value=1.000000 pressed=1 cookie=1234
+PomeHLE::frameworks::game_controller: App completed a GameController profile input callback [this log will only be shown once]
+[controller-smoke] A up
+GUEST A value=0.000000 pressed=0 cookie=1234
+PomeHLE::frameworks::game_controller: App read nonzero GameController axis input [this log will only be shown once]
+GUEST axis value=0.722248 cookie=1234
+GUEST axis value=0.000000 cookie=1234
+GUEST dpad x=1.000000 y=0.000000 cookie=1234
+GUEST dpad x=0.000000 y=0.000000 cookie=1234
+GUEST right Y inverted value=-1.000000 cookie=1234
+GUEST right Y inverted value=1.000000 cookie=1234
+GUEST right Y inverted value=-0.000000 cookie=1234
+GUEST LT value=0.249977 pressed=0 cookie=1234
+GUEST trigger snapshot phase=0 LT=0.249977 RT=0.000000
+GUEST RT value=0.749992 pressed=1 cookie=1234
+GUEST trigger snapshot phase=1 LT=0.249977 RT=0.749992
+GUEST LT value=1.000000 pressed=1 cookie=1234
+GUEST trigger snapshot phase=2 LT=1.000000 RT=0.749992
+GUEST LT value=0.000000 pressed=0 cookie=1234
+GUEST trigger snapshot phase=3 LT=0.000000 RT=0.749992
+GUEST RT value=0.000000 pressed=0 cookie=1234
+GUEST trigger snapshot phase=4 LT=0.000000 RT=0.000000
+GUEST RightShoulder value=1.000000 pauses=0 cookie=1234
+GUEST pause edge=1 main=1 cookie=1234
+GUEST RightShoulder value=0.000000 pauses=1 cookie=1234
+GUEST pause edge=2 main=1 cookie=1234
+PomeHLE::frameworks::game_controller: GameController disconnected: 0x36479290
+PomeHLE::window: Warning: Controller disconnected: Virtual Controller
+PomeHLE::window: New controller connected: Virtual Controller. Left stick = device tilt. Right stick = touch input (press the stick or shoulder button to tap/hold).
+PomeHLE::frameworks::game_controller: GameController connected: 0x3647c200, extended=true
+[controller-smoke] sequence complete (injection only)
+PomeHLE::frameworks::game_controller: GameController disconnected: 0x3647c200
+GUEST coverage rightY=3 LT=3 RT=2 mixed=5 shoulder=2 pressed=0 pauses=2
+GUEST reconnect PASS: 2 connects, 2 disconnects
+GUEST PASS: enumeration values copied-block callbacks removal
+
+[verify-alt-1]
+sha256=8d814512ff2e784f7bb7fddab436092f2853517063812a997357a4721352dfa5
+options=['--system-version=7.0']
+guest_sha256=3c600287ab2880e45b6d723900612f0d7a1036dc37e49f72715be3c8b6a20cf9
+- Version: 1
+- Identifier: net.example.pad-demo
+No options found for this app in PomeHLE_default_options.txt
+Warning: Could not open ./PomeHLE_options.txt: No such file or directory (os error 2)
+App Info.plist version fields: DTPlatformVersion=(none), DTSDKName=(none), MinimumOSVersion=(none)
+Effective iOS version: 7.0 (profile 7.0, Darwin 14.0.0, Build 11A465, CF 847.20, NSFoundation 1047.20, libc++=true)
+iOS version selection reason: explicit --system-version=7.0 override
+PomeHLE::mach_o: Loading armv7 slice for "ControllerSmoke"
+GUEST global block callback PASS
+GUEST Objective-C block copy/retain/release PASS
+GUEST runtime=7.0
+PomeHLE::frameworks::game_controller: App requested native GameController input
+GUEST ready: observer waiting for virtual attach
+PomeHLE::window: New controller connected: Virtual Controller. Left stick = device tilt. Right stick = touch input (press the stick or shoulder button to tap/hold).
+PomeHLE::frameworks::game_controller: GameController connected: 0x36479290, extended=true
+PomeHLE::frameworks::game_controller: App enumerated a connected GameController [this log will only be shown once]
+PomeHLE::frameworks::game_controller: App queried a supported GameController profile [this log will only be shown once]
+GUEST type hierarchy: button is Element, not Axis; extended is NSObject, not Gamepad
+GUEST pressedChangedHandler available=0
+PomeHLE::frameworks::game_controller: App installed a GameController extended gamepad callback [this log will only be shown once]
+GUEST enumerated: handlers installed
+[controller-smoke] SDL keyboard focus confirmed before A down
+[controller-smoke] A down
+GUEST A value=1.000000 pressed=1 cookie=1234
+PomeHLE::frameworks::game_controller: App completed a GameController profile input callback [this log will only be shown once]
+[controller-smoke] A up
+GUEST A value=0.000000 pressed=0 cookie=1234
+PomeHLE::frameworks::game_controller: App read nonzero GameController axis input [this log will only be shown once]
+GUEST axis value=0.722248 cookie=1234
+GUEST axis value=0.000000 cookie=1234
+GUEST dpad x=1.000000 y=0.000000 cookie=1234
+GUEST dpad x=0.000000 y=0.000000 cookie=1234
+GUEST right Y inverted value=-1.000000 cookie=1234
+GUEST right Y inverted value=1.000000 cookie=1234
+GUEST right Y inverted value=-0.000000 cookie=1234
+GUEST LT value=0.249977 pressed=0 cookie=1234
+GUEST trigger snapshot phase=0 LT=0.249977 RT=0.000000
+GUEST RT value=0.749992 pressed=1 cookie=1234
+GUEST trigger snapshot phase=1 LT=0.249977 RT=0.749992
+GUEST LT value=1.000000 pressed=1 cookie=1234
+GUEST trigger snapshot phase=2 LT=1.000000 RT=0.749992
+GUEST LT value=0.000000 pressed=0 cookie=1234
+GUEST trigger snapshot phase=3 LT=0.000000 RT=0.749992
+GUEST RT value=0.000000 pressed=0 cookie=1234
+GUEST trigger snapshot phase=4 LT=0.000000 RT=0.000000
+GUEST RightShoulder value=1.000000 pauses=0 cookie=1234
+GUEST pause edge=1 main=1 cookie=1234
+GUEST RightShoulder value=0.000000 pauses=1 cookie=1234
+GUEST pause edge=2 main=1 cookie=1234
+PomeHLE::frameworks::game_controller: GameController disconnected: 0x36479290
+PomeHLE::window: Warning: Controller disconnected: Virtual Controller
+PomeHLE::window: New controller connected: Virtual Controller. Left stick = device tilt. Right stick = touch input (press the stick or shoulder button to tap/hold).
+PomeHLE::frameworks::game_controller: GameController connected: 0x3647c1d0, extended=true
+[controller-smoke] sequence complete (injection only)
+PomeHLE::frameworks::game_controller: GameController disconnected: 0x3647c1d0
+PomeHLE::window: Warning: Controller disconnected: Virtual Controller
+GUEST coverage rightY=3 LT=3 RT=2 mixed=5 shoulder=2 pressed=0 pauses=2
+GUEST reconnect PASS: 2 connects, 2 disconnects
+GUEST PASS: enumeration values copied-block callbacks removal
+
+[verify-8.0-1]
+sha256=8d814512ff2e784f7bb7fddab436092f2853517063812a997357a4721352dfa5
+options=['--system-version=8.0']
+guest_sha256=3c600287ab2880e45b6d723900612f0d7a1036dc37e49f72715be3c8b6a20cf9
+- Version: 1
+- Identifier: org.pomehle.controller-smoke
+No options found for this app in PomeHLE_default_options.txt
+Warning: Could not open ./PomeHLE_options.txt: No such file or directory (os error 2)
+App Info.plist version fields: DTPlatformVersion=(none), DTSDKName=(none), MinimumOSVersion=(none)
+Effective iOS version: 8.0 (profile 8.0, Darwin 14.0.0, Build 12A365, CF 1140.10, NSFoundation 1140.11, libc++=true)
+iOS version selection reason: explicit --system-version=8.0 override
+PomeHLE::mach_o: Loading armv7 slice for "ControllerSmoke"
+GUEST global block callback PASS
+GUEST Objective-C block copy/retain/release PASS
+GUEST runtime=8.0
+PomeHLE::frameworks::game_controller: App requested native GameController input
+GUEST ready: observer waiting for virtual attach
+PomeHLE::window: New controller connected: Virtual Controller. Left stick = device tilt. Right stick = touch input (press the stick or shoulder button to tap/hold).
+PomeHLE::frameworks::game_controller: GameController connected: 0x36479290, extended=true
+PomeHLE::frameworks::game_controller: App enumerated a connected GameController [this log will only be shown once]
+PomeHLE::frameworks::game_controller: App queried a supported GameController profile [this log will only be shown once]
+GUEST type hierarchy: button is Element, not Axis; extended is NSObject, not Gamepad
+GUEST pressedChangedHandler available=1
+PomeHLE::frameworks::game_controller: App installed a GameController extended gamepad callback [this log will only be shown once]
+GUEST enumerated: handlers installed
+[controller-smoke] SDL keyboard focus confirmed before A down
+[controller-smoke] A down
+GUEST A value=1.000000 pressed=1 cookie=1234
+PomeHLE::frameworks::game_controller: App completed a GameController profile input callback [this log will only be shown once]
+[controller-smoke] A up
+GUEST A value=0.000000 pressed=0 cookie=1234
+PomeHLE::frameworks::game_controller: App read nonzero GameController axis input [this log will only be shown once]
+GUEST axis value=0.722248 cookie=1234
+GUEST axis value=0.000000 cookie=1234
+GUEST dpad x=1.000000 y=0.000000 cookie=1234
+GUEST dpad x=0.000000 y=0.000000 cookie=1234
+GUEST right Y inverted value=-1.000000 cookie=1234
+GUEST right Y inverted value=1.000000 cookie=1234
+GUEST right Y inverted value=-0.000000 cookie=1234
+GUEST LT value=0.249977 pressed=0 cookie=1234
+GUEST trigger snapshot phase=0 LT=0.249977 RT=0.000000
+GUEST RT value=0.749992 pressed=1 cookie=1234
+GUEST trigger snapshot phase=1 LT=0.249977 RT=0.749992
+GUEST LT value=1.000000 pressed=1 cookie=1234
+GUEST trigger snapshot phase=2 LT=1.000000 RT=0.749992
+GUEST LT value=0.000000 pressed=0 cookie=1234
+GUEST trigger snapshot phase=3 LT=0.000000 RT=0.749992
+GUEST RT value=0.000000 pressed=0 cookie=1234
+GUEST trigger snapshot phase=4 LT=0.000000 RT=0.000000
+GUEST RightShoulder value=1.000000 pauses=0 cookie=1234
+GUEST pause edge=1 main=1 cookie=1234
+GUEST RightShoulder value=0.000000 pauses=1 cookie=1234
+GUEST pause edge=2 main=1 cookie=1234
+PomeHLE::frameworks::game_controller: GameController disconnected: 0x36479290
+PomeHLE::window: Warning: Controller disconnected: Virtual Controller
+PomeHLE::window: New controller connected: Virtual Controller. Left stick = device tilt. Right stick = touch input (press the stick or shoulder button to tap/hold).
+PomeHLE::frameworks::game_controller: GameController connected: 0x3647c240, extended=true
+[controller-smoke] sequence complete (injection only)
+PomeHLE::frameworks::game_controller: GameController disconnected: 0x3647c240
+GUEST coverage rightY=3 LT=3 RT=2 mixed=5 shoulder=2 pressed=2 pauses=2
+GUEST reconnect PASS: 2 connects, 2 disconnects
+GUEST PASS: enumeration values copied-block callbacks removal
+
+[unit]
+test frameworks::game_controller::tests::availability_follows_runtime_not_sdk ... ok
+test frameworks::game_controller::tests::opposite_dpad_buttons_cancel_and_release_is_neutral ... ok
+test frameworks::game_controller::tests::xbox_snapshot_uses_apple_axis_directions_and_independent_triggers ... ok
+test frameworks::uikit::ui_touch::tests::other_apps_keep_normal_outside_touch_coordinates ... ok
+test frameworks::uikit::ui_touch::tests::p2g_drag_stays_captured_in_letterbox_and_expanded_margins ... ok
+test frameworks::uikit::ui_touch::tests::p2g_drag_uses_selected_screen_bounds ... ok
+test options::controller_mapping_tests::extended_buttons_and_camera_region_parse ... ok
+test options::controller_mapping_tests::gamekit_room_modes_are_explicit_and_mutually_exclusive ... ok
+test options::controller_mapping_tests::gta_gestures_are_opt_in_and_camera_modes_are_exclusive ... ok
+test options::controller_mapping_tests::local_gamekit_is_explicit_and_never_enables_network_permission ... ok
+test options::controller_mapping_tests::network_trace_is_opt_in_and_independent_from_network_access ... ok
+test window::controller_input_tests::axes_have_bounded_endpoints_and_rescaled_deadzone ... ok
+test window::controller_input_tests::camera_swipe_caps_time_and_reseeds_without_backwards_move ... ok
+test window::controller_input_tests::camera_swipe_seeds_moves_continuously_and_releases ... ok
+test window::controller_input_tests::focus_loss_neutralizes_input_without_disconnect ... ok
+test window::controller_input_tests::resume_keeps_controller_releases_before_new_input ... ok
+test window::controller_input_tests::trigger_hysteresis_releases_without_repeated_edges ... ok
+test window::selected_screen_geometry_tests::expanded_scene_preserves_original_button_touch_positions ... ok
+test window::selected_screen_geometry_tests::legacy_mapping_and_physical_input_reach_same_tall_screen_points ... ok
+test window::selected_screen_geometry_tests::selected_portrait_size_drives_rotation_and_scale ... ok
+test window::selected_screen_geometry_tests::tall_viewport_uses_selected_aspect_instead_of_legacy_aspect ... ok
+test result: ok. 417 passed; 0 failed; 20 ignored; 0 measured; 0 filtered out; finished in 1.08s
+
+[android]
+    Finished `release` profile [optimized] target(s) in 1m 36s
+
+[gradle]
+    Finished `release` profile [optimized] target(s) in 2m 08s
+BUILD SUCCESSFUL in 2m 39s
+
+[APK SHA-256]
+ed8da6e2404b3abc4a81d1492771d21cd923600a0ad97a1481fe5fb6ed337987  test-builds/PomeHLE-GC01.apk
+6bf7fa85bab5f99f0080d0f6767b04915cc0011d5c08d077084461a4c5126da6  target/aarch64-linux-android/release/libPomeHLE.so

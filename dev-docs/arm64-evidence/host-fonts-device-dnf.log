@@ -1,0 +1,319 @@
+PomeHLE v1.4.0-21-gca1a279a — https://github.com/shawnw67/PomeHLE
+
+PomeHLE: Base path for PomeHLE files: /storage/emulated/0/Android/data/org.pomehle.android.hyperhlesync/files
+PomeHLE::paths: Warning: Couldn't create /storage/emulated/0/Android/data/org.pomehle.android.hyperhlesync/files/PomeHLE_apps/README.txt: Permission denied (os error 13)
+App bundle info:
+- Display name: DNF地下城与勇士
+- Version: 1.0.1
+- Identifier: com.punchboxstudios.dnfdixiachengyuyongshi
+- Internal name (canonical): Dunfight.app
+- Minimum OS version: 4.3
+- Required device capabilities: (not specified)
+- Device family: iPhone
+
+No options found for this app in PomeHLE_default_options.txt
+No options found for this app in /storage/emulated/0/Android/data/org.pomehle.android.hyperhlesync/files/PomeHLE_options.txt
+
+App Info.plist version fields: DTPlatformVersion=6.0, DTSDKName=iphoneos6.0, MinimumOSVersion=4.3
+Effective iOS version: 6.0 (profile 6.0, Darwin 13.0.0, Build 10A403, CF 793.00, NSFoundation 992.00, libc++=true)
+iOS version selection reason: Info.plist DTPlatformVersion="6.0"
+
+PomeHLE::environment: iPhone device family is chosen.
+PomeHLE::device_profiles: Device: iPhone 5 (iPhone5,1), 320x568 points, 640x1136 pixels.
+PomeHLE::window: Accelerometer detected: acc_s011_001.
+PomeHLE::android_media::imp: HostMedia: activity=ok sdk=31 rear=true front=true mic=true cameraPerm=false micPerm=false micRunning=false
+PomeHLE::android_media::imp: Native camera/microphone bridge ready
+PomeHLE::gles: Creating an OpenGL ES 1.1 context:
+PomeHLE::gles: Trying: Native OpenGL ES 1.1
+PomeHLE::gles: => Success!
+PomeHLE::gles::gles1_native: GLES1Native: GL_IMG_texture_compression_pvrtc NOT advertised by host driver (PVRTC textures will be software-decoded to RGBA before upload on this driver)
+PomeHLE::window: Driver info: OpenGL ES-CM 1.1 B280 / HUAWEI / Maleoon 920A
+PomeHLE::mach_o: Loading armv7 slice for "raki"
+PomeHLE::environment: Loaded system dylib "/usr/lib/libz.1.dylib" from "PomeHLE_dylibs/libz.1.dylib" (effective iOS 6.0)
+PomeHLE::mach_o: Loading armv7 slice for "libz.1.dylib"
+PomeHLE::environment: Loaded system dylib "/usr/lib/libsqlite3.dylib" from "PomeHLE_dylibs/libsqlite3.dylib" (effective iOS 6.0)
+PomeHLE::mach_o: Loading armv7 slice for "libsqlite3.dylib"
+PomeHLE::environment: Warning: app binary depends on unimplemented or missing dylib "/System/Library/Frameworks/CoreData.framework/CoreData"
+PomeHLE::environment: Warning: app binary depends on unimplemented or missing dylib "/System/Library/Frameworks/MobileCoreServices.framework/MobileCoreServices"
+PomeHLE::environment: Loaded system dylib "/usr/lib/libstdc++.6.dylib" from "PomeHLE_dylibs/libstdc++.6.0.9.dylib" (effective iOS 6.0)
+PomeHLE::mach_o: Loading armv7 slice for "libstdc++.6.dylib"
+PomeHLE::environment: Loaded system dylib "/usr/lib/libgcc_s.1.dylib" from "PomeHLE_dylibs/libgcc_s.1.dylib" (effective iOS 6.0)
+PomeHLE::mach_o: Loading armv7 slice for "libgcc_s.1.dylib"
+PomeHLE::mach_o: Adapted ARM32 return value of 10 bundled GNU C++ constructor/destructor symbols
+PomeHLE::dyld: Warning: unhandled external relocation "_MPMovieDurationAvailableNotification" in "raki" at 0x24dee4
+PomeHLE::dyld: Warning: unhandled external relocation "dyld_stub_binder" in "raki" at 0x24d5a4
+PomeHLE::dyld: Warning: unhandled external relocation "_OBJC_EHTYPE_id" in "raki" at 0x24dd40
+PomeHLE::dyld: Warning: unhandled external relocation "_kUTTagClassMIMEType" in "raki" at 0x24dccc
+PomeHLE::dyld: Warning: unhandled external relocation "_kUTTagClassFilenameExtension" in "raki" at 0x24dcc8
+PomeHLE::dyld: Warning: unhandled external relocation "_kCFStreamSSLCertificates" in "raki" at 0x24dcbc
+PomeHLE::dyld: Warning: unhandled non-lazy symbol "dyld_stub_binder" at 0x24d5a4 in "raki"
+PomeHLE::dyld: Warning: unhandled non-lazy symbol "_kCFStreamSSLCertificates" at 0x24dcbc in "raki"
+PomeHLE::dyld: Warning: unhandled non-lazy symbol "_kUTTagClassFilenameExtension" at 0x24dcc8 in "raki"
+PomeHLE::dyld: Warning: unhandled non-lazy symbol "_kUTTagClassMIMEType" at 0x24dccc in "raki"
+PomeHLE::dyld: Warning: unhandled non-lazy symbol "_OBJC_EHTYPE_id" at 0x24dd40 in "raki"
+PomeHLE::dyld: Warning: unhandled non-lazy symbol "_MPMovieDurationAvailableNotification" at 0x24dee4 in "raki"
+PomeHLE::dyld: Warning: unhandled external relocation "dyld_stub_binder" in "libstdc++.6.dylib" at 0x374d5024
+PomeHLE::dyld: Warning: unhandled external relocation "dyld_stub_binder" in "libgcc_s.1.dylib" at 0x30009000
+PomeHLE::objc::classes: Note: substituting fake class for FlurryAnalytics to improve compatibility
+PomeHLE::objc::classes: Note: substituting fake class for FlurryConnectionDelegate to improve compatibility
+PomeHLE::objc::classes: Note: substituting fake class for FlurryEvent to improve compatibility
+PomeHLE::objc::classes: Note: substituting fake class for FlurryFileCache to improve compatibility
+PomeHLE::objc::classes: Note: substituting fake class for FlurryHeartBeater to improve compatibility
+PomeHLE::objc::classes: Note: substituting fake class for FlurryHTTPEater to improve compatibility
+PomeHLE::objc::classes: Note: substituting fake class for FlurryHTTPResponse to improve compatibility
+PomeHLE::objc::classes: Note: substituting fake class for FlurryImageCache to improve compatibility
+PomeHLE::objc::classes: Note: substituting fake class for FlurryPageViewDelegate to improve compatibility
+PomeHLE::objc::classes: Note: substituting fake class for FlurryProtocolData to improve compatibility
+PomeHLE::objc::classes: Note: substituting fake class for FlurrySession to improve compatibility
+PomeHLE::objc::classes: Note: substituting fake class for FlurryUtil to improve compatibility
+PomeHLE::objc::classes: Note: substituting fake class for FlurryAutoIncrement to improve compatibility
+PomeHLE::objc::classes: Note: substituting fake class for AdMobConversionPing to improve compatibility
+PomeHLE::objc::classes: Note: substituting fake class for TapjoyConnect to improve compatibility
+PomeHLE::objc::classes: Note: substituting fake class for TapjoyConnectPublisher to improve compatibility
+CPU emulation begins now.
+PomeHLE::environment: Found sorted order ["libz.1.dylib", "libgcc_s.1.dylib", "libsqlite3.dylib", "libstdc++.6.dylib", "raki"]
+PomeHLE::frameworks::foundation::ns_locale: The app requested your preferred languages. ["zh-Hans"] will be reported based on your system language preferences.
+PomeHLE::frameworks::uikit::ui_nib: TODO: UIProxyObject replacement for IBFirstResponder, instance 0x3647b200 left unreplaced
+PomeHLE::gles: Creating an OpenGL ES 2.0 context:
+PomeHLE::gles: Trying: Native OpenGL ES 2.0
+PomeHLE::gles: => Success!
+PomeHLE::frameworks::opengles::eagl: Driver info: OpenGL ES 3.2 B280.3f37fc92d74703d88d68a8f69d2a4466366274c5 / HUAWEI / Maleoon 920A
+PomeHLE::frameworks::opengles::eagl: fix_texture_min_filter: ON (after every level-0 texture upload, GL_TEXTURE_MIN_FILTER will be forced to GL_LINEAR if the guest never set it). This avoids flat-black/white-textured geometry on strict drivers (Mali, Adreno) for iOS games that don't ship mipmaps. Disable with --no-fix-texture-min-filter if a game genuinely needs mipmap minification.
+PomeHLE::frameworks::uikit::ui_nib: TODO: UIProxyObject replacement for IBFirstResponder, instance 0x3647be30 left unreplaced
+PomeHLE::gles: Creating an OpenGL ES 2.0 context:
+PomeHLE::gles: Trying: Native OpenGL ES 2.0
+PomeHLE::gles: => Success!
+PomeHLE::frameworks::opengles::eagl: Driver info: OpenGL ES 3.2 B280.3f37fc92d74703d88d68a8f69d2a4466366274c5 / HUAWEI / Maleoon 920A
+PomeHLE::frameworks::opengles::gles_guest: First glViewport(0, 0, 320, 568) [this log will only be shown once]
+raki[0] MKStoreManager Init
+PomeHLE::frameworks::store_kit::sk_product: [(SKProductsRequest*)0x3647c1e0 start]: there's no App Store, answering with unavailable prices
+PomeHLE::frameworks::opengles::gles_guest: First glClearColor(1, 1, 1, 1) [this log will only be shown once]
+raki[0] Path /var/mobile/Applications/00000000-0000-0000-0000-000000000000/Dunfight.app/snd/s014.wav
+raki[0] Path /var/mobile/Applications/00000000-0000-0000-0000-000000000000/Dunfight.app/snd/s015.wav
+raki[0] Path /var/mobile/Applications/00000000-0000-0000-0000-000000000000/Dunfight.app/snd/s016.wav
+raki[0] Path /var/mobile/Applications/00000000-0000-0000-0000-000000000000/Dunfight.app/snd/s017.wav
+raki[0] Path /var/mobile/Applications/00000000-0000-0000-0000-000000000000/Dunfight.app/snd/s018.wav
+raki[0] Path /var/mobile/Applications/00000000-0000-0000-0000-000000000000/Dunfight.app/snd/s019.wav
+raki[0] Path /var/mobile/Applications/00000000-0000-0000-0000-000000000000/Dunfight.app/snd/s020.wav
+raki[0] Path /var/mobile/Applications/00000000-0000-0000-0000-000000000000/Dunfight.app/snd/s021.wav
+raki[0] Path /var/mobile/Applications/00000000-0000-0000-0000-000000000000/Dunfight.app/snd/s022.wav
+raki[0] Path /var/mobile/Applications/00000000-0000-0000-0000-000000000000/Dunfight.app/snd/s023.wav
+raki[0] Path /var/mobile/Applications/00000000-0000-0000-0000-000000000000/Dunfight.app/snd/s024.wav
+raki[0] Path /var/mobile/Applications/00000000-0000-0000-0000-000000000000/Dunfight.app/snd/s025.wav
+raki[0] Path /var/mobile/Applications/00000000-0000-0000-0000-000000000000/Dunfight.app/snd/s026.wav
+raki[0] Path /var/mobile/Applications/00000000-0000-0000-0000-000000000000/Dunfight.app/snd/s027.wav
+raki[0] Path /var/mobile/Applications/00000000-0000-0000-0000-000000000000/Dunfight.app/snd/s028.wav
+raki[0] Path /var/mobile/Applications/00000000-0000-0000-0000-000000000000/Dunfight.app/snd/s029.wav
+raki[0] Path /var/mobile/Applications/00000000-0000-0000-0000-000000000000/Dunfight.app/snd/s030.wav
+raki[0] Path /var/mobile/Applications/00000000-0000-0000-0000-000000000000/Dunfight.app/snd/s031.wav
+raki[0] Path /var/mobile/Applications/00000000-0000-0000-0000-000000000000/Dunfight.app/snd/s032.wav
+raki[0] Path /var/mobile/Applications/00000000-0000-0000-0000-000000000000/Dunfight.app/snd/s033.wav
+raki[0] Path /var/mobile/Applications/00000000-0000-0000-0000-000000000000/Dunfight.app/snd/s034.wav
+raki[0] Path /var/mobile/Applications/00000000-0000-0000-0000-000000000000/Dunfight.app/snd/s037.wav
+raki[0] Path /var/mobile/Applications/00000000-0000-0000-0000-000000000000/Dunfight.app/snd/s043.wav
+raki[0] Path /var/mobile/Applications/00000000-0000-0000-0000-000000000000/Dunfight.app/snd/s045.wav
+raki[0] Path /var/mobile/Applications/00000000-0000-0000-0000-000000000000/Dunfight.app/snd/s046.wav
+raki[0] Path /var/mobile/Applications/00000000-0000-0000-0000-000000000000/Dunfight.app/snd/s047.wav
+raki[0] Path /var/mobile/Applications/00000000-0000-0000-0000-000000000000/Dunfight.app/snd/s048.wav
+raki[0] Path /var/mobile/Applications/00000000-0000-0000-0000-000000000000/Dunfight.app/snd/s049.wav
+raki[0] Path /var/mobile/Applications/00000000-0000-0000-0000-000000000000/Dunfight.app/snd/s056.wav
+PomeHLE::frameworks::opengles::gles_guest: First glTexImage2D(512x256, internalformat=0x1907, format=0x1907, type=0x8363) (app uploading texture data) [this log will only be shown once]
+PomeHLE::frameworks::opengles::gles_guest: First fix_texture_min_filter override: forcing GL_TEXTURE_MIN_FILTER=GL_LINEAR after glTexImage2D(level=0) [this log will only be shown once]
+PomeHLE::frameworks::opengles::gles_guest: First glTexParameteri(target=0xde1, pname=0x2801, param=0x2601) [this log will only be shown once]
+PomeHLE::frameworks::opengles::gles_guest: First glDrawElements(mode=0x5, count=4, type=0x1403) (app submitting first indexed draw) [this log will only be shown once]
+PomeHLE::libc::posix_io: Warning: open("/var/mobile/Applications/00000000-0000-0000-0000-000000000000/Documents/dungeonname.bd", 0x0) failed with: DoesNotExist, returning -1
+PomeHLE::libc::posix_io: Warning: open("/var/mobile/Applications/00000000-0000-0000-0000-000000000000/Documents/strState.bd", 0x0) failed with: DoesNotExist, returning -1
+PomeHLE::libc::posix_io: Warning: open("/var/mobile/Applications/00000000-0000-0000-0000-000000000000/Documents/strStateAll.bd", 0x0) failed with: DoesNotExist, returning -1
+PomeHLE::libc::posix_io: Warning: open("/var/mobile/Applications/00000000-0000-0000-0000-000000000000/Documents/strInven.bd", 0x0) failed with: DoesNotExist, returning -1
+PomeHLE::libc::posix_io: Warning: open("/var/mobile/Applications/00000000-0000-0000-0000-000000000000/Documents/strSkill.bd", 0x0) failed with: DoesNotExist, returning -1
+PomeHLE::libc::posix_io: Warning: open("/var/mobile/Applications/00000000-0000-0000-0000-000000000000/Documents/strQuest.bd", 0x0) failed with: DoesNotExist, returning -1
+PomeHLE::libc::posix_io: Warning: open("/var/mobile/Applications/00000000-0000-0000-0000-000000000000/Documents/strSystem.bd", 0x0) failed with: DoesNotExist, returning -1
+PomeHLE::libc::posix_io: Warning: open("/var/mobile/Applications/00000000-0000-0000-0000-000000000000/Documents/strGiveMagic.bd", 0x0) failed with: DoesNotExist, returning -1
+PomeHLE::libc::posix_io: Warning: open("/var/mobile/Applications/00000000-0000-0000-0000-000000000000/Documents/strShopTitle.bd", 0x0) failed with: DoesNotExist, returning -1
+PomeHLE::libc::posix_io: Warning: open("/var/mobile/Applications/00000000-0000-0000-0000-000000000000/Documents/stGameUIBtnTxt.bd", 0x0) failed with: DoesNotExist, returning -1
+PomeHLE::libc::posix_io: Warning: open("/var/mobile/Applications/00000000-0000-0000-0000-000000000000/Documents/detailInfoAtb.bd", 0x0) failed with: DoesNotExist, returning -1
+PomeHLE::libc::posix_io: Warning: open("/var/mobile/Applications/00000000-0000-0000-0000-000000000000/Documents/strTitle.bd", 0x0) failed with: DoesNotExist, returning -1
+PomeHLE::libc::posix_io: Warning: open("/var/mobile/Applications/00000000-0000-0000-0000-000000000000/Documents/str_default.bd", 0x0) failed with: DoesNotExist, returning -1
+PomeHLE::libc::posix_io: Warning: open("/var/mobile/Applications/00000000-0000-0000-0000-000000000000/Documents/str_PopupText.bd", 0x0) failed with: DoesNotExist, returning -1
+PomeHLE::libc::posix_io: Warning: open("/var/mobile/Applications/00000000-0000-0000-0000-000000000000/Documents/str_itemRare.bd", 0x0) failed with: DoesNotExist, returning -1
+PomeHLE::libc::posix_io: Warning: open("/var/mobile/Applications/00000000-0000-0000-0000-000000000000/Documents/str_PopupInfoText.bd", 0x0) failed with: DoesNotExist, returning -1
+PomeHLE::libc::posix_io: Warning: open("/var/mobile/Applications/00000000-0000-0000-0000-000000000000/Documents/strText_login.bd", 0x0) failed with: DoesNotExist, returning -1
+PomeHLE::libc::posix_io: Warning: open("/var/mobile/Applications/00000000-0000-0000-0000-000000000000/Documents/sendBox_Item.bd", 0x0) failed with: DoesNotExist, returning -1
+PomeHLE::libc::posix_io: Warning: open("/var/mobile/Applications/00000000-0000-0000-0000-000000000000/Documents/getBox_Item.bd", 0x0) failed with: DoesNotExist, returning -1
+PomeHLE::libc::posix_io: Warning: open("/var/mobile/Applications/00000000-0000-0000-0000-000000000000/Documents/itemList.bd", 0x0) failed with: DoesNotExist, returning -1
+PomeHLE::libc::posix_io: Warning: open("/var/mobile/Applications/00000000-0000-0000-0000-000000000000/Documents/searchType.bd", 0x0) failed with: DoesNotExist, returning -1
+PomeHLE::libc::posix_io: Warning: open("/var/mobile/Applications/00000000-0000-0000-0000-000000000000/Documents/searchTypeSub.bd", 0x0) failed with: DoesNotExist, returning -1
+PomeHLE::libc::posix_io: Warning: open("/var/mobile/Applications/00000000-0000-0000-0000-000000000000/Documents/searchLV.bd", 0x0) failed with: DoesNotExist, returning -1
+PomeHLE::libc::posix_io: Warning: open("/var/mobile/Applications/00000000-0000-0000-0000-000000000000/Documents/searchRare.bd", 0x0) failed with: DoesNotExist, returning -1
+PomeHLE::libc::posix_io: Warning: open("/var/mobile/Applications/00000000-0000-0000-0000-000000000000/Documents/searchItemType.bd", 0x0) failed with: DoesNotExist, returning -1
+PomeHLE::libc::posix_io: Warning: open("/var/mobile/Applications/00000000-0000-0000-0000-000000000000/Documents/searchWep.bd", 0x0) failed with: DoesNotExist, returning -1
+PomeHLE::libc::posix_io: Warning: open("/var/mobile/Applications/00000000-0000-0000-0000-000000000000/Documents/searchDef.bd", 0x0) failed with: DoesNotExist, returning -1
+PomeHLE::libc::posix_io: Warning: open("/var/mobile/Applications/00000000-0000-0000-0000-000000000000/Documents/searchAcc.bd", 0x0) failed with: DoesNotExist, returning -1
+PomeHLE::libc::posix_io: Warning: open("/var/mobile/Applications/00000000-0000-0000-0000-000000000000/Documents/searchUpgrade.bd", 0x0) failed with: DoesNotExist, returning -1
+PomeHLE::libc::posix_io: Warning: open("/var/mobile/Applications/00000000-0000-0000-0000-000000000000/Documents/searchSort.bd", 0x0) failed with: DoesNotExist, returning -1
+PomeHLE::libc::posix_io: Warning: open("/var/mobile/Applications/00000000-0000-0000-0000-000000000000/Documents/gameOverText.bd", 0x0) failed with: DoesNotExist, returning -1
+PomeHLE::libc::posix_io: Warning: open("/var/mobile/Applications/00000000-0000-0000-0000-000000000000/Documents/skillName.bd", 0x0) failed with: DoesNotExist, returning -1
+PomeHLE::libc::posix_io: Warning: open("/var/mobile/Applications/00000000-0000-0000-0000-000000000000/Documents/option_table.bd", 0x0) failed with: DoesNotExist, returning -1
+PomeHLE::libc::posix_io: Warning: open("/var/mobile/Applications/00000000-0000-0000-0000-000000000000/Documents/equipTypeStr.bd", 0x0) failed with: DoesNotExist, returning -1
+PomeHLE::libc::posix_io: Warning: open("/var/mobile/Applications/00000000-0000-0000-0000-000000000000/Documents/itemTypeStr.bd", 0x0) failed with: DoesNotExist, returning -1
+PomeHLE::libc::posix_io: Warning: open("/var/mobile/Applications/00000000-0000-0000-0000-000000000000/Documents/itemInfoText.bd", 0x0) failed with: DoesNotExist, returning -1
+PomeHLE::libc::posix_io: Warning: open("/var/mobile/Applications/00000000-0000-0000-0000-000000000000/Documents/npcName.bd", 0x0) failed with: DoesNotExist, returning -1
+PomeHLE::libc::posix_io: Warning: open("/var/mobile/Applications/00000000-0000-0000-0000-000000000000/Documents/RandomUPC.bd", 0x0) failed with: DoesNotExist, returning -1
+PomeHLE::libc::posix_io: Warning: open("/var/mobile/Applications/00000000-0000-0000-0000-000000000000/Documents/skillComments.bd", 0x0) failed with: DoesNotExist, returning -1
+PomeHLE::libc::posix_io: Warning: open("/var/mobile/Applications/00000000-0000-0000-0000-000000000000/Documents/skillAtkAbility.bd", 0x0) failed with: DoesNotExist, returning -1
+PomeHLE::libc::posix_io: Warning: open("/var/mobile/Applications/00000000-0000-0000-0000-000000000000/Documents/onlineQuestStr.bd", 0x0) failed with: DoesNotExist, returning -1
+PomeHLE::libc::posix_io: Warning: open("/var/mobile/Applications/00000000-0000-0000-0000-000000000000/Documents/strGamePopupText.bd", 0x0) failed with: DoesNotExist, returning -1
+PomeHLE::libc::posix_io: Warning: open("/var/mobile/Applications/00000000-0000-0000-0000-000000000000/Documents/strGamePopupTitle.bd", 0x0) failed with: DoesNotExist, returning -1
+PomeHLE::libc::posix_io: Warning: open("/var/mobile/Applications/00000000-0000-0000-0000-000000000000/Documents/strGamePopupButton.bd", 0x0) failed with: DoesNotExist, returning -1
+PomeHLE::libc::posix_io: Warning: open("/var/mobile/Applications/00000000-0000-0000-0000-000000000000/Documents/strGameSubPopupText.bd", 0x0) failed with: DoesNotExist, returning -1
+PomeHLE::libc::posix_io: Warning: open("/var/mobile/Applications/00000000-0000-0000-0000-000000000000/Documents/strQuestInofText.bd", 0x0) failed with: DoesNotExist, returning -1
+PomeHLE::libc::posix_io: Warning: open("/var/mobile/Applications/00000000-0000-0000-0000-000000000000/Documents/strQuestObjectName.bd", 0x0) failed with: DoesNotExist, returning -1
+PomeHLE::libc::posix_io: Warning: open("/var/mobile/Applications/00000000-0000-0000-0000-000000000000/Documents/strEscortNpcName.bd", 0x0) failed with: DoesNotExist, returning -1
+PomeHLE::libc::posix_io: Warning: open("/var/mobile/Applications/00000000-0000-0000-0000-000000000000/Documents/strNpcMenuName.bd", 0x0) failed with: DoesNotExist, returning -1
+PomeHLE::libc::posix_io: Warning: open("/var/mobile/Applications/00000000-0000-0000-0000-000000000000/Documents/strSkillToolTipText.bd", 0x0) failed with: DoesNotExist, returning -1
+PomeHLE::libc::posix_io: Warning: open("/var/mobile/Applications/00000000-0000-0000-0000-000000000000/Documents/strMonsterType.bd", 0x0) failed with: DoesNotExist, returning -1
+PomeHLE::libc::posix_io: Warning: open("/var/mobile/Applications/00000000-0000-0000-0000-000000000000/Documents/strHeroJob.bd", 0x0) failed with: DoesNotExist, returning -1
+PomeHLE::libc::posix_io: Warning: open("/var/mobile/Applications/00000000-0000-0000-0000-000000000000/Documents/strHeroState.bd", 0x0) failed with: DoesNotExist, returning -1
+PomeHLE::libc::posix_io: Warning: open("/var/mobile/Applications/00000000-0000-0000-0000-000000000000/Documents/strItemDrop.bd", 0x0) failed with: DoesNotExist, returning -1
+PomeHLE::libc::posix_io: Warning: open("/var/mobile/Applications/00000000-0000-0000-0000-000000000000/Documents/strTutorialText.bd", 0x0) failed with: DoesNotExist, returning -1
+PomeHLE::libc::posix_io: Warning: open("/var/mobile/Applications/00000000-0000-0000-0000-000000000000/Documents/strHelp.bd", 0x0) failed with: DoesNotExist, returning -1
+PomeHLE::libc::posix_io: Warning: open("/var/mobile/Applications/00000000-0000-0000-0000-000000000000/Documents/strOption.bd", 0x0) failed with: DoesNotExist, returning -1
+PomeHLE::libc::posix_io: Warning: open("/var/mobile/Applications/00000000-0000-0000-0000-000000000000/Documents/strItemToolTipText.bd", 0x0) failed with: DoesNotExist, returning -1
+PomeHLE::libc::posix_io: Warning: open("/var/mobile/Applications/00000000-0000-0000-0000-000000000000/Documents/strCommunity.bd", 0x0) failed with: DoesNotExist, returning -1
+PomeHLE::libc::posix_io: Warning: open("/var/mobile/Applications/00000000-0000-0000-0000-000000000000/Documents/strCeraItemInfo.bd", 0x0) failed with: DoesNotExist, returning -1
+PomeHLE::libc::posix_io: Warning: open("/var/mobile/Applications/00000000-0000-0000-0000-000000000000/Documents/strNpcInfo.bd", 0x0) failed with: DoesNotExist, returning -1
+PomeHLE::libc::posix_io: Warning: open("/var/mobile/Applications/00000000-0000-0000-0000-000000000000/Documents/option.sav", 0x0) failed with: DoesNotExist, returning -1
+PomeHLE::libc::posix_io: Warning: open("/var/mobile/Applications/00000000-0000-0000-0000-000000000000/Documents/50096.act", 0x0) failed with: DoesNotExist, returning -1
+PomeHLE::libc::posix_io: Warning: open("/var/mobile/Applications/00000000-0000-0000-0000-000000000000/Documents/50096.fra", 0x0) failed with: DoesNotExist, returning -1
+PomeHLE::libc::posix_io: Warning: open("/var/mobile/Applications/00000000-0000-0000-0000-000000000000/Documents/50096.dat", 0x0) failed with: DoesNotExist, returning -1
+PomeHLE::libc::posix_io: Warning: open("/var/mobile/Applications/00000000-0000-0000-0000-000000000000/Documents/50036.dat", 0x0) failed with: DoesNotExist, returning -1
+PomeHLE::libc::posix_io: Warning: open("/var/mobile/Applications/00000000-0000-0000-0000-000000000000/Documents/50037.dat", 0x0) failed with: DoesNotExist, returning -1
+PomeHLE::libc::posix_io: Warning: open("/var/mobile/Applications/00000000-0000-0000-0000-000000000000/Documents/50043.dat", 0x0) failed with: DoesNotExist, returning -1
+PomeHLE::libc::posix_io: Warning: open("/var/mobile/Applications/00000000-0000-0000-0000-000000000000/Documents/50044.dat", 0x0) failed with: DoesNotExist, returning -1
+PomeHLE::libc::posix_io: Warning: open("/var/mobile/Applications/00000000-0000-0000-0000-000000000000/Documents/50060.dat", 0x0) failed with: DoesNotExist, returning -1
+PomeHLE::libc::posix_io: Warning: open("/var/mobile/Applications/00000000-0000-0000-0000-000000000000/Documents/50063.dat", 0x0) failed with: DoesNotExist, returning -1
+PomeHLE::libc::posix_io: Warning: open("/var/mobile/Applications/00000000-0000-0000-0000-000000000000/Documents/50088.dat", 0x0) failed with: DoesNotExist, returning -1
+PomeHLE::libc::posix_io: Warning: open("/var/mobile/Applications/00000000-0000-0000-0000-000000000000/Documents/50081.dat", 0x0) failed with: DoesNotExist, returning -1
+PomeHLE::libc::posix_io: Warning: open("/var/mobile/Applications/00000000-0000-0000-0000-000000000000/Documents/50002.dat", 0x0) failed with: DoesNotExist, returning -1
+PomeHLE::libc::posix_io: Warning: open("/var/mobile/Applications/00000000-0000-0000-0000-000000000000/Documents/50103.dat", 0x0) failed with: DoesNotExist, returning -1
+PomeHLE::libc::posix_io: Warning: open("/var/mobile/Applications/00000000-0000-0000-0000-000000000000/Documents/50088.fra", 0x0) failed with: DoesNotExist, returning -1
+PomeHLE::libc::posix_io: Warning: open("/var/mobile/Applications/00000000-0000-0000-0000-000000000000/Documents/50081.dat", 0x0) failed with: DoesNotExist, returning -1
+PomeHLE::libc::posix_io: Warning: open("/var/mobile/Applications/00000000-0000-0000-0000-000000000000/Documents/50036.fra", 0x0) failed with: DoesNotExist, returning -1
+PomeHLE::libc::posix_io: Warning: open("/var/mobile/Applications/00000000-0000-0000-0000-000000000000/Documents/50036.dat", 0x0) failed with: DoesNotExist, returning -1
+PomeHLE::libc::posix_io: Warning: open("/var/mobile/Applications/00000000-0000-0000-0000-000000000000/Documents/50037.fra", 0x0) failed with: DoesNotExist, returning -1
+PomeHLE::libc::posix_io: Warning: open("/var/mobile/Applications/00000000-0000-0000-0000-000000000000/Documents/50037.dat", 0x0) failed with: DoesNotExist, returning -1
+PomeHLE::libc::posix_io: Warning: open("/var/mobile/Applications/00000000-0000-0000-0000-000000000000/Documents/50080.fra", 0x0) failed with: DoesNotExist, returning -1
+PomeHLE::libc::posix_io: Warning: open("/var/mobile/Applications/00000000-0000-0000-0000-000000000000/Documents/50038.dat", 0x0) failed with: DoesNotExist, returning -1
+PomeHLE::libc::posix_io: Warning: open("/var/mobile/Applications/00000000-0000-0000-0000-000000000000/Documents/50081.fra", 0x0) failed with: DoesNotExist, returning -1
+PomeHLE::libc::posix_io: Warning: open("/var/mobile/Applications/00000000-0000-0000-0000-000000000000/Documents/50039.dat", 0x0) failed with: DoesNotExist, returning -1
+PomeHLE::libc::posix_io: Warning: open("/var/mobile/Applications/00000000-0000-0000-0000-000000000000/Documents/50082.fra", 0x0) failed with: DoesNotExist, returning -1
+PomeHLE::libc::posix_io: Warning: open("/var/mobile/Applications/00000000-0000-0000-0000-000000000000/Documents/50040.dat", 0x0) failed with: DoesNotExist, returning -1
+PomeHLE::libc::posix_io: Warning: open("/var/mobile/Applications/00000000-0000-0000-0000-000000000000/Documents/50083.fra", 0x0) failed with: DoesNotExist, returning -1
+PomeHLE::libc::posix_io: Warning: open("/var/mobile/Applications/00000000-0000-0000-0000-000000000000/Documents/50041.dat", 0x0) failed with: DoesNotExist, returning -1
+PomeHLE::libc::posix_io: Warning: open("/var/mobile/Applications/00000000-0000-0000-0000-000000000000/Documents/50084.fra", 0x0) failed with: DoesNotExist, returning -1
+PomeHLE::libc::posix_io: Warning: open("/var/mobile/Applications/00000000-0000-0000-0000-000000000000/Documents/50042.dat", 0x0) failed with: DoesNotExist, returning -1
+PomeHLE::libc::posix_io: Warning: open("/var/mobile/Applications/00000000-0000-0000-0000-000000000000/Documents/50056.act", 0x0) failed with: DoesNotExist, returning -1
+PomeHLE::libc::posix_io: Warning: open("/var/mobile/Applications/00000000-0000-0000-0000-000000000000/Documents/50056.fra", 0x0) failed with: DoesNotExist, returning -1
+PomeHLE::libc::posix_io: Warning: open("/var/mobile/Applications/00000000-0000-0000-0000-000000000000/Documents/50056.dat", 0x0) failed with: DoesNotExist, returning -1
+PomeHLE::libc::posix_io: Warning: open("/var/mobile/Applications/00000000-0000-0000-0000-000000000000/Documents/50080.dat", 0x0) failed with: DoesNotExist, returning -1
+PomeHLE::libc::posix_io: Warning: open("/var/mobile/Applications/00000000-0000-0000-0000-000000000000/Documents/50047.act", 0x0) failed with: DoesNotExist, returning -1
+PomeHLE::libc::posix_io: Warning: open("/var/mobile/Applications/00000000-0000-0000-0000-000000000000/Documents/50047.fra", 0x0) failed with: DoesNotExist, returning -1
+PomeHLE::libc::posix_io: Warning: open("/var/mobile/Applications/00000000-0000-0000-0000-000000000000/Documents/50047.dat", 0x0) failed with: DoesNotExist, returning -1
+PomeHLE::libc::posix_io: Warning: open("/var/mobile/Applications/00000000-0000-0000-0000-000000000000/Documents/50048.act", 0x0) failed with: DoesNotExist, returning -1
+PomeHLE::libc::posix_io: Warning: open("/var/mobile/Applications/00000000-0000-0000-0000-000000000000/Documents/50048.fra", 0x0) failed with: DoesNotExist, returning -1
+PomeHLE::libc::posix_io: Warning: open("/var/mobile/Applications/00000000-0000-0000-0000-000000000000/Documents/50048.dat", 0x0) failed with: DoesNotExist, returning -1
+PomeHLE::libc::posix_io: Warning: open("/var/mobile/Applications/00000000-0000-0000-0000-000000000000/Documents/50049.act", 0x0) failed with: DoesNotExist, returning -1
+PomeHLE::libc::posix_io: Warning: open("/var/mobile/Applications/00000000-0000-0000-0000-000000000000/Documents/50049.fra", 0x0) failed with: DoesNotExist, returning -1
+PomeHLE::libc::posix_io: Warning: open("/var/mobile/Applications/00000000-0000-0000-0000-000000000000/Documents/50049.dat", 0x0) failed with: DoesNotExist, returning -1
+PomeHLE::libc::posix_io: Warning: open("/var/mobile/Applications/00000000-0000-0000-0000-000000000000/Documents/font", 0x0) failed with: DoesNotExist, returning -1
+PomeHLE::libc::posix_io: Warning: open("/var/mobile/Applications/00000000-0000-0000-0000-000000000000/Documents/50098.fra", 0x0) failed with: DoesNotExist, returning -1
+PomeHLE::libc::posix_io: Warning: open("/var/mobile/Applications/00000000-0000-0000-0000-000000000000/Documents/50098.dat", 0x0) failed with: DoesNotExist, returning -1
+PomeHLE::libc::posix_io: Warning: open("/var/mobile/Applications/00000000-0000-0000-0000-000000000000/Documents/50112.fra", 0x0) failed with: DoesNotExist, returning -1
+PomeHLE::libc::posix_io: Warning: open("/var/mobile/Applications/00000000-0000-0000-0000-000000000000/Documents/50112.dat", 0x0) failed with: DoesNotExist, returning -1
+PomeHLE::libc::posix_io: Warning: open("/var/mobile/Applications/00000000-0000-0000-0000-000000000000/Documents/403.act", 0x0) failed with: DoesNotExist, returning -1
+PomeHLE::libc::posix_io: Warning: open("/var/mobile/Applications/00000000-0000-0000-0000-000000000000/Documents/403.fra", 0x0) failed with: DoesNotExist, returning -1
+PomeHLE::libc::posix_io: Warning: open("/var/mobile/Applications/00000000-0000-0000-0000-000000000000/Documents/325.dat", 0x0) failed with: DoesNotExist, returning -1
+PomeHLE::libc::posix_io: Warning: open("/var/mobile/Applications/00000000-0000-0000-0000-000000000000/Documents/20909.act", 0x0) failed with: DoesNotExist, returning -1
+PomeHLE::libc::posix_io: Warning: open("/var/mobile/Applications/00000000-0000-0000-0000-000000000000/Documents/20909.fra", 0x0) failed with: DoesNotExist, returning -1
+PomeHLE::libc::posix_io: Warning: open("/var/mobile/Applications/00000000-0000-0000-0000-000000000000/Documents/20909.dat", 0x0) failed with: DoesNotExist, returning -1
+PomeHLE::libc::posix_io: Warning: open("/var/mobile/Applications/00000000-0000-0000-0000-000000000000/Documents/20906.dat", 0x0) failed with: DoesNotExist, returning -1
+PomeHLE::libc::posix_io: Warning: open("/var/mobile/Applications/00000000-0000-0000-0000-000000000000/Documents/20929.dat", 0x0) failed with: DoesNotExist, returning -1
+PomeHLE::libc::posix_io: Warning: open("/var/mobile/Applications/00000000-0000-0000-0000-000000000000/Documents/10011.dat", 0x0) failed with: DoesNotExist, returning -1
+PomeHLE::objc::properties: TODO: Lock when atomic is set to true in objc_setProperty [this log will only be shown once]
+PomeHLE::frameworks::system_configuration::sc_network_reachability: TODO: SCNetworkReachabilitySetCallback(0x36529c50, GuestFunction(0x1ad511), 0xfffffac8) -> FALSE
+PomeHLE::frameworks::foundation::ns_locale: The app requested your current locale. ["CN"] will be reported based on your system region settings.
+PomeHLE::frameworks::foundation::ns_locale: The app requested your preferred languages. ["zh-Hans"] will be reported based on your system language preferences.
+PomeHLE::frameworks::libsqlite3: libsqlite3: sqlite3_open requested "/var/mobile/Applications/00000000-0000-0000-0000-000000000000/Documents/record.db" => "/storage/emulated/0/Android/data/org.pomehle.android.hyperhlesync/files/PomeHLE_sqlite/com.punchboxstudios.dnfdixiachengyuyongshi__var_mobile_Applications_00000000-0000-0000-0000-000000000000_Documents_record.db"
+PomeHLE::frameworks::libsqlite3: libsqlite3: sqlite3_prepare_v2: create table if not exists EventRecord(id INTEGER PRIMARY KEY AUTOINCREMENT,url varchar,postData varchar)
+PomeHLE::frameworks::libsqlite3: libsqlite3: sqlite3_open requested "/var/mobile/Applications/00000000-0000-0000-0000-000000000000/Documents/record.db" => "/storage/emulated/0/Android/data/org.pomehle.android.hyperhlesync/files/PomeHLE_sqlite/com.punchboxstudios.dnfdixiachengyuyongshi__var_mobile_Applications_00000000-0000-0000-0000-000000000000_Documents_record.db"
+PomeHLE::frameworks::libsqlite3: libsqlite3: sqlite3_prepare_v2: create table if not exists EventRecord(id INTEGER PRIMARY KEY AUTOINCREMENT,url varchar,postData varchar)
+PomeHLE::frameworks::libsqlite3: libsqlite3: sqlite3_prepare_v2: select count(id) from EventRecord
+PomeHLE::frameworks::libsqlite3: libsqlite3: sqlite3_open requested "/var/mobile/Applications/00000000-0000-0000-0000-000000000000/Documents/record.db" => "/storage/emulated/0/Android/data/org.pomehle.android.hyperhlesync/files/PomeHLE_sqlite/com.punchboxstudios.dnfdixiachengyuyongshi__var_mobile_Applications_00000000-0000-0000-0000-000000000000_Documents_record.db"
+PomeHLE::frameworks::libsqlite3: libsqlite3: sqlite3_prepare_v2: create table if not exists EventRecord(id INTEGER PRIMARY KEY AUTOINCREMENT,url varchar,postData varchar)
+PomeHLE::frameworks::libsqlite3: libsqlite3: sqlite3_prepare_v2: INSERT INTO EventRecord(url,postData) VALUES ('http://atm.punchbox.org/ses/?v=3&uid=PomeHLEdevice.......................
+PomeHLE::frameworks::system_configuration::sc_network_reachability: TODO: SCNetworkReachabilitySetCallback(0x3652c650, GuestFunction(0x1d047d), 0xfffffb4c) -> FALSE
+PomeHLE::frameworks::system_configuration::sc_network_reachability: TODO: SCNetworkReachabilityUnscheduleFromRunLoop(0x3651d4f0, 0x3647c2b0, 0x36474980) -> FALSE
+PomeHLE::objc::messages: Call to faked class "FlurryAnalytics" (0x274140) class method "startSession:". Behaving as if message was sent to nil.
+PomeHLE::frameworks::foundation::ns_persistent_store_coordinator: NSManagedObjectModel initWithContentsOfURL: stubbed -> empty model
+PomeHLE::frameworks::foundation::ns_persistent_store_coordinator: NSPersistentStoreCoordinator addPersistentStoreWithType:SQLite URL:0x365335d0 — stubbed
+PomeHLE::frameworks::foundation::ns_persistent_store_coordinator: NSEntityDescription entityForName: stubbed -> nil
+PomeHLE::frameworks::foundation::ns_persistent_store_coordinator: NSManagedObjectContext executeFetchRequest:error: stubbed -> empty array
+PomeHLE::frameworks::foundation::ns_persistent_store_coordinator: NSEntityDescription insertNewObjectForEntityForName: stubbed -> nil
+PomeHLE::frameworks::foundation::ns_persistent_store_coordinator: NSManagedObjectContext save: stubbed -> true
+PomeHLE::frameworks::foundation::ns_persistent_store_coordinator: NSEntityDescription entityForName: stubbed -> nil
+PomeHLE::frameworks::foundation::ns_persistent_store_coordinator: NSManagedObjectContext executeFetchRequest:error: stubbed -> empty array
+PomeHLE::objc::properties: TODO: Lock when atomic is set to true in objc_getProperty [this log will only be shown once]
+PomeHLE::frameworks::foundation::ns_persistent_store_coordinator: NSEntityDescription entityForName: stubbed -> nil
+PomeHLE::frameworks::foundation::ns_persistent_store_coordinator: NSManagedObjectContext executeFetchRequest:error: stubbed -> empty array
+PomeHLE::frameworks::system_configuration::sc_network_reachability: TODO: SCNetworkReachabilitySetCallback(0x36543f70, GuestFunction(0x1c43e1), 0xfffffb7c) -> FALSE
+PomeHLE::objc::messages: Call to faked class "AdMobConversionPing" (0x2750f4) class method "alloc". Behaving as if message was sent to nil.
+PomeHLE::frameworks::system_configuration::sc_network_reachability: TODO: SCNetworkReachabilityUnscheduleFromRunLoop(0x36543f70, 0x3647c2b0, 0x36474980) -> FALSE
+raki[0] Pruchaseable Objects Count - 6
+raki[0] Feature: com.punchboxstudios.dnfdixiachengyuyongshi.iap.Tier4, Cost: NaN, ID: com.punchboxstudios.dnfdixiachengyuyongshi.iap.Tier4
+raki[0] Feature: com.punchboxstudios.dnfdixiachengyuyongshi.iap.Tier1, Cost: NaN, ID: com.punchboxstudios.dnfdixiachengyuyongshi.iap.Tier1
+raki[0] Feature: com.punchboxstudios.dnfdixiachengyuyongshi.iap.Tier30, Cost: NaN, ID: com.punchboxstudios.dnfdixiachengyuyongshi.iap.Tier30
+raki[0] Feature: com.punchboxstudios.dnfdixiachengyuyongshi.iap1.Tier4, Cost: NaN, ID: com.punchboxstudios.dnfdixiachengyuyongshi.iap1.Tier4
+raki[0] Feature: com.punchboxstudios.dnfdixiachengyuyongshi.iap.Tier50, Cost: NaN, ID: com.punchboxstudios.dnfdixiachengyuyongshi.iap.Tier50
+raki[0] Feature: com.punchboxstudios.dnfdixiachengyuyongshi.iap.Tier10, Cost: NaN, ID: com.punchboxstudios.dnfdixiachengyuyongshi.iap.Tier10
+PomeHLE::frameworks::foundation::ns_url_connection: TODO: [NSURLConnection sendSynchronousRequest:0x36539510 ('http://a.admob.com/f0?isu=EEE13D63264454D5557CAA7930E6DD13&md5=1&app_id=559642711') response:0x3702dfd4 error:0x3702dfd0] -> nil
+raki[2] download Fail (null)
+raki[0] [result reason][[please check network]
+raki[0] [result requestCode][[5]
+raki[0] [result data][[(null)]
+raki[0] [result reason][[please check network]
+raki[0] [result requestCode][[0]
+raki[0] [result data][[(null)]
+raki[0] [result reason][[please check network]
+raki[0] [result requestCode][[5]
+raki[0] [result data][[(null)]
+raki[0] [result reason][[please check network]
+raki[0] [result requestCode][[0]
+raki[0] [result data][[(null)]
+PomeHLE::frameworks::uikit::ui_application: TODO: [(UIApplication*) 0x3647a750 setNetworkActivityIndicatorVisible:true]
+PomeHLE::frameworks::opengles::eagl: EAGL presenter: invalidated cached GL objects after EAGL context switch
+PomeHLE::frameworks::opengles::eagl: GLES2 presenter: copying from the guest's bound FBO to preserve Adreno tile contents
+PomeHLE::frameworks::opengles::eagl: GLES2 presenter: cached FBO and glCopyTexSubImage2D fast path
+raki[0] [result reason][[please check network]
+raki[0] [result requestCode][[5]
+raki[0] [result data][[(null)]
+raki[0] [result reason][[please check network]
+raki[0] [result requestCode][[0]
+raki[0] [result data][[(null)]
+PomeHLE::frameworks::foundation::ns_object: TODO: NSObject willChangeValueForKey: [this log will only be shown once]
+PomeHLE::frameworks::foundation::ns_object: TODO: NSObject didChangeValueForKey: [this log will only be shown once]
+PomeHLE::frameworks::foundation::ns_persistent_store_coordinator: NSManagedObjectContext save: stubbed -> true
+PomeHLE::frameworks::uikit::ui_application: TODO: [(UIApplication*) 0x3647a750 setNetworkActivityIndicatorVisible:false]
+PomeHLE::frameworks::libsqlite3: libsqlite3: sqlite3_open requested "/var/mobile/Applications/00000000-0000-0000-0000-000000000000/Documents/record.db" => "/storage/emulated/0/Android/data/org.pomehle.android.hyperhlesync/files/PomeHLE_sqlite/com.punchboxstudios.dnfdixiachengyuyongshi__var_mobile_Applications_00000000-0000-0000-0000-000000000000_Documents_record.db"
+PomeHLE::frameworks::libsqlite3: libsqlite3: sqlite3_prepare_v2: create table if not exists EventRecord(id INTEGER PRIMARY KEY AUTOINCREMENT,url varchar,postData varchar)
+PomeHLE::frameworks::libsqlite3: libsqlite3: sqlite3_prepare_v2: select id,url,postData from EventRecord where id <> 0
+PomeHLE::libc::posix_io: Warning: open("/var/mobile/Applications/00000000-0000-0000-0000-000000000000/Documents/50089.dat", 0x0) failed with: DoesNotExist, returning -1
+PomeHLE::libc::posix_io: Warning: open("/var/mobile/Applications/00000000-0000-0000-0000-000000000000/Documents/50090.dat", 0x0) failed with: DoesNotExist, returning -1
+PomeHLE::libc::posix_io: Warning: open("/var/mobile/Applications/00000000-0000-0000-0000-000000000000/Documents/50088.fra", 0x0) failed with: DoesNotExist, returning -1
+PomeHLE::libc::posix_io: Warning: open("/var/mobile/Applications/00000000-0000-0000-0000-000000000000/Documents/50109.dat", 0x0) failed with: DoesNotExist, returning -1
+raki[0] Sound Load snd/s001
+PomeHLE::audio: Could not decode audio file at path GuestPath("/var/mobile/Applications/00000000-0000-0000-0000-000000000000/Dunfight.app/snd/s001.wav"), likely an unimplemented file format.
+PomeHLE::frameworks::audio_toolbox::audio_file: Внимание: AudioFileOpenURL() для пути GuestPathBuf("/var/mobile/Applications/00000000-0000-0000-0000-000000000000/Dunfight.app/snd/s001.wav") завершился ошибкой: FileReadError. Подставляем Dummy AudioFile.
+PomeHLE::frameworks::audio_toolbox::audio_queue: [AQ-PROBE] NewOutput format_id='lpcm' flags=0xc channels=2 bits=16 bytes_per_frame=4 bytes_per_packet=4 frames_per_packet=1 sample_rate=44100
+PomeHLE::frameworks::libsqlite3: libsqlite3: sqlite3_open requested "/var/mobile/Applications/00000000-0000-0000-0000-000000000000/Documents/record.db" => "/storage/emulated/0/Android/data/org.pomehle.android.hyperhlesync/files/PomeHLE_sqlite/com.punchboxstudios.dnfdixiachengyuyongshi__var_mobile_Applications_00000000-0000-0000-0000-000000000000_Documents_record.db"
+PomeHLE::frameworks::libsqlite3: libsqlite3: sqlite3_prepare_v2: create table if not exists EventRecord(id INTEGER PRIMARY KEY AUTOINCREMENT,url varchar,postData varchar)
+PomeHLE::frameworks::libsqlite3: libsqlite3: sqlite3_prepare_v2: update EventRecord set url = 'http://atm.punchbox.org/ses/?v=3&uid=PomeHLEdevice..........................&ckid=NSData:0

@@ -1127,6 +1127,22 @@ impl Fs {
         Ok(result)
     }
 
+    /// PomeHLE ships no fonts: a font file the guest asks for by URL (see
+    /// `CTFontDescriptorCopyAttribute`) is the host's, and is served straight
+    /// from the host — but only if it is a font PomeHLE has actually loaded,
+    /// so nothing else on the host filesystem becomes reachable this way.
+    fn host_font_file(path: &GuestPath) -> Option<std::path::PathBuf> {
+        let guest_path = path.as_str();
+        if !guest_path.starts_with('/') {
+            return None;
+        }
+        if !crate::host_fonts::is_loaded_host_font(guest_path) {
+            return None;
+        }
+        let host_path = std::path::PathBuf::from(guest_path);
+        host_path.is_file().then_some(host_path)
+    }
+
     /// Like [std::fs::write] but for the guest filesystem.
     pub fn write<P: AsRef<GuestPath>>(&mut self, path: P, data: &[u8]) -> Result<(), FsError> {
         let mut options = GuestOpenOptions::new();
@@ -1141,6 +1157,12 @@ impl Fs {
     pub fn open<P: AsRef<GuestPath>>(&self, path: P) -> Result<GuestFile, ()> {
         // it would be nice to delegate to self.open_with_options, but
         // currently it wants a mutable reference to self
+        if self.lookup_node(path.as_ref()).is_none() {
+            if let Some(host_path) = Self::host_font_file(path.as_ref()) {
+                let host_file = handle_open_err(File::open(&host_path), &host_path);
+                return Ok(GuestFile::from_host_file(host_file));
+            }
+        }
         let node = self.lookup_node(path.as_ref()).ok_or(())?;
         match node {
             FsNode::File { location, .. } => match location {
@@ -1224,6 +1246,14 @@ impl Fs {
         assert!((!truncate && !create) || write || append);
 
         let path = path.as_ref();
+
+        // Host font files are read-only and live outside the guest tree.
+        if read && !write && !append && !create && !truncate && self.lookup_node(path).is_none() {
+            if let Some(host_path) = Self::host_font_file(path) {
+                let host_file = handle_open_err(File::open(&host_path), &host_path);
+                return Ok(GuestFile::from_host_file(host_file));
+            }
+        }
 
         let (parent_node, new_filename) =
             self.lookup_parent_node(path).ok_or(FsError::DoesNotExist)?;

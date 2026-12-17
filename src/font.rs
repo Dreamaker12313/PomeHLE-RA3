@@ -15,17 +15,34 @@
 
 use crate::frameworks::core_graphics::cg_affine_transform::CGAffineTransform;
 use crate::frameworks::core_graphics::{CGPoint, CGRect, CGSize};
-use crate::paths;
 use owned_ttf_parser::AsFaceRef;
 use rusttype::{vector, GlyphId, Point, Scale};
-use std::io::Read;
+
+/// Where a font's bytes live. Host fonts are leaked once per file (see
+/// [crate::host_fonts]) so that variation coordinates can be applied to the
+/// parsed face before it is shared; app-provided fonts own their bytes.
+#[derive(Clone)]
+enum RawData {
+    Owned(std::sync::Arc<Vec<u8>>),
+    Static(&'static [u8]),
+}
+impl RawData {
+    fn bytes(&self) -> &[u8] {
+        match self {
+            RawData::Owned(bytes) => bytes,
+            RawData::Static(bytes) => bytes,
+        }
+    }
+}
 
 #[derive(Clone)]
 pub struct Font {
     font: rusttype::Font<'static>,
     scale_factor: f32,
     /// Raw font file bytes, for TrueType table access.
-    raw_data: Option<std::sync::Arc<Vec<u8>>>,
+    raw_data: Option<RawData>,
+    /// Index of this face inside its file (non-zero for collections).
+    face_index: u32,
 }
 
 pub enum TextAlignment {
@@ -76,7 +93,7 @@ impl Font {
         let Some(data) = self.raw_data.as_ref() else {
             return Vec::new();
         };
-        parse_table_tags_from_raw(data)
+        parse_table_tags_from_raw(data.bytes(), self.face_index)
     }
 
     /// Look up a glyph by its PostScript name. Returns `None` if the 'post'
@@ -175,12 +192,9 @@ impl Font {
     /// Look up a glyph using the font's Unicode cmap for a full codepoint.
     /// Unlike `glyph_id_for_char`, this also supports supplementary-plane
     /// characters that cannot be represented by a single UTF-16 code unit.
+    #[allow(dead_code)]
     pub fn glyph_id_for_unicode(&self, c: char) -> GlyphId {
         self.font.glyph(c).id()
-    }
-
-    pub fn sans_regular_zh() -> Font {
-        Self::from_resource_file("NotoSansSC-Regular.otf")
     }
 
     fn scale(&self, font_size: f32) -> Scale {
@@ -195,35 +209,49 @@ impl Font {
         self.font.glyph(char::from_u32(c as u32).unwrap()).id()
     }
 
-    fn from_resource_file(filename: &str) -> Font {
-        let mut bytes = Vec::new();
-        let path = format!("{}/{}", paths::FONTS_DIR, filename);
-        if let Err(e) = paths::ResourceFile::open(&path)
-            .and_then(|mut f| f.get().read_to_end(&mut bytes).map_err(|e| e.to_string()))
-        {
-            panic!(
-                "Couldn't read bundled font file {path:?}: {e}. Perhaps the directory is missing?"
-            );
+    /// Build a font from a font file the *host* matched for us (see
+    /// [crate::host_fonts]). `bytes` must be `'static` (they are leaked once
+    /// per file), `index` selects the face inside a `.ttc`/`.otc`
+    /// collection, and `axes` are the variable-font coordinates the host
+    /// reported for the match.
+    pub fn from_host_bytes(
+        bytes: &'static [u8],
+        index: u32,
+        axes: &[(u32, f32)],
+    ) -> Result<Font, String> {
+        let mut face = owned_ttf_parser::Face::from_slice(bytes, index)
+            .map_err(|error| format!("{error:?}"))?;
+        for &(tag, value) in axes {
+            // An axis the font doesn't have (or a non-variable font) is not
+            // an error: the host told us what it matched, and we keep the
+            // font's default instance for axes we cannot apply.
+            if face
+                .set_variation(owned_ttf_parser::Tag(tag), value)
+                .is_none()
+            {
+                log_dbg!(
+                    "host font: axis {}={} not applied to face {index}",
+                    crate::host_fonts::tag_to_string(tag),
+                    value
+                );
+            }
         }
-
-        let raw_data = Some(std::sync::Arc::new(bytes.clone()));
-        let Some(font) = rusttype::Font::try_from_vec(bytes) else {
-            panic!("Couldn't parse bundled font file {path:?}. This probably means the file is corrupt. Try re-downloading it.");
-        };
-
-        Font {
-            font,
-            raw_data,
-            // TODO: Make this a lookup based on the actual font
-            // iPhone OS's interpretation of font size is slightly different,
-            // when substituting Helvetica with our Liberation font.
-            // This scale factor has been eyeball'd, it's not exact.
-            scale_factor: 1.125,
-        }
+        Ok(Font {
+            font: rusttype::Font::Ref(std::sync::Arc::new(face)),
+            scale_factor: 1.0,
+            raw_data: Some(RawData::Static(bytes)),
+            face_index: index,
+        })
     }
 
+    /// Build a font from bytes an *app* provided (a bundled font resource or
+    /// a `CGFont` created from a data provider). App fonts keep working
+    /// exactly as before and always take priority over host fonts.
     pub fn from_vec(bytes: Vec<u8>) -> Font {
-        let Some(font) = rusttype::Font::try_from_vec(bytes) else {
+        // The bytes are kept as well, so that table queries
+        // (`CGFontCopyTableTags` and friends) keep working for app fonts.
+        let raw_data = std::sync::Arc::new(bytes);
+        let Some(font) = rusttype::Font::try_from_vec(raw_data.as_ref().clone()) else {
             panic!("Couldn't parse font bytes.");
         };
 
@@ -231,7 +259,8 @@ impl Font {
             font,
             scale_factor: 1.0, // No scale factor
 
-            raw_data: None,
+            raw_data: Some(RawData::Owned(raw_data)),
+            face_index: 0,
         }
     }
 
@@ -246,60 +275,44 @@ impl Font {
         self
     }
 
-    pub fn mono_regular() -> Font {
-        Self::from_resource_file("LiberationMono-Regular.ttf")
-    }
-    pub fn mono_bold() -> Font {
-        Self::from_resource_file("LiberationMono-Bold.ttf")
-    }
-    pub fn mono_bold_italic() -> Font {
-        Self::from_resource_file("LiberationMono-BoldItalic.ttf")
-    }
-    pub fn mono_italic() -> Font {
-        Self::from_resource_file("LiberationMono-Italic.ttf")
-    }
-    pub fn sans_regular() -> Font {
-        Self::from_resource_file("LiberationSans-Regular.ttf")
-    }
-    pub fn sans_bold() -> Font {
-        Self::from_resource_file("LiberationSans-Bold.ttf")
-    }
-    pub fn sans_bold_italic() -> Font {
-        Self::from_resource_file("LiberationSans-BoldItalic.ttf")
-    }
-    pub fn sans_italic() -> Font {
-        Self::from_resource_file("LiberationSans-Italic.ttf")
-    }
-    pub fn serif_regular() -> Font {
-        Self::from_resource_file("LiberationSerif-Regular.ttf")
-    }
-    pub fn serif_bold() -> Font {
-        Self::from_resource_file("LiberationSerif-Bold.ttf")
-    }
-    pub fn serif_bold_italic() -> Font {
-        Self::from_resource_file("LiberationSerif-BoldItalic.ttf")
-    }
-    pub fn serif_italic() -> Font {
-        Self::from_resource_file("LiberationSerif-Italic.ttf")
-    }
-    pub fn sans_regular_ja() -> Font {
-        Self::from_resource_file("NotoSansJP-Regular.otf")
-    }
-    pub fn sans_bold_ja() -> Font {
-        Self::from_resource_file("NotoSansJP-Bold.otf")
-    }
-    /// Simplified Chinese, subset to the GB2312 characters.
-    pub fn sans_regular_sc() -> Font {
-        Self::from_resource_file("NotoSansSC-Regular.otf")
-    }
-    /// Simplified Chinese, subset to the GB2312 characters.
-    pub fn sans_bold_sc() -> Font {
-        Self::from_resource_file("NotoSansSC-Bold.otf")
-    }
-
     /// Whether the font has a glyph for a character.
     pub fn has_glyph(&self, c: char) -> bool {
         self.font.glyph(c).id().0 != 0
+    }
+
+    /// Whether the font can actually *draw* `c`: it has a glyph **with an
+    /// outline**. A cmap entry is not enough — some system fonts map
+    /// characters to glyphs whose outlines cannot be read at all, and drawing
+    /// those would silently produce nothing.
+    pub fn can_draw(&self, c: char) -> bool {
+        if c.is_whitespace() || c.is_control() {
+            // Nothing to draw, and such glyphs are legitimately empty.
+            return self.has_glyph(c) || c.is_whitespace() || c.is_control();
+        }
+        struct Counter(usize);
+        impl owned_ttf_parser::OutlineBuilder for Counter {
+            fn move_to(&mut self, _: f32, _: f32) {
+                self.0 += 1;
+            }
+            fn line_to(&mut self, _: f32, _: f32) {
+                self.0 += 1;
+            }
+            fn quad_to(&mut self, _: f32, _: f32, _: f32, _: f32) {
+                self.0 += 1;
+            }
+            fn curve_to(&mut self, _: f32, _: f32, _: f32, _: f32, _: f32, _: f32) {
+                self.0 += 1;
+            }
+            fn close(&mut self) {}
+        }
+
+        let face = self.as_face_ref();
+        let Some(glyph) = face.glyph_index(c) else {
+            return false;
+        };
+        let mut counter = Counter(0);
+        face.outline_glyph(glyph, &mut counter);
+        counter.0 > 0
     }
 
     pub fn units_per_em(&self) -> u16 {
@@ -333,7 +346,8 @@ impl Font {
     fn as_face_ref(&self) -> &owned_ttf_parser::Face<'_> {
         match &self.font {
             rusttype::Font::Owned(f) => f.as_face_ref(),
-            _ => unreachable!(),
+            // Host fonts are built from a leaked, variation-adjusted face.
+            rusttype::Font::Ref(f) => f,
         }
     }
 
@@ -409,119 +423,12 @@ impl Font {
         text: &'a str,
         wrap: Option<(f32, WrapMode)>,
     ) -> Vec<(f32, &'a str)> {
-        let mut lines = Vec::new();
-
-        for line in text.lines() {
-            let Some((wrap_width, wrap_mode)) = wrap else {
-                lines.push((self.calculate_line_width(font_size, line), line));
-                continue;
-            };
-
-            let unwrapped_line = line;
-
-            // Find points at which the line could be wrapped
-            let mut wrap_points = Vec::new();
-            match wrap_mode {
-                WrapMode::Word => {
-                    let mut word_start = 0;
-
-                    while let Some(i) = line[word_start..].find(|c: char| c.is_whitespace()) {
-                        let word_end = word_start + i;
-                        // Include any additional whitespace in the word,
-                        // so that the next word begins with non-whitespace.
-                        let Some(i) = line[word_end..].find(|c: char| !c.is_whitespace()) else {
-                            break;
-                        };
-                        wrap_points.push(word_end + i);
-                        word_start = word_end + i;
-                    }
-                }
-                WrapMode::Char => {
-                    let mut char_end = 1;
-                    while char_end < line.len() {
-                        if line.is_char_boundary(char_end) {
-                            wrap_points.push(char_end);
-                        }
-                        char_end += 1;
-                    }
-                }
-            };
-            wrap_points.push(line.len());
-
-            let mut next_wrap_point_idx = 0;
-            let mut line_start = 0;
-
-            fn trim_wrapped_line(wrap_mode: WrapMode, line: &str) -> &str {
-                // Spaces before a word wrap point are ignored for
-                // wrapping purposes.
-                if wrap_mode == WrapMode::Word {
-                    line.trim_end()
-                } else {
-                    line
-                }
-            }
-
-            while next_wrap_point_idx < wrap_points.len() {
-                // Find optimal line wrapping by binary search.
-                // `binary_search_by` returns Err when there's no exactly
-                // matching line length, which is usually going to be the case.
-                let wrap_search_result =
-                    wrap_points[next_wrap_point_idx..].binary_search_by(|&wrap_point| {
-                        let line = &line[line_start..wrap_point];
-                        let line_width = self
-                            .calculate_line_width(font_size, trim_wrapped_line(wrap_mode, line));
-                        line_width.partial_cmp(&wrap_width).unwrap()
-                    });
-                let wrap_point_idx = match wrap_search_result {
-                    Ok(i) => next_wrap_point_idx + i,
-                    Err(i @ 1..) => next_wrap_point_idx + (i - 1),
-                    _ => {
-                        // The span between the current wrap point and the next
-                        // wrap point is wider than the wrap width. In practice,
-                        // this means a word too big to fit on-screen.
-                        if matches!(wrap_mode, WrapMode::Word) {
-                            // Try to break the word.
-                            let word_end = wrap_points[next_wrap_point_idx];
-                            let word = &line[line_start..word_end];
-                            let broken_words = self.break_lines(
-                                font_size,
-                                word,
-                                Some((wrap_width, WrapMode::Char)),
-                            );
-                            lines.extend(broken_words);
-                            next_wrap_point_idx += 1;
-                            line_start = word_end;
-                            continue;
-                        }
-                        // It can't be helped: truncate.
-                        next_wrap_point_idx
-                    }
-                };
-                let line_end = wrap_points[wrap_point_idx];
-                let line = &line[line_start..line_end];
-
-                let trimmed_line = if line_end != unwrapped_line.len() {
-                    // Whitespace at the end of a line must only be ignored if
-                    // that line break came from word wrapping.
-                    trim_wrapped_line(wrap_mode, line)
-                } else {
-                    line
-                };
-
-                lines.push((
-                    self.calculate_line_width(font_size, trimmed_line),
-                    trimmed_line,
-                ));
-
-                next_wrap_point_idx = wrap_point_idx + 1;
-                line_start = line_end;
-            }
-        }
-
-        lines
+        let width_of = |line: &str| self.calculate_line_width(font_size, line);
+        break_lines_with(&width_of, text, wrap)
     }
 
     /// Calculate the on-screen width and height of text with a given font size.
+    #[allow(dead_code)]
     pub fn calculate_text_size(
         &self,
         font_size: f32,
@@ -573,54 +480,75 @@ impl Font {
                 TextAlignment::Center => -line_width / 2.0,
                 TextAlignment::Right => -line_width,
             };
-            for glyph in self.font.layout(
+            self.draw_line(
+                (font_size, raster_scale),
                 line_text,
-                self.scale(font_size * raster_scale),
-                Point {
-                    x: (origin.0 + line_x_offset) * raster_scale,
-                    y: baseline * raster_scale,
-                },
-            ) {
-                let Some(glyph_bounds) = glyph.pixel_bounding_box() else {
-                    continue;
-                };
-
-                // TODO: Refactor this method to support y clipping too.
-                // It's not mandatory since the caller can do it, but it would
-                // be more efficient.
-                if let Some((wrap_width, _)) = wrap {
-                    if glyph_bounds.min.x as f32 > (origin.0 + wrap_width) * raster_scale {
-                        // Avoid wasting effort on glyphs that are entirely
-                        // clipped. Partial clipping is the responsibility of
-                        // the draw_glyph implementation.
-                        continue;
-                    }
-                }
-
-                let glyph_bitmap_bounds = (
-                    glyph_bounds.width() as usize,
-                    glyph_bounds.height() as usize,
-                );
-                glyph_bitmap.clear();
-                glyph_bitmap.resize(glyph_bitmap_bounds.0 * glyph_bitmap_bounds.1, 0.0);
-
-                glyph.draw(|x, y, coverage| {
-                    glyph_bitmap[y as usize * glyph_bitmap_bounds.0 + x as usize] = coverage;
-                });
-
-                let raster_glyph = RasterGlyph {
-                    origin: (
-                        glyph_bounds.min.x as f32 / raster_scale,
-                        glyph_bounds.min.y as f32 / raster_scale,
-                    ),
-                    dimensions: (glyph_bitmap_bounds.0 as i32, glyph_bitmap_bounds.1 as i32),
-                    pixels: &glyph_bitmap,
-                    pixels_per_point: raster_scale,
-                };
-
-                draw_glyph(raster_glyph);
-            }
+                (origin.0 + line_x_offset, baseline),
+                wrap.map(|(wrap_width, _)| (origin.0, wrap_width)),
+                &mut glyph_bitmap,
+                &mut draw_glyph,
+            );
             baseline += line_height + line_gap;
+        }
+    }
+
+    /// Draw a single (already wrapped) line of text with this font.
+    /// `line_origin` is the pen x in points and the baseline y in points.
+    fn draw_line<F: FnMut(RasterGlyph)>(
+        &self,
+        (font_size, raster_scale): (f32, f32),
+        line_text: &str,
+        line_origin: (f32, f32),
+        wrap_clip: Option<(f32, f32)>,
+        glyph_bitmap: &mut Vec<f32>,
+        mut draw_glyph: F,
+    ) {
+        for glyph in self.font.layout(
+            line_text,
+            self.scale(font_size * raster_scale),
+            Point {
+                x: line_origin.0 * raster_scale,
+                y: line_origin.1 * raster_scale,
+            },
+        ) {
+            let Some(glyph_bounds) = glyph.pixel_bounding_box() else {
+                continue;
+            };
+
+            // TODO: Refactor this method to support y clipping too.
+            // It's not mandatory since the caller can do it, but it would
+            // be more efficient.
+            if let Some((origin_x, wrap_width)) = wrap_clip {
+                if glyph_bounds.min.x as f32 > (origin_x + wrap_width) * raster_scale {
+                    // Avoid wasting effort on glyphs that are entirely
+                    // clipped. Partial clipping is the responsibility of
+                    // the draw_glyph implementation.
+                    continue;
+                }
+            }
+
+            let glyph_bitmap_bounds = (
+                glyph_bounds.width() as usize,
+                glyph_bounds.height() as usize,
+            );
+            glyph_bitmap.clear();
+            glyph_bitmap.resize(glyph_bitmap_bounds.0 * glyph_bitmap_bounds.1, 0.0);
+
+            glyph.draw(|x, y, coverage| {
+                glyph_bitmap[y as usize * glyph_bitmap_bounds.0 + x as usize] = coverage;
+            });
+
+            let raster_glyph = RasterGlyph {
+                origin: (
+                    glyph_bounds.min.x as f32 / raster_scale,
+                    glyph_bounds.min.y as f32 / raster_scale,
+                ),
+                dimensions: (glyph_bitmap_bounds.0 as i32, glyph_bitmap_bounds.1 as i32),
+                pixels: glyph_bitmap.as_slice(),
+                pixels_per_point: raster_scale,
+            };
+
+            draw_glyph(raster_glyph);
         }
     }
 
@@ -781,35 +709,326 @@ impl Font {
     }
 }
 
-/// Whether all characters of `text` can probably be displayed with the
-/// bundled fonts: Latin (and other scripts in the Liberation fonts) and CJK
-/// (Noto Sans JP/SC), but e.g. not Hangul.
-pub fn bundled_fonts_can_display(text: &str) -> bool {
-    text.chars().all(|c| {
-        let c = c as u32;
-        c < 0x2000 // Latin, Greek, Cyrillic etc.
-            || (0x2000..=0x206F).contains(&c) // general punctuation
-            || (0x3000..=0x30FF).contains(&c) // CJK punctuation, kana
-            || (0x3400..=0x4DBF).contains(&c) // CJK extension A
-            || (0x4E00..=0x9FFF).contains(&c) // CJK unified ideographs
-            || (0xFF00..=0xFFEF).contains(&c) // full-width forms
-    })
+/// Shared line-breaking algorithm. `width_of` measures a (sub)line; both
+/// [Font::break_lines] and [FontPlan::break_lines] use it, so wrapping
+/// behaves identically whether one font or several are involved.
+fn break_lines_with<'a>(
+    width_of: &dyn Fn(&str) -> f32,
+    text: &'a str,
+    wrap: Option<(f32, WrapMode)>,
+) -> Vec<(f32, &'a str)> {
+    let mut lines = Vec::new();
+
+    for line in text.lines() {
+        let Some((wrap_width, wrap_mode)) = wrap else {
+            lines.push((width_of(line), line));
+            continue;
+        };
+
+        let unwrapped_line = line;
+
+        // Find points at which the line could be wrapped
+        let mut wrap_points = Vec::new();
+        match wrap_mode {
+            WrapMode::Word => {
+                let mut word_start = 0;
+
+                while let Some(i) = line[word_start..].find(|c: char| c.is_whitespace()) {
+                    let word_end = word_start + i;
+                    // Include any additional whitespace in the word,
+                    // so that the next word begins with non-whitespace.
+                    let Some(i) = line[word_end..].find(|c: char| !c.is_whitespace()) else {
+                        break;
+                    };
+                    wrap_points.push(word_end + i);
+                    word_start = word_end + i;
+                }
+            }
+            WrapMode::Char => {
+                let mut char_end = 1;
+                while char_end < line.len() {
+                    if line.is_char_boundary(char_end) {
+                        wrap_points.push(char_end);
+                    }
+                    char_end += 1;
+                }
+            }
+        };
+        wrap_points.push(line.len());
+
+        let mut next_wrap_point_idx = 0;
+        let mut line_start = 0;
+
+        fn trim_wrapped_line(wrap_mode: WrapMode, line: &str) -> &str {
+            // Spaces before a word wrap point are ignored for
+            // wrapping purposes.
+            if wrap_mode == WrapMode::Word {
+                line.trim_end()
+            } else {
+                line
+            }
+        }
+
+        while next_wrap_point_idx < wrap_points.len() {
+            // Find optimal line wrapping by binary search.
+            // `binary_search_by` returns Err when there's no exactly
+            // matching line length, which is usually going to be the case.
+            let wrap_search_result =
+                wrap_points[next_wrap_point_idx..].binary_search_by(|&wrap_point| {
+                    let line = &line[line_start..wrap_point];
+                    let line_width = width_of(trim_wrapped_line(wrap_mode, line));
+                    line_width.partial_cmp(&wrap_width).unwrap()
+                });
+            let wrap_point_idx = match wrap_search_result {
+                Ok(i) => next_wrap_point_idx + i,
+                Err(i @ 1..) => next_wrap_point_idx + (i - 1),
+                _ => {
+                    // The span between the current wrap point and the next
+                    // wrap point is wider than the wrap width. In practice,
+                    // this means a word too big to fit on-screen.
+                    if matches!(wrap_mode, WrapMode::Word) {
+                        // Try to break the word.
+                        let word_end = wrap_points[next_wrap_point_idx];
+                        let word = &line[line_start..word_end];
+                        let broken_words =
+                            break_lines_with(width_of, word, Some((wrap_width, WrapMode::Char)));
+                        lines.extend(broken_words);
+                        next_wrap_point_idx += 1;
+                        line_start = word_end;
+                        continue;
+                    }
+                    // It can't be helped: truncate.
+                    next_wrap_point_idx
+                }
+            };
+            let line_end = wrap_points[wrap_point_idx];
+            let line = &line[line_start..line_end];
+
+            let trimmed_line = if line_end != unwrapped_line.len() {
+                // Whitespace at the end of a line must only be ignored if
+                // that line break came from word wrapping.
+                trim_wrapped_line(wrap_mode, line)
+            } else {
+                line
+            };
+
+            lines.push((width_of(trimmed_line), trimmed_line));
+
+            next_wrap_point_idx = wrap_point_idx + 1;
+            line_start = line_end;
+        }
+    }
+
+    lines
+}
+
+/// An ordered stack of fonts used to draw one piece of text.
+///
+/// The stack is resolved once (from the app's own font plus whatever the
+/// host matched for the text), and *every* stage of the text pipeline — glyph
+/// lookup, advances, line breaking and drawing — resolves characters through
+/// the same stack. That is what keeps measuring and drawing consistent when a
+/// line mixes several host fonts.
+#[derive(Clone)]
+pub struct FontPlan {
+    stack: Vec<Font>,
+}
+
+#[allow(dead_code)]
+impl FontPlan {
+    /// A plan that only uses one font (an app font, or a host font that
+    /// covers everything).
+    pub fn single(font: Font) -> FontPlan {
+        FontPlan { stack: vec![font] }
+    }
+
+    /// A plan over an ordered stack of fonts; the first one is the primary
+    /// face and the rest are fallbacks, in preference order.
+    pub fn new(stack: Vec<Font>) -> FontPlan {
+        assert!(!stack.is_empty(), "a font plan needs at least one font");
+        FontPlan { stack }
+    }
+
+    pub fn is_single(&self) -> bool {
+        self.stack.len() == 1
+    }
+
+    /// The primary face: the one that provides metrics and the default
+    /// glyphs.
+    pub fn primary(&self) -> &Font {
+        &self.stack[0]
+    }
+
+    pub fn fonts(&self) -> &[Font] {
+        &self.stack
+    }
+
+    /// The font that should draw `c`: the first one in the stack that has a
+    /// glyph for it, or the primary face (which then draws `.notdef`, the
+    /// normal missing-glyph behaviour).
+    pub fn font_for_char(&self, c: char) -> &Font {
+        if c.is_control() {
+            return &self.stack[0];
+        }
+        for font in &self.stack {
+            if font.has_glyph(c) {
+                return font;
+            }
+        }
+        &self.stack[0]
+    }
+
+    /// Split `text` into consecutive runs that share a font.
+    fn split_runs<'a>(&'a self, text: &'a str) -> Vec<(&'a str, &'a Font)> {
+        let mut runs: Vec<(&'a str, &'a Font)> = Vec::new();
+        let mut start = 0usize;
+        let mut current: Option<&'a Font> = None;
+        for (index, c) in text.char_indices() {
+            let font = self.font_for_char(c);
+            match current {
+                Some(existing) if std::ptr::eq(existing, font) => {}
+                _ => {
+                    if let Some(existing) = current {
+                        runs.push((&text[start..index], existing));
+                    }
+                    current = Some(font);
+                    start = index;
+                }
+            }
+        }
+        if let Some(existing) = current {
+            runs.push((&text[start..], existing));
+        }
+        runs
+    }
+
+    /// (ascent, line height, line gap) across the stack. With a single font
+    /// this is exactly that font's metrics.
+    fn metrics(&self, font_size: f32) -> (f32, f32, f32) {
+        let mut ascent = f32::MIN;
+        let mut line_height = f32::MIN;
+        let mut line_gap = 0.0f32;
+        for font in &self.stack {
+            let v_metrics = font.v_metrics_scaled(font_size);
+            ascent = ascent.max(v_metrics.ascent);
+            line_height = line_height.max(v_metrics.ascent - v_metrics.descent);
+            line_gap = line_gap.max(v_metrics.line_gap);
+        }
+        (ascent, line_height, line_gap)
+    }
+
+    /// Width of a single line, summed over the runs it is drawn with.
+    fn calculate_line_width(&self, font_size: f32, line: &str) -> f32 {
+        if self.is_single() {
+            return self.stack[0].calculate_line_width(font_size, line);
+        }
+        self.split_runs(line)
+            .iter()
+            .map(|(slice, font)| font.calculate_line_width(font_size, slice))
+            .sum()
+    }
+
+    pub fn break_lines<'a>(
+        &self,
+        font_size: f32,
+        text: &'a str,
+        wrap: Option<(f32, WrapMode)>,
+    ) -> Vec<(f32, &'a str)> {
+        let width_of = |line: &str| self.calculate_line_width(font_size, line);
+        break_lines_with(&width_of, text, wrap)
+    }
+
+    pub fn calculate_text_size(
+        &self,
+        font_size: f32,
+        text: &str,
+        wrap: Option<(f32, WrapMode)>,
+    ) -> (f32, f32) {
+        let lines = self.break_lines(font_size, text, wrap);
+        let width = lines
+            .iter()
+            .fold(0f32, |widest, &(line_width, _line)| widest.max(line_width));
+        let (_ascent, line_height, line_gap) = self.metrics(font_size);
+        let height =
+            line_height * (lines.len() as f32) + line_gap * (lines.len().saturating_sub(1) as f32);
+        (width, height)
+    }
+
+    pub fn draw<F: FnMut(RasterGlyph)>(
+        &self,
+        (font_size, raster_scale): (f32, f32),
+        text: &str,
+        origin: (f32, f32),
+        wrap: Option<(f32, WrapMode)>,
+        alignment: TextAlignment,
+        mut draw_glyph: F,
+    ) {
+        if self.is_single() {
+            return self.stack[0].draw(
+                (font_size, raster_scale),
+                text,
+                origin,
+                wrap,
+                alignment,
+                draw_glyph,
+            );
+        }
+        let lines = self.break_lines(font_size, text, wrap);
+        let (ascent, line_height, line_gap) = self.metrics(font_size);
+        let mut baseline = origin.1 + ascent;
+        let mut glyph_bitmap: Vec<f32> = Vec::new();
+
+        for (line_width, line_text) in lines {
+            let line_x_offset = match alignment {
+                TextAlignment::Left => 0.0,
+                TextAlignment::Center => -line_width / 2.0,
+                TextAlignment::Right => -line_width,
+            };
+            let mut x = origin.0 + line_x_offset;
+            for (slice, font) in self.split_runs(line_text) {
+                font.draw_line(
+                    (font_size, raster_scale),
+                    slice,
+                    (x, baseline),
+                    wrap.map(|(wrap_width, _)| (origin.0, wrap_width)),
+                    &mut glyph_bitmap,
+                    &mut draw_glyph,
+                );
+                x += font.calculate_line_width(font_size, slice);
+            }
+            baseline += line_height + line_gap;
+        }
+    }
+}
+
+/// Whether the host fonts can probably display all of `text`. Used to skip
+/// names the app picker could not render (e.g. a script no installed font
+/// covers). This asks the host; PomeHLE ships no fonts of its own.
+pub fn host_fonts_can_display(text: &str) -> bool {
+    crate::host_fonts::can_display(text, &[])
 }
 
 /// Parse the table directory from raw font file bytes and return all table
 /// tags.
-fn parse_table_tags_from_raw(data: &[u8]) -> Vec<u32> {
+fn parse_table_tags_from_raw(data: &[u8], face_index: u32) -> Vec<u32> {
     if data.len() < 12 {
         return Vec::new();
     }
 
-    // Check for TTC (TrueType Collection) — we only handle the first font.
+    // Check for TTC (TrueType Collection) — pick the requested face.
     let offset_to_dir = if &data[0..4] == b"ttcf" {
-        if data.len() < 16 {
+        let count = u32::from_be_bytes([data[8], data[9], data[10], data[11]]) as usize;
+        let face_index = (face_index as usize).min(count.saturating_sub(1));
+        let entry = 12 + face_index * 4;
+        if data.len() < entry + 4 {
             return Vec::new();
         }
-        // offsetTable[0] is at byte 12 in TTC header
-        u32::from_be_bytes([data[12], data[13], data[14], data[15]]) as usize
+        u32::from_be_bytes([
+            data[entry],
+            data[entry + 1],
+            data[entry + 2],
+            data[entry + 3],
+        ]) as usize
     } else {
         0
     };

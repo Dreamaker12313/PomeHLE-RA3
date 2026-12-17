@@ -56,3 +56,8 @@ touchHLE_quick_options.txt
 
 # ARM64 prototype test app build output
 /tests/arm64_app/build/
+
+# ARM64 test app build outputs
+/tests/arm64_cpp_guard_app/build/
+/tests/arm64_cpp_string_app/build/
+/tests/arm64_framework_app/build/

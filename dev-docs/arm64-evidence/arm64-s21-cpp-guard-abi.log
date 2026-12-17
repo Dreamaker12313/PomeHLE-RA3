@@ -1,0 +1,53 @@
+warning: PomeHLE_version@0.3.0: Cargo.toml version (v0.3.0) is not a prefix of `git describe` version (v1.4.0-21-gca1a279a)!
+warning: unreachable statement
+    --> src/arm64_session.rs:7052:9
+     |
+7051 |         return;
+     |         ------ any code following this expression is unreachable
+7052 |         println!("trace timer: {:?}", session.last_timer_fire());
+     |         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ unreachable statement
+     |
+     = note: `#[warn(unreachable_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: variable does not need to be mutable
+    --> src/arm64_session.rs:8765:13
+     |
+8765 |         let mut probe = |session: &mut Arm64Session, label: &str, tile: (u64, u64)| {
+     |             ----^^^^^
+     |             |
+     |             help: remove this `mut`
+     |
+     = note: `#[warn(unused_mut)]` (part of `#[warn(unused)]`) on by default
+
+warning: value assigned to `projectile_list` is never read
+    --> src/arm64_session.rs:9083:35
+     |
+9083 |         let mut projectile_list = read_u64(&session.mem, map + 88).unwrap_or(0);
+     |                                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ this value is reassigned later and never used
+...
+9134 |             projectile_list = read_u64(&session.mem, map + 88).unwrap_or(0);
+     |             --------------------------------------------------------------- `projectile_list` is overwritten here before the previous value is read
+     |
+     = note: `#[warn(unused_assignments)]` (part of `#[warn(unused)]`) on by default
+
+warning: `PomeHLE` (lib test) generated 3 warnings (run `cargo fix --lib -p PomeHLE --tests` to apply 1 suggestion)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.35s
+     Running unittests src/lib.rs (target/debug/deps/PomeHLE-c0b0ce2013f1931f)
+
+running 1 test
+PomeHLE::arm64_session: ARM64 guest: using thin image (49928 bytes)
+PomeHLE::objc64: ObjC64 image "TestApp" has no __objc_classlist section; loading 0 classes
+PomeHLE::arm64_session: [cpp-trace] op=___cxa_guard_acquire stub=0x500000010 caller=GuardTestApp+0x436c (image_base=0x100000000, addr=0x10000436c) lr=0x10000436c guard=0x100008048 state_before=0x00 state_after=0x02 returned_x0=0x1
+PomeHLE::arm64_session: [cpp-trace] op=___cxa_guard_release stub=0x500000020 caller=GuardTestApp+0x438c (image_base=0x100000000, addr=0x10000438c) lr=0x10000438c guard=0x100008048 state_before=0x02 state_after=0x01 returned_x0=0x0
+PomeHLE::arm64_session: [cpp-trace] op=___cxa_guard_acquire stub=0x500000010 caller=GuardTestApp+0x40f4 (image_base=0x100000000, addr=0x1000040f4) lr=0x1000040f4 guard=0x7000fffc8 state_before=0x00 state_after=0x02 returned_x0=0x1
+PomeHLE::arm64_session: [cpp-trace] op=___cxa_guard_abort stub=0x500000018 caller=GuardTestApp+0x415c (image_base=0x100000000, addr=0x10000415c) lr=0x10000415c guard=0x7000fffc8 state_before=0x02 state_after=0x00 returned_x0=0x0
+PomeHLE::arm64_session: [cpp-trace] op=___cxa_guard_acquire stub=0x500000010 caller=GuardTestApp+0x41a8 (image_base=0x100000000, addr=0x1000041a8) lr=0x1000041a8 guard=0x7000fffc8 state_before=0x00 state_after=0x02 returned_x0=0x1
+PomeHLE::arm64_session: [cpp-trace] op=___cxa_guard_release stub=0x500000020 caller=GuardTestApp+0x41e0 (image_base=0x100000000, addr=0x1000041e0) lr=0x1000041e0 guard=0x7000fffc8 state_before=0x02 state_after=0x01 returned_x0=0x0
+PomeHLE::arm64_session: [cpp-trace] op=___cxa_guard_acquire stub=0x500000010 caller=GuardTestApp+0x4204 (image_base=0x100000000, addr=0x100004204) lr=0x100004204 guard=0x7000fffc8 state_before=0x01 state_after=0x01 returned_x0=0x0
+PomeHLE::arm64_session: [cpp-trace] op=___cxa_guard_acquire stub=0x500000010 caller=GuardTestApp+0x426c (image_base=0x100000000, addr=0x10000426c) lr=0x10000426c guard=0x7000fffa0 state_before=0x00 state_after=0x02 returned_x0=0x1
+PomeHLE::arm64_session: [cpp-trace] op=___cxa_guard_release stub=0x500000020 caller=GuardTestApp+0x42a8 (image_base=0x100000000, addr=0x1000042a8) lr=0x1000042a8 guard=0x7000fffa0 state_before=0x02 state_after=0x01 returned_x0=0x0
+PomeHLE::arm64_session: [cpp-trace] op=___cxa_guard_acquire stub=0x500000010 caller=GuardTestApp+0x42d4 (image_base=0x100000000, addr=0x1000042d4) lr=0x1000042d4 guard=0x7000fff98 state_before=0x01 state_after=0x01 returned_x0=0x0
+test arm64_session::tests::arm64_cpp_guard_acquire_release_abort_match_guest_abi ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 435 filtered out; finished in 1.37s
+

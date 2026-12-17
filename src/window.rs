@@ -561,6 +561,13 @@ pub struct Window {
     internal_gl_ins: Option<Box<dyn GLESContext>>,
     screenshot_requested: std::cell::Cell<bool>,
     splash_image: Option<Image>,
+    /// True once the guest app has presented at least one non-blank frame;
+    /// until then the launch image stays on screen and is redrawn on
+    /// expose/resize.
+    guest_has_presented: bool,
+    /// When the last blank-frame probe happened while the launch image was
+    /// still active, see [Window::swap_window].
+    splash_blank_check_time: Option<Instant>,
     device_family: DeviceFamily,
     portrait_size: (u32, u32),
     p2g_wide_width: Option<u32>,
@@ -654,6 +661,37 @@ impl Window {
                 }
             }
             _ => {}
+        }
+    }
+
+    /// Query bindings once on discovery, never infer capabilities from idle
+    /// values.
+    pub(crate) fn has_extended_controls(&self, instance: u32) -> bool {
+        use sdl2_sys::SDL_GameControllerAxis::*;
+        let Some(controller) = self
+            .controllers
+            .iter()
+            .find(|c| c.instance_id() == instance)
+        else {
+            return false;
+        };
+        // SAFETY: Window owns the open SDL handle on this thread throughout
+        // the query. SDL returns a borrowed pointer, not a new reference.
+        unsafe {
+            let raw = sdl2_sys::SDL_GameControllerFromInstanceID(controller.instance_id() as i32);
+            !raw.is_null()
+                && [
+                    SDL_CONTROLLER_AXIS_LEFTX,
+                    SDL_CONTROLLER_AXIS_LEFTY,
+                    SDL_CONTROLLER_AXIS_RIGHTX,
+                    SDL_CONTROLLER_AXIS_RIGHTY,
+                    SDL_CONTROLLER_AXIS_TRIGGERLEFT,
+                    SDL_CONTROLLER_AXIS_TRIGGERRIGHT,
+                ]
+                .into_iter()
+                .all(|axis| {
+                    sdl2_sys::SDL_GameControllerHasAxis(raw, axis) == sdl2_sys::SDL_bool::SDL_TRUE
+                })
         }
     }
 
@@ -948,6 +986,8 @@ impl Window {
             internal_gl_ins: None,
             screenshot_requested: std::cell::Cell::new(false),
             splash_image: launch_image,
+            guest_has_presented: false,
+            splash_blank_check_time: None,
             device_family,
             portrait_size,
             p2g_wide_width,
@@ -1583,6 +1623,19 @@ impl Window {
                             | WE::FocusGained
                     ) {
                         self.needs_redraw.set(true);
+                    }
+                    if matches!(
+                        win_event,
+                        WE::Restored
+                            | WE::Shown
+                            | WE::Maximized
+                            | WE::Exposed
+                            | WE::Resized(..)
+                            | WE::SizeChanged(..)
+                    ) && self.splash_image.is_some()
+                        && !self.guest_has_presented
+                    {
+                        self.display_splash();
                     }
                     continue;
                 }
@@ -2325,6 +2378,16 @@ impl Window {
         self.window.gl_swap_window();
     }
 
+    /// Set (or clear) the launch image shown until the guest presents its
+    /// first frame. If the OpenGL ES context already exists the image is
+    /// drawn immediately.
+    pub fn set_splash_image(&mut self, image: Option<Image>) {
+        self.splash_image = image;
+        if self.splash_image.is_some() && self.internal_gl_ins.is_some() {
+            self.display_splash();
+        }
+    }
+
     fn display_splash(&mut self) {
         assert!(self.splash_image.is_some());
 
@@ -2351,6 +2414,29 @@ impl Window {
             let mut texture = 0;
             gl_ctx.GenTextures(1, &mut texture);
             gl_ctx.BindTexture(gles11::TEXTURE_2D, texture);
+            gl_ctx.TexParameteri(
+                gles11::TEXTURE_2D,
+                gles11::TEXTURE_MIN_FILTER,
+                gles11::LINEAR as _,
+            );
+            gl_ctx.TexParameteri(
+                gles11::TEXTURE_2D,
+                gles11::TEXTURE_MAG_FILTER,
+                gles11::LINEAR as _,
+            );
+            // The launch image is usually not power-of-two; strict ES 1.1
+            // drivers reject NPOT uploads unless the wrap mode is
+            // CLAMP_TO_EDGE before the upload.
+            gl_ctx.TexParameteri(
+                gles11::TEXTURE_2D,
+                gles11::TEXTURE_WRAP_S,
+                gles11::CLAMP_TO_EDGE as _,
+            );
+            gl_ctx.TexParameteri(
+                gles11::TEXTURE_2D,
+                gles11::TEXTURE_WRAP_T,
+                gles11::CLAMP_TO_EDGE as _,
+            );
             let (width, height) = image.dimensions();
             gl_ctx.TexImage2D(
                 gles11::TEXTURE_2D,
@@ -2363,17 +2449,6 @@ impl Window {
                 gles11::UNSIGNED_BYTE,
                 image.pixels().as_ptr() as *const _,
             );
-            gl_ctx.TexParameteri(
-                gles11::TEXTURE_2D,
-                gles11::TEXTURE_MIN_FILTER,
-                gles11::LINEAR as _,
-            );
-            gl_ctx.TexParameteri(
-                gles11::TEXTURE_2D,
-                gles11::TEXTURE_MAG_FILTER,
-                gles11::LINEAR as _,
-            );
-
             present_frame(
                 gl_ctx.as_mut(),
                 viewport,
@@ -2381,7 +2456,6 @@ impl Window {
                 /* virtual_cursor_visible_at: */ None,
                 /* clear: */ true,
             );
-
             gl_ctx.DeleteTextures(1, &texture);
         };
 
@@ -2391,12 +2465,91 @@ impl Window {
         // onto image so we can rotate later if necessary
     }
 
+    /// Check whether the default framebuffer currently contains only black,
+    /// by sampling a small grid of pixels. Used only while the launch image
+    /// is still covering startup, so the app's own black frames (e.g. while
+    /// its renderer is initializing and loading assets) don't replace it.
+    fn current_frame_is_blank(&self) -> bool {
+        let proc_addr = self.gl_get_proc_address("glReadPixels");
+        if proc_addr.is_null() {
+            return false;
+        }
+        let read_pixels: unsafe extern "system" fn(
+            i32,
+            i32,
+            i32,
+            i32,
+            u32,
+            u32,
+            *mut std::ffi::c_void,
+        ) = unsafe { std::mem::transmute(proc_addr) };
+
+        let (vx, vy, vw, vh) = self.viewport();
+        if vw == 0 || vh == 0 {
+            return false;
+        }
+        let mut non_blank = false;
+        'outer: for j in 0..5 {
+            for i in 0..5 {
+                let x = vx + (vw as i32 * (2 * i + 1)) / 10;
+                let y = vy + (vh as i32 * (2 * j + 1)) / 10;
+                // Sentinel value, so a failed read (which leaves the buffer
+                // untouched) is treated like real content instead of blank,
+                // ensuring the launch image can't get stuck on screen. We
+                // deliberately don't call glGetError here: it would consume
+                // GL errors that the guest app should observe.
+                let mut px = [0xCCu8; 4];
+                unsafe {
+                    read_pixels(
+                        x,
+                        y,
+                        1,
+                        1,
+                        crate::gles::gles11_raw::RGBA,
+                        crate::gles::gles11_raw::UNSIGNED_BYTE,
+                        px.as_mut_ptr().cast(),
+                    );
+                }
+                if px == [0xCCu8; 4] {
+                    return false;
+                }
+                // Ignore the alpha channel: the clear writes alpha=1.
+                if px[0] > 4 || px[1] > 4 || px[2] > 4 {
+                    non_blank = true;
+                    break 'outer;
+                }
+            }
+        }
+        !non_blank
+    }
+
     /// Swap front-buffer and back-buffer so the result of OpenGL rendering is
     /// presented.
     pub fn swap_window(&mut self) {
         if self.minimized {
             return;
         }
+        if self.splash_image.is_some() && !self.guest_has_presented {
+            // Games often present a blank (all-black) frame while their
+            // graphics engine starts up and assets are still loading. Keep
+            // the launch image visible until there is actual content, rather
+            // than flashing to black for the rest of startup.
+            let now = Instant::now();
+            if self
+                .splash_blank_check_time
+                .is_none_or(|t| now.duration_since(t) >= Duration::from_millis(80))
+            {
+                self.splash_blank_check_time = Some(now);
+                if self.current_frame_is_blank() {
+                    return;
+                }
+                log!("Guest presented its first non-blank frame; hiding launch image.");
+            } else {
+                // Too soon to re-check; don't swap the unverified frame yet.
+                return;
+            }
+        }
+        self.guest_has_presented = true;
         self.window.gl_swap_window();
 
         if self.screenshot_requested.replace(false) {

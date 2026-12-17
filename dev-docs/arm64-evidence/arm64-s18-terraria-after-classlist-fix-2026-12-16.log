@@ -1,0 +1,23 @@
+PomeHLE v1.4.0-21-gca1a279a — https://github.com/shawnw67/PomeHLE
+
+PomeHLE: Base path for PomeHLE files: .
+App bundle info:
+- Display name: Terraria
+- Version: 101081
+- Identifier: com.505games.terraria
+- Internal name (canonical): Terraria.app
+- Minimum OS version: 11.0
+- Required device capabilities: arm64, metal, gamekit
+- Device family: iPhone, iPad
+
+PomeHLE::arm64_session: ARM64 guest: using thin image (70704 bytes)
+PomeHLE::objc64: ObjC64 image "TestApp" has no __objc_classlist section; loading 0 classes
+PomeHLE::objc64: objc_msgSend: unrecognized selector -isLoaded on 0x600000fa0 (NSBundle)
+PomeHLE::objc64: objc_msgSend: unrecognized selector -load on 0x600000fa0 (NSBundle)
+PomeHLE::objc64: objc_msgSend: unrecognized selector -principalClass on 0x600000fa0 (NSBundle)
+PomeHLE::gles: Creating an OpenGL ES 1.1 context:
+PomeHLE::gles: Trying: Native OpenGL ES 1.1
+PomeHLE::gles: => Failed: Could not initialize OpenGL / GLES library.
+PomeHLE::gles: Trying: OpenGL ES 1.1 via PomeHLE GLES1-on-GL2 layer
+PomeHLE::gles: => Success!
+PomeHLE::window: Driver info: OpenGL 2.1 Metal - 91.7 / Apple / Apple M4

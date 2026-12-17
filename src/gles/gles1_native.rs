@@ -348,6 +348,52 @@ pub struct GLES1Native<'gl_ctx> {
 }
 
 impl GLES1Native<'_> {
+    /// Re-issue the fog parameters through `glFogx`/`glFogf` when fog is on.
+    ///
+    /// The guest sets fog up with `glFogf(GL_FOG_MODE, 9730.0)` plus
+    /// density/start/end. Maleoon's native ES 1.1 driver reports the intended
+    /// values through `glGetIntegerv`/`glGetFloatv` (mode 0x2601 = GL_LINEAR,
+    /// density 1, start 3400, end 3600), yet the rendered result behaves as
+    /// if the fixed-function fog pipeline were stale (whole 3D scene covered
+    /// in black fog; disabling fog, zeroing density, or setting start/end to
+    /// the same queried values before draws makes it render correctly).
+    /// Re-issuing the mode through `glFogx` alone at set time or before draw
+    /// was not sufficient; re-issuing the full fog state right before each
+    /// draw while fog is enabled makes the pipeline match the queried state.
+    unsafe fn reassert_fog_state(&mut self) {
+        if gles11::IsEnabled(gles11::FOG) == 0 {
+            return;
+        }
+        let mut mode: GLint = 0;
+        gles11::GetIntegerv(gles11::FOG_MODE, &mut mode);
+        let mode_enum = mode as GLenum;
+        if mode_enum != gles11::LINEAR && mode_enum != gles11::EXP && mode_enum != gles11::EXP2 {
+            return;
+        }
+        let mut density: GLfloat = 0.0;
+        gles11::GetFloatv(gles11::FOG_DENSITY, &mut density);
+        let mut start: GLfloat = 0.0;
+        gles11::GetFloatv(gles11::FOG_START, &mut start);
+        let mut end: GLfloat = 0.0;
+        gles11::GetFloatv(gles11::FOG_END, &mut end);
+        use std::sync::atomic::{AtomicBool, Ordering};
+        static LOGGED: AtomicBool = AtomicBool::new(false);
+        if !LOGGED.swap(true, Ordering::Relaxed) {
+            log!(
+                "GLES1Native: re-asserting fog state (mode={:#x} density={} start={} end={}) \
+                 before draws (driver fog pipeline diverges from queried state)",
+                mode_enum,
+                density,
+                start,
+                end
+            );
+        }
+        gles11::Fogx(gles11::FOG_MODE, mode as GLfixed);
+        gles11::Fogf(gles11::FOG_DENSITY, density);
+        gles11::Fogf(gles11::FOG_START, start);
+        gles11::Fogf(gles11::FOG_END, end);
+    }
+
     /// Run `draw` with any vertex arrays that are enabled without data
     /// disabled (see [ArrayTracking]).
     unsafe fn without_empty_arrays(&mut self, draw: impl FnOnce()) {
@@ -393,6 +439,21 @@ impl GLES1Native<'_> {
             gles11::EnableClientState(array);
         }
         set_tex_coord_arrays(true);
+    }
+}
+
+/// Returns the integer fog-mode enum for a valid `glFogf(GL_FOG_MODE, ...)`
+/// call, so it can be re-issued through `glFogx`.
+fn fog_mode_for_fogf(pname: GLenum, param: GLfloat) -> Option<GLfixed> {
+    if pname != gles11::FOG_MODE || !param.is_finite() {
+        return None;
+    }
+    let mode = param as GLfixed;
+    let mode_enum = mode as GLenum;
+    if mode_enum == gles11::LINEAR || mode_enum == gles11::EXP || mode_enum == gles11::EXP2 {
+        Some(mode)
+    } else {
+        None
     }
 }
 
@@ -680,7 +741,15 @@ impl GLES for GLES1Native<'_> {
 
     // Lighting and materials
     unsafe fn Fogf(&mut self, pname: GLenum, param: GLfloat) {
-        gles11::Fogf(pname, param)
+        gles11::Fogf(pname, param);
+        // ES 1.1 accepts GL_FOG_MODE through glFogf as an enum-valued float.
+        // Also send the canonical integer entry point. Some native ES 1.1
+        // drivers (Huawei Maleoon) record the value for glGetIntegerv but do
+        // not latch the fog pipeline from glFogf alone; the full fog state is
+        // re-issued before draws in [Self::reassert_fog_state].
+        if let Some(mode) = fog_mode_for_fogf(pname, param) {
+            gles11::Fogx(pname, mode);
+        }
     }
     unsafe fn Fogx(&mut self, pname: GLenum, param: GLfixed) {
         gles11::Fogx(pname, param)
@@ -871,6 +940,7 @@ impl GLES for GLES1Native<'_> {
 
     // Drawing
     unsafe fn DrawArrays(&mut self, mode: GLenum, first: GLint, count: GLsizei) {
+        self.reassert_fog_state();
         self.without_empty_arrays(|| gles11::DrawArrays(mode, first, count))
     }
 
@@ -888,6 +958,7 @@ impl GLES for GLES1Native<'_> {
                 return;
             }
         }
+        self.reassert_fog_state();
         self.without_empty_arrays(|| gles11::DrawElements(mode, count, type_, indices))
     }
 
@@ -2508,5 +2579,35 @@ impl<'gl_ctx> GLES1Native<'gl_ctx> {
                 fn_name
             );
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn fogf_fog_mode_is_normalized_only_for_known_modes() {
+        // Dead Rising and other iPhone OS games set modes with the
+        // enum-valued float form, e.g. glFogf(GL_FOG_MODE, 0x2601 as float).
+        assert_eq!(
+            fog_mode_for_fogf(gles11::FOG_MODE, gles11::LINEAR as f32),
+            Some(gles11::LINEAR as GLfixed)
+        );
+        assert_eq!(
+            fog_mode_for_fogf(gles11::FOG_MODE, gles11::EXP as f32),
+            Some(gles11::EXP as GLfixed)
+        );
+        assert_eq!(
+            fog_mode_for_fogf(gles11::FOG_MODE, gles11::EXP2 as f32),
+            Some(gles11::EXP2 as GLfixed)
+        );
+        // Other fog parameters (and non-mode call forms) stay untouched.
+        assert_eq!(fog_mode_for_fogf(gles11::FOG_DENSITY, 1.0), None);
+        assert_eq!(fog_mode_for_fogf(gles11::FOG_START, 3400.0), None);
+        assert_eq!(fog_mode_for_fogf(gles11::FOG_END, 3600.0), None);
+        // Invalid or non-finite mode values are still forwarded untouched.
+        assert_eq!(fog_mode_for_fogf(gles11::FOG_MODE, 0.0), None);
+        assert_eq!(fog_mode_for_fogf(gles11::FOG_MODE, f32::NAN), None);
     }
 }

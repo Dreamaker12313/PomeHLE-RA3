@@ -1,0 +1,146 @@
+PomeHLE v1.4.0-21-gca1a279a — https://github.com/shawnw67/PomeHLE
+
+PomeHLE: Base path for PomeHLE files: /storage/emulated/0/Android/data/org.pomehle.android.hyperhlesync/files
+PomeHLE::paths: Warning: Couldn't create /storage/emulated/0/Android/data/org.pomehle.android.hyperhlesync/files/PomeHLE_apps/README.txt: Permission denied (os error 13)
+App bundle info:
+- Display name: MHP2G
+- Version: 1.00.09
+- Identifier: jp.co.capcom.mhp2gjp.tb.9K6HTZG27T
+- Internal name (canonical): MHP2G.app
+- Minimum OS version: 6.0
+- Required device capabilities: auto-focus-camera, gamekit, armv7, front-facing-camera
+- Device family: iPhone, iPad
+
+No options found for this app in PomeHLE_default_options.txt
+No options found for this app in /storage/emulated/0/Android/data/org.pomehle.android.hyperhlesync/files/PomeHLE_options.txt
+
+App Info.plist version fields: DTPlatformVersion=8.4, DTSDKName=iphoneos8.4, MinimumOSVersion=6.0
+Effective iOS version: 8.4 (profile 8.1, Darwin 14.0.0, Build 12B411, CF 1141.14, NSFoundation 1141.14, libc++=true)
+iOS version selection reason: Info.plist DTPlatformVersion="8.4"
+
+PomeHLE::environment: iPhone device family is chosen.
+PomeHLE::environment: Warning: Could not find app icon (Icon.png or icon.png)
+PomeHLE::device_profiles: Device: iPhone 5 (iPhone5,1), 320x568 points, 640x1136 pixels.
+PomeHLE::window: Accelerometer detected: acc_s011_001.
+PomeHLE::android_media::imp: HostMedia: activity=ok sdk=31 rear=true front=true mic=true cameraPerm=false micPerm=false micRunning=false
+PomeHLE::android_media::imp: Native camera/microphone bridge ready
+PomeHLE::gles: Creating an OpenGL ES 1.1 context:
+PomeHLE::gles: Trying: Native OpenGL ES 1.1
+PomeHLE::gles: => Success!
+PomeHLE::gles::gles1_native: GLES1Native: GL_IMG_texture_compression_pvrtc NOT advertised by host driver (PVRTC textures will be software-decoded to RGBA before upload on this driver)
+PomeHLE::window: Driver info: OpenGL ES-CM 1.1 B280 / HUAWEI / Maleoon 920A
+PomeHLE::mach_o: Loading armv7 slice for "MHP2G"
+PomeHLE::environment: Warning: app binary depends on unimplemented or missing dylib "/System/Library/Frameworks/CoreData.framework/CoreData"
+PomeHLE::environment: Warning: app binary depends on unimplemented or missing dylib "/System/Library/Frameworks/AssetsLibrary.framework/AssetsLibrary"
+PomeHLE::environment: Loaded system dylib "/usr/lib/libc++.1.dylib" from "PomeHLE_dylibs/libc++.1.dylib" (effective iOS 8.4)
+PomeHLE::mach_o: Loading armv7 slice for "libc++.1.dylib"
+PomeHLE::environment: Loaded system dylib "/usr/lib/libstdc++.6.0.9.dylib" from "PomeHLE_dylibs/libstdc++.6.0.9.dylib" (effective iOS 8.4)
+PomeHLE::mach_o: Loading armv7 slice for "libstdc++.6.0.9.dylib"
+PomeHLE::environment: Loaded system dylib "/usr/lib/libgcc_s.1.dylib" from "PomeHLE_dylibs/libgcc_s.1.dylib" (effective iOS 8.4)
+PomeHLE::mach_o: Loading armv7 slice for "libgcc_s.1.dylib"
+PomeHLE::mach_o: Adapted ARM32 return value of 10 bundled GNU C++ constructor/destructor symbols
+PomeHLE::dyld: Warning: unhandled external relocation "dyld_stub_binder" in "MHP2G" at 0x538000
+PomeHLE::dyld: Warning: unhandled non-lazy symbol "dyld_stub_binder" at 0x538000 in "MHP2G"
+PomeHLE::dyld: Warning: unhandled external relocation "__ZSt15get_new_handlerv" in "libc++.1.dylib" at 0x3806a914
+PomeHLE::dyld: Warning: unhandled external relocation "_wcsnrtombs_l" in "libc++.1.dylib" at 0x3806a894
+PomeHLE::dyld: Warning: unhandled external relocation "____tolower_l" in "libc++.1.dylib" at 0x3806a8cc
+PomeHLE::dyld: Warning: unhandled external relocation "_catclose" in "libc++.1.dylib" at 0x3806a864
+PomeHLE::dyld: Warning: unhandled external relocation "___dso_handle" in "libc++.1.dylib" at 0x3806a3c0
+PomeHLE::dyld: Warning: unhandled external relocation "_mbrtowc_l" in "libc++.1.dylib" at 0x3806a8a0
+PomeHLE::dyld: Warning: unhandled external relocation "____mb_cur_max_l" in "libc++.1.dylib" at 0x3806a8a8
+PomeHLE::dyld: Warning: unhandled external relocation "_wctob_l" in "libc++.1.dylib" at 0x3806a890
+PomeHLE::dyld: Warning: unhandled external relocation "___cxa_decrement_exception_refcount" in "libc++.1.dylib" at 0x3806a650
+PomeHLE::dyld: Warning: unhandled external relocation "_catopen" in "libc++.1.dylib" at 0x3806a85c
+PomeHLE::dyld: Warning: unhandled external relocation "___cxa_rethrow_primary_exception" in "libc++.1.dylib" at 0x3806a660
+PomeHLE::dyld: Warning: unhandled external relocation "_catgets" in "libc++.1.dylib" at 0x3806a860
+PomeHLE::dyld: Warning: unhandled external relocation "___cxa_increment_exception_refcount" in "libc++.1.dylib" at 0x3806a654
+PomeHLE::dyld: Warning: unhandled external relocation "____toupper_l" in "libc++.1.dylib" at 0x3806a8c8
+PomeHLE::dyld: Warning: unhandled external relocation "_btowc_l" in "libc++.1.dylib" at 0x3806a88c
+PomeHLE::dyld: Warning: unhandled external relocation "_wcsxfrm_l" in "libc++.1.dylib" at 0x3806a884
+PomeHLE::dyld: Warning: unhandled external relocation "_wcstoull" in "libc++.1.dylib" at 0x3806a9cc
+PomeHLE::dyld: Warning: unhandled external relocation "_wcstoll" in "libc++.1.dylib" at 0x3806a9c4
+PomeHLE::dyld: Warning: unhandled external relocation "___cxa_current_primary_exception" in "libc++.1.dylib" at 0x3806a658
+PomeHLE::dyld: Warning: unhandled external relocation "_wcrtomb_l" in "libc++.1.dylib" at 0x3806a898
+PomeHLE::dyld: Warning: unhandled external relocation "___maskrune_l" in "libc++.1.dylib" at 0x3806a8c4
+PomeHLE::dyld: Warning: unhandled external relocation "_wcscoll_l" in "libc++.1.dylib" at 0x3806a880
+PomeHLE::dyld: Warning: unhandled external relocation "_mbrlen_l" in "libc++.1.dylib" at 0x3806a8ac
+PomeHLE::dyld: Warning: unhandled external relocation "_mbsnrtowcs_l" in "libc++.1.dylib" at 0x3806a89c
+PomeHLE::dyld: Warning: unhandled external relocation "_strcoll_l" in "libc++.1.dylib" at 0x3806a878
+PomeHLE::dyld: Warning: unhandled external relocation "__ZNSt9bad_allocC1Ev" in "libc++.1.dylib" at 0x3806a63c
+PomeHLE::dyld: Warning: unhandled external relocation "___cxa_uncaught_exception" in "libc++.1.dylib" at 0x3806a64c
+PomeHLE::dyld: Warning: unhandled external relocation "_wcstold" in "libc++.1.dylib" at 0x3806a9e4
+PomeHLE::dyld: Warning: unhandled external relocation "_strxfrm_l" in "libc++.1.dylib" at 0x3806a87c
+PomeHLE::dyld: Warning: unhandled external relocation "__ZNSt8bad_castC1Ev" in "libc++.1.dylib" at 0x3806a868
+PomeHLE::dyld: Warning: unhandled non-lazy symbol "___dso_handle" at 0x3806a3c0 in "libc++.1.dylib"
+PomeHLE::dyld: Warning: unhandled non-lazy symbol "__ZNSt9bad_allocC1Ev" at 0x3806a63c in "libc++.1.dylib"
+PomeHLE::dyld: Warning: unhandled non-lazy symbol "___cxa_uncaught_exception" at 0x3806a64c in "libc++.1.dylib"
+PomeHLE::dyld: Warning: unhandled non-lazy symbol "___cxa_decrement_exception_refcount" at 0x3806a650 in "libc++.1.dylib"
+PomeHLE::dyld: Warning: unhandled non-lazy symbol "___cxa_increment_exception_refcount" at 0x3806a654 in "libc++.1.dylib"
+PomeHLE::dyld: Warning: unhandled non-lazy symbol "___cxa_current_primary_exception" at 0x3806a658 in "libc++.1.dylib"
+PomeHLE::dyld: Warning: unhandled non-lazy symbol "___cxa_rethrow_primary_exception" at 0x3806a660 in "libc++.1.dylib"
+PomeHLE::dyld: Warning: unhandled non-lazy symbol "_catopen" at 0x3806a85c in "libc++.1.dylib"
+PomeHLE::dyld: Warning: unhandled non-lazy symbol "_catgets" at 0x3806a860 in "libc++.1.dylib"
+PomeHLE::dyld: Warning: unhandled non-lazy symbol "_catclose" at 0x3806a864 in "libc++.1.dylib"
+PomeHLE::dyld: Warning: unhandled non-lazy symbol "__ZNSt8bad_castC1Ev" at 0x3806a868 in "libc++.1.dylib"
+PomeHLE::dyld: Warning: unhandled non-lazy symbol "_strcoll_l" at 0x3806a878 in "libc++.1.dylib"
+PomeHLE::dyld: Warning: unhandled non-lazy symbol "_strxfrm_l" at 0x3806a87c in "libc++.1.dylib"
+PomeHLE::dyld: Warning: unhandled non-lazy symbol "_wcscoll_l" at 0x3806a880 in "libc++.1.dylib"
+PomeHLE::dyld: Warning: unhandled non-lazy symbol "_wcsxfrm_l" at 0x3806a884 in "libc++.1.dylib"
+PomeHLE::dyld: Warning: unhandled non-lazy symbol "_btowc_l" at 0x3806a88c in "libc++.1.dylib"
+PomeHLE::dyld: Warning: unhandled non-lazy symbol "_wctob_l" at 0x3806a890 in "libc++.1.dylib"
+PomeHLE::dyld: Warning: unhandled non-lazy symbol "_wcsnrtombs_l" at 0x3806a894 in "libc++.1.dylib"
+PomeHLE::dyld: Warning: unhandled non-lazy symbol "_wcrtomb_l" at 0x3806a898 in "libc++.1.dylib"
+PomeHLE::dyld: Warning: unhandled non-lazy symbol "_mbsnrtowcs_l" at 0x3806a89c in "libc++.1.dylib"
+PomeHLE::dyld: Warning: unhandled non-lazy symbol "_mbrtowc_l" at 0x3806a8a0 in "libc++.1.dylib"
+PomeHLE::dyld: Warning: unhandled non-lazy symbol "____mb_cur_max_l" at 0x3806a8a8 in "libc++.1.dylib"
+PomeHLE::dyld: Warning: unhandled non-lazy symbol "_mbrlen_l" at 0x3806a8ac in "libc++.1.dylib"
+PomeHLE::dyld: Warning: unhandled non-lazy symbol "___maskrune_l" at 0x3806a8c4 in "libc++.1.dylib"
+PomeHLE::dyld: Warning: unhandled non-lazy symbol "____toupper_l" at 0x3806a8c8 in "libc++.1.dylib"
+PomeHLE::dyld: Warning: unhandled non-lazy symbol "____tolower_l" at 0x3806a8cc in "libc++.1.dylib"
+PomeHLE::dyld: Warning: unhandled non-lazy symbol "__ZSt15get_new_handlerv" at 0x3806a914 in "libc++.1.dylib"
+PomeHLE::dyld: Warning: unhandled non-lazy symbol "_wcstoll" at 0x3806a9c4 in "libc++.1.dylib"
+PomeHLE::dyld: Warning: unhandled non-lazy symbol "_wcstoull" at 0x3806a9cc in "libc++.1.dylib"
+PomeHLE::dyld: Warning: unhandled non-lazy symbol "_wcstold" at 0x3806a9e4 in "libc++.1.dylib"
+PomeHLE::dyld: Warning: unhandled external relocation "dyld_stub_binder" in "libstdc++.6.0.9.dylib" at 0x374d5024
+PomeHLE::dyld: Warning: unhandled external relocation "dyld_stub_binder" in "libgcc_s.1.dylib" at 0x30009000
+CPU emulation begins now.
+PomeHLE::environment: Found sorted order ["libgcc_s.1.dylib", "libc++.1.dylib", "libstdc++.6.0.9.dylib", "MHP2G"]
+PomeHLE::frameworks::uikit::ui_nib: TODO: UIProxyObject replacement for IBFirstResponder, instance 0x374f2a80 left unreplaced
+PomeHLE::gles: Creating an OpenGL ES 2.0 context:
+PomeHLE::gles: Trying: Native OpenGL ES 2.0
+PomeHLE::gles: => Success!
+PomeHLE::frameworks::opengles::eagl: Driver info: OpenGL ES 3.2 B280.3f37fc92d74703d88d68a8f69d2a4466366274c5 / HUAWEI / Maleoon 920A
+PomeHLE::frameworks::opengles::eagl: fix_texture_min_filter: ON (after every level-0 texture upload, GL_TEXTURE_MIN_FILTER will be forced to GL_LINEAR if the guest never set it). This avoids flat-black/white-textured geometry on strict drivers (Mali, Adreno) for iOS games that don't ship mipmaps. Disable with --no-fix-texture-min-filter if a game genuinely needs mipmap minification.
+PomeHLE::gles: Creating an OpenGL ES 2.0 context:
+PomeHLE::gles: Trying: Native OpenGL ES 2.0
+PomeHLE::gles: => Success!
+PomeHLE::frameworks::opengles::eagl: Driver info: OpenGL ES 3.2 B280.3f37fc92d74703d88d68a8f69d2a4466366274c5 / HUAWEI / Maleoon 920A
+PomeHLE::frameworks::opengles::gles_guest: First glClearColor(0.5, 0.5, 0.5, 0) [this log will only be shown once]
+PomeHLE::frameworks::opengles::gles_guest: First glTexParameteri(target=0xde1, pname=0x2801, param=0x2601) [this log will only be shown once]
+PomeHLE::frameworks::opengles::gles_guest: First glTexImage2D(568x320, internalformat=0x1908, format=0x80e1, type=0x1401) (app uploading texture data) [this log will only be shown once]
+PomeHLE::frameworks::opengles::gles_guest: First fix_texture_min_filter override: forcing GL_TEXTURE_MIN_FILTER=GL_LINEAR after glTexImage2D(level=0) [this log will only be shown once]
+PomeHLE::libc::pthread::thread: TODO: pthread_attr_setschedparam(0x374f319c, sched_param { sched_priority: 24 }) (ignored)
+PomeHLE::libc::pthread::thread: TODO: pthread_attr_setschedpolicy(0x374f319c, 4) (ignored)
+PomeHLE::frameworks::opengles::gles_guest: First glViewport(0, 0, 1136, 640) [this log will only be shown once]
+PomeHLE::frameworks::game_controller: App requested native GameController input
+PomeHLE::environment::mutex: Warning: Allowing to unlock a non-error-checking mutex locked by a different thread! [this log will only be shown once]
+PomeHLE::frameworks::opengles::eagl: EAGL presenter: invalidated cached GL objects after EAGL context switch
+PomeHLE::frameworks::opengles::eagl: GLES2 presenter: copying from the guest's bound FBO to preserve Adreno tile contents
+PomeHLE::frameworks::opengles::eagl: GLES2 presenter: cached FBO and glCopyTexSubImage2D fast path
+PomeHLE::gles::gles_generic: Call to unimplemented GLES API on OpenGL ES 2.0: glDiscardFramebufferEXT ignored because this backend lacks GL_EXT_discard_framebuffer
+PomeHLE::frameworks::system_configuration::sc_network_reachability: TODO: SCNetworkReachabilityCreateWithName((null), 0x3f26d9 Ok("www.capcom.co.jp")) -> 0x374f54c0
+PomeHLE::frameworks::system_configuration::sc_network_reachability: TODO: SCNetworkReachabilitySetCallback(0x374f54c0, GuestFunction(0xd5b65), 0xfffffd88) -> FALSE
+PomeHLE::objc::properties: TODO: Lock when atomic is set to true in objc_setProperty [this log will only be shown once]
+PomeHLE::frameworks::foundation::ns_locale: None of your preferred languages ["zh-Hans"] are supported by the app, falling back to English.
+PomeHLE::frameworks::foundation::ns_locale: The app requested your preferred languages. ["en"] will be reported based on your system language preferences.
+PomeHLE::frameworks::foundation::ns_locale: The app requested your current locale. ["CN"] will be reported based on your system region settings.
+PomeHLE::frameworks::foundation::ns_locale: None of your preferred languages ["zh-Hans"] are supported by the app, falling back to English.
+PomeHLE::frameworks::foundation::ns_locale: The app requested your preferred languages. ["en"] will be reported based on your system language preferences.
+PomeHLE::objc::properties: TODO: Lock when atomic is set to true in objc_getProperty [this log will only be shown once]
+PomeHLE::frameworks::system_configuration::sc_network_reachability: TODO: SCNetworkReachabilityUnscheduleFromRunLoop(0x374f60e0, 0x374f45f0, 0x374f03b0) -> FALSE
+PomeHLE::frameworks::system_configuration::sc_network_reachability: TODO: SCNetworkReachabilityUnscheduleFromRunLoop(0x374f6800, 0x374f45f0, 0x374f03b0) -> FALSE
+PomeHLE::frameworks::system_configuration::sc_network_reachability: TODO: SCNetworkReachabilityUnscheduleFromRunLoop(0x374f68b0, 0x374f45f0, 0x374f03b0) -> FALSE
+PomeHLE::frameworks::opengles::gles_guest: First glClear(mask=0x4000) [this log will only be shown once]
+PomeHLE::frameworks::opengles::gles_guest: First glScissor(0, 573, 3551, 67) [this log will only be shown once]
+PomeHLE::libc::pthread::thread: TODO: pthread_attr_setschedparam(0x7a452c, sched_param { sched_priority: 24 }) (ignored)
+PomeHLE::libc::pthread::thread: TODO: pthread_attr_setschedpolicy(0x7a452c, 4) (ignored)

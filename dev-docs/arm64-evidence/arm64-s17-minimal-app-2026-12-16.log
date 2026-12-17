@@ -1,0 +1,93 @@
+DATE=2026-12-16T11:25:54+08:00
+HEAD=ca1a279afecb730c806bbfc1f7aff510857d1bef
+DIFF_SHA=43f7ad19ebca6d8c2c3eee48d6dc2d4bdcb658155015afcdee80074870183630
+TEST_BIN_SHA=90e12eab45a501ea562c298a2676f2dd23d00e98e3fa30b7fbf81ef009895452
+ENV POMEHLE_ARM64_EXPERIMENTAL=1
+COMMAND=cargo test --lib minimal_arm64_ios11_app_launches_and_handles_touch -- --ignored --nocapture
+warning: PomeHLE_version@0.3.0: Cargo.toml version (v0.3.0) is not a prefix of `git describe` version (v1.4.0-21-gca1a279a)!
+warning: unreachable statement
+    --> src/arm64_session.rs:5354:9
+     |
+5353 |         return;
+     |         ------ any code following this expression is unreachable
+5354 |         println!("trace timer: {:?}", session.last_timer_fire());
+     |         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ unreachable statement
+     |
+     = note: `#[warn(unreachable_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: variable does not need to be mutable
+    --> src/arm64_session.rs:7067:13
+     |
+7067 |         let mut probe = |session: &mut Arm64Session, label: &str, tile: (u64, u64)| {
+     |             ----^^^^^
+     |             |
+     |             help: remove this `mut`
+     |
+     = note: `#[warn(unused_mut)]` (part of `#[warn(unused)]`) on by default
+
+warning: value assigned to `projectile_list` is never read
+    --> src/arm64_session.rs:7385:35
+     |
+7385 |         let mut projectile_list = read_u64(&session.mem, map + 88).unwrap_or(0);
+     |                                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ this value is reassigned later and never used
+...
+7436 |             projectile_list = read_u64(&session.mem, map + 88).unwrap_or(0);
+     |             --------------------------------------------------------------- `projectile_list` is overwritten here before the previous value is read
+     |
+     = note: `#[warn(unused_assignments)]` (part of `#[warn(unused)]`) on by default
+
+warning: `PomeHLE` (lib test) generated 3 warnings (run `cargo fix --lib -p PomeHLE --tests` to apply 1 suggestion)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.29s
+     Running unittests src/lib.rs (target/debug/deps/PomeHLE-c0b0ce2013f1931f)
+
+running 1 test
+touchesBegan receiver=0x600001030 class=Some(4295003832) args=[0, 0]
+SessionReport {
+    entry_point: 4294984872,
+    segments: 3,
+    sections: 24,
+    bound: 27,
+    direct_bindings: 8,
+    unresolved: 0,
+    objc_classes: 52,
+    main_result: 0,
+    window_visible: true,
+    subviews: 1,
+    touch_count: 1,
+    gl_calls: 0,
+    first_draw: None,
+    eagl_presents: 0,
+    missing_selectors: [],
+}
+trace:
+_objc_autoreleasePoolPush (svc #11) at 0x500000050
+_UIApplicationMain (svc #6) at 0x500000028
+UIApplicationMain delegate class AppDelegate
+_dispatch_once (svc #8) at 0x500000038
+dispatch_once block=0x100008060 invoke=0x1000042fc
+_dispatch_async (svc #7) at 0x500000030
+dispatch_async queued block=0x1000080a0
+_dispatch_async (svc #7) at 0x500000030
+dispatch_async queued block=0x1000080c0
+_objc_alloc (svc #9) at 0x500000040
+_objc_msgSend (svc #5) at 0x500000020
+_objc_msgSend (svc #5) at 0x500000020
+_objc_setProperty_nonatomic (svc #13) at 0x500000060
+_objc_alloc (svc #9) at 0x500000040
+_objc_msgSend (svc #5) at 0x500000020
+_objc_msgSendSuper2 (svc #12) at 0x500000058
+_objc_msgSend (svc #5) at 0x500000020
+_objc_setProperty_nonatomic (svc #13) at 0x500000060
+_objc_msgSend (svc #5) at 0x500000020
+_objc_msgSend (svc #5) at 0x500000020
+_objc_msgSend (svc #5) at 0x500000020
+_objc_msgSend (svc #5) at 0x500000020
+_objc_msgSend (svc #5) at 0x500000020
+delegate didFinishLaunchingWithOptions -> 1
+main returned 0
+touchCount after one touch: 1
+test arm64_session::tests::minimal_arm64_ios11_app_launches_and_handles_touch ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 431 filtered out; finished in 0.28s
+
+TEST_EXIT=0

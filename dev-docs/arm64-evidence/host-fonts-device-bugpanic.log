@@ -1,0 +1,69 @@
+PomeHLE v1.4.0-21-gca1a279a — https://github.com/shawnw67/PomeHLE
+
+PomeHLE: Base path for PomeHLE files: /storage/emulated/0/Android/data/org.pomehle.android.hyperhlesync/files
+PomeHLE::paths: Warning: Couldn't create /storage/emulated/0/Android/data/org.pomehle.android.hyperhlesync/files/PomeHLE_apps/README.txt: Permission denied (os error 13)
+App bundle info:
+- Display name: BUG PANIC
+- Version: 1.0.10
+- Identifier: jp.co.cave.bugpanic.BUGPANIC
+- Internal name (canonical): BUG PANIC.app
+- Minimum OS version: 4.3
+- Required device capabilities: opengles-1, gamekit, armv7
+- Device family: iPhone
+
+No options found for this app in PomeHLE_default_options.txt
+No options found for this app in /storage/emulated/0/Android/data/org.pomehle.android.hyperhlesync/files/PomeHLE_options.txt
+
+App Info.plist version fields: DTPlatformVersion=7.0, DTSDKName=iphoneos7.0, MinimumOSVersion=4.3
+Effective iOS version: 7.0 (profile 7.0, Darwin 14.0.0, Build 11A465, CF 847.20, NSFoundation 1047.20, libc++=true)
+iOS version selection reason: Info.plist DTPlatformVersion="7.0"
+
+PomeHLE::environment: iPhone device family is chosen.
+PomeHLE::device_profiles: Device: iPhone 5 (iPhone5,1), 320x568 points, 640x1136 pixels.
+PomeHLE::window: Accelerometer detected: acc_s011_001.
+PomeHLE::android_media::imp: HostMedia: activity=ok sdk=31 rear=true front=true mic=true cameraPerm=false micPerm=false micRunning=false
+PomeHLE::android_media::imp: Native camera/microphone bridge ready
+PomeHLE::gles: Creating an OpenGL ES 1.1 context:
+PomeHLE::gles: Trying: Native OpenGL ES 1.1
+PomeHLE::gles: => Success!
+PomeHLE::gles::gles1_native: GLES1Native: GL_IMG_texture_compression_pvrtc NOT advertised by host driver (PVRTC textures will be software-decoded to RGBA before upload on this driver)
+PomeHLE::window: Driver info: OpenGL ES-CM 1.1 B280 / HUAWEI / Maleoon 920A
+PomeHLE::mach_o: Loading armv7 slice for "BUG PANIC"
+PomeHLE::environment: Loaded system dylib "/usr/lib/libz.1.dylib" from "PomeHLE_dylibs/libz.1.dylib" (effective iOS 7.0)
+PomeHLE::mach_o: Loading armv7 slice for "libz.1.dylib"
+PomeHLE::environment: Loaded system dylib "/usr/lib/libsqlite3.dylib" from "PomeHLE_dylibs/libsqlite3.dylib" (effective iOS 7.0)
+PomeHLE::mach_o: Loading armv7 slice for "libsqlite3.dylib"
+PomeHLE::environment: Warning: app binary depends on unimplemented or missing dylib "/System/Library/Frameworks/MapKit.framework/MapKit"
+PomeHLE::environment: Warning: app binary depends on unimplemented or missing dylib "/System/Library/Frameworks/AddressBookUI.framework/AddressBookUI"
+PomeHLE::environment: Warning: app binary depends on unimplemented or missing dylib "/System/Library/Frameworks/MobileCoreServices.framework/MobileCoreServices"
+PomeHLE::environment: Loaded system dylib "/usr/lib/libstdc++.6.dylib" from "PomeHLE_dylibs/libstdc++.6.0.9.dylib" (effective iOS 7.0)
+PomeHLE::mach_o: Loading armv7 slice for "libstdc++.6.dylib"
+PomeHLE::environment: Loaded system dylib "/usr/lib/libgcc_s.1.dylib" from "PomeHLE_dylibs/libgcc_s.1.dylib" (effective iOS 7.0)
+PomeHLE::mach_o: Loading armv7 slice for "libgcc_s.1.dylib"
+PomeHLE::mach_o: Adapted ARM32 return value of 10 bundled GNU C++ constructor/destructor symbols
+PomeHLE::dyld: Warning: unhandled external relocation "dyld_stub_binder" in "BUG PANIC" at 0x100260
+PomeHLE::dyld: Warning: unhandled non-lazy symbol "dyld_stub_binder" at 0x100260 in "BUG PANIC"
+PomeHLE::dyld: Warning: unhandled external relocation "dyld_stub_binder" in "libstdc++.6.dylib" at 0x374d5024
+PomeHLE::dyld: Warning: unhandled external relocation "dyld_stub_binder" in "libgcc_s.1.dylib" at 0x30009000
+CPU emulation begins now.
+PomeHLE::environment: Found sorted order ["libgcc_s.1.dylib", "libz.1.dylib", "libsqlite3.dylib", "libstdc++.6.dylib", "BUG PANIC"]
+PomeHLE::frameworks::uikit::ui_application: TODO: ignoring registerForRemoteNotificationTypes:1
+PomeHLE::gles: Creating an OpenGL ES 1.1 context:
+PomeHLE::gles: Trying: Native OpenGL ES 1.1
+PomeHLE::gles: => Success!
+PomeHLE::gles::gles1_native: GLES1Native: GL_IMG_texture_compression_pvrtc NOT advertised by host driver (PVRTC textures will be software-decoded to RGBA before upload on this driver)
+PomeHLE::frameworks::opengles::eagl: Driver info: OpenGL ES-CM 1.1 B280 / HUAWEI / Maleoon 920A
+PomeHLE::frameworks::opengles::eagl: fix_texture_min_filter: ON (after every level-0 texture upload, GL_TEXTURE_MIN_FILTER will be forced to GL_LINEAR if the guest never set it). This avoids flat-black/white-textured geometry on strict drivers (Mali, Adreno) for iOS games that don't ship mipmaps. Disable with --no-fix-texture-min-filter if a game genuinely needs mipmap minification.
+PomeHLE::mem::allocator: Attempting to grow heap.
+PomeHLE::frameworks::opengles::gles_guest: First glTexParameteri(target=0xde1, pname=0x2801, param=0x2601) [this log will only be shown once]
+PomeHLE::frameworks::opengles::gles_guest: First glTexImage2D(512x512, internalformat=0x1908, format=0x1908, type=0x1401) (app uploading texture data) [this log will only be shown once]
+PomeHLE::frameworks::opengles::gles_guest: First fix_texture_min_filter override: forcing GL_TEXTURE_MIN_FILTER=GL_LINEAR after glTexImage2D(level=0) [this log will only be shown once]
+PomeHLE::frameworks::opengles::gles_guest: First glClearColor(1, 1, 0, 1) [this log will only be shown once]
+PomeHLE::frameworks::opengles::gles_guest: First glViewport(0, 0, 128, 128) [this log will only be shown once]
+PomeHLE::frameworks::opengles::gles_guest: First glDrawArrays(mode=0x5, first=0, count=4) (app submitting first draw) [this log will only be shown once]
+PomeHLE::frameworks::audio_toolbox::audio_session: TODO: AudioSessionInitialize((null), (null), GuestFunction(0xe781), 0x3669c720) -> 0
+PomeHLE::frameworks::audio_toolbox::audio_session: TODO: AudioSessionSetProperty(1633902964, 4, 0xfffffc9c ([111, 108, 111, 115])) -> 0
+PomeHLE::frameworks::audio_toolbox::audio_session: TODO: AudioSessionSetActive(true) -> 0
+PomeHLE::frameworks::foundation::ns_locale: None of your preferred languages ["zh-Hans"] are supported by the app, falling back to English.
+PomeHLE::frameworks::foundation::ns_locale: The app requested your preferred languages. ["en"] will be reported based on your system language preferences.
+PomeHLE::frameworks::foundation::ns_thread: TODO: [(NSThread*) 0x366b9050 setThreadPriority:1.0]

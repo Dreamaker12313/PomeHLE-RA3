@@ -1,0 +1,447 @@
+PomeHLE v1.4.0-21-gca1a279a — https://github.com/shawnw67/PomeHLE
+
+PomeHLE: Base path for PomeHLE files: .
+App bundle info:
+- Display name: Terraria
+- Version: 101081
+- Identifier: com.505games.terraria
+- Internal name (canonical): Terraria.app
+- Minimum OS version: 11.0
+- Required device capabilities: arm64, metal, gamekit
+- Device family: iPhone, iPad
+
+PomeHLE::arm64_session: ARM64 guest: using thin image (70704 bytes)
+PomeHLE::objc64: ObjC64 image "TestApp" has no __objc_classlist section; loading 0 classes
+PomeHLE::arm64_session: [NSBundle] +bundleWithPath: "/tmp/terraria_arm64_app/Payload/Terraria.app/Frameworks/UnityFramework.framework" -> bundle object 0x600001080 path="/private/tmp/terraria_arm64_app/Payload/Terraria.app/Frameworks/UnityFramework.framework"
+PomeHLE::arm64_session: [NSBundle] -isLoaded path="/private/tmp/terraria_arm64_app/Payload/Terraria.app/Frameworks/UnityFramework.framework" receiver=0x600001080 -> NO
+PomeHLE::arm64_session: [arm64-image] framework /private/tmp/terraria_arm64_app/Payload/Terraria.app/Frameworks/UnityFramework.framework: using thin image (43418384 bytes)
+PomeHLE::arm64_session: [arm64-image] mapped framework path=/private/tmp/terraria_arm64_app/Payload/Terraria.app/Frameworks/UnityFramework.framework executable=/private/tmp/terraria_arm64_app/Payload/Terraria.app/Frameworks/UnityFramework.framework/UnityFramework load_address=0x200000000 slide=0x200000000 segments=3
+PomeHLE::arm64_session: [arm64-image] framework /private/tmp/terraria_arm64_app/Payload/Terraria.app/Frameworks/PlayFabParty.framework: using thin image (16360256 bytes)
+PomeHLE::arm64_session: [arm64-image] mapped framework path=/private/tmp/terraria_arm64_app/Payload/Terraria.app/Frameworks/PlayFabParty.framework executable=/private/tmp/terraria_arm64_app/Payload/Terraria.app/Frameworks/PlayFabParty.framework/PlayFabParty load_address=0x203000000 slide=0x203000000 segments=3
+PomeHLE::objc64: Using stub class AVAudioSession (all messages return nil)
+PomeHLE::objc64: Using stub class NSJSONSerialization (all messages return nil)
+PomeHLE::objc64: Using stub class NSMutableURLRequest (all messages return nil)
+PomeHLE::objc64: Using stub class NSURLSession (all messages return nil)
+PomeHLE::objc64: Using stub class NSURLSessionConfiguration (all messages return nil)
+PomeHLE::arm64_session: [arm64-image] bound framework path=/private/tmp/terraria_arm64_app/Payload/Terraria.app/Frameworks/PlayFabParty.framework classes=1 bound=2779 direct=43 unresolved=538 first_missing=Some("__ZNKSt11logic_error4whatEv")
+PomeHLE::arm64_session: [arm64-image] running module initializer #1 at 0x20307bd54 for /private/tmp/terraria_arm64_app/Payload/Terraria.app/Frameworks/PlayFabParty.framework
+PomeHLE::arm64_session: [arm64-image] running module initializer #2 at 0x20324c044 for /private/tmp/terraria_arm64_app/Payload/Terraria.app/Frameworks/PlayFabParty.framework
+PomeHLE::arm64_session: [arm64-image] running module initializer #3 at 0x20324c09c for /private/tmp/terraria_arm64_app/Payload/Terraria.app/Frameworks/PlayFabParty.framework
+PomeHLE::arm64_session: [arm64-image] running module initializer #4 at 0x20324c0f4 for /private/tmp/terraria_arm64_app/Payload/Terraria.app/Frameworks/PlayFabParty.framework
+PomeHLE::arm64_session: [arm64-image] running module initializer #5 at 0x20324c14c for /private/tmp/terraria_arm64_app/Payload/Terraria.app/Frameworks/PlayFabParty.framework
+PomeHLE::arm64_session: [arm64-image] running module initializer #6 at 0x20324c198 for /private/tmp/terraria_arm64_app/Payload/Terraria.app/Frameworks/PlayFabParty.framework
+PomeHLE::arm64_session: [arm64-image] running module initializer #7 at 0x20324c1f0 for /private/tmp/terraria_arm64_app/Payload/Terraria.app/Frameworks/PlayFabParty.framework
+PomeHLE::arm64_session: [arm64-image] running module initializer #8 at 0x20324c248 for /private/tmp/terraria_arm64_app/Payload/Terraria.app/Frameworks/PlayFabParty.framework
+PomeHLE::arm64_session: [arm64-image] running module initializer #9 at 0x20324c2a0 for /private/tmp/terraria_arm64_app/Payload/Terraria.app/Frameworks/PlayFabParty.framework
+PomeHLE::arm64_session: [arm64-image] running module initializer #10 at 0x20324c2f8 for /private/tmp/terraria_arm64_app/Payload/Terraria.app/Frameworks/PlayFabParty.framework
+PomeHLE::arm64_session: [arm64-image] running module initializer #11 at 0x20324c350 for /private/tmp/terraria_arm64_app/Payload/Terraria.app/Frameworks/PlayFabParty.framework
+PomeHLE::arm64_session: [arm64-image] running module initializer #12 at 0x20324c3a8 for /private/tmp/terraria_arm64_app/Payload/Terraria.app/Frameworks/PlayFabParty.framework
+PomeHLE::arm64_session: [arm64-image] running module initializer #13 at 0x20324c400 for /private/tmp/terraria_arm64_app/Payload/Terraria.app/Frameworks/PlayFabParty.framework
+PomeHLE::arm64_session: [arm64-image] running module initializer #14 at 0x20324c458 for /private/tmp/terraria_arm64_app/Payload/Terraria.app/Frameworks/PlayFabParty.framework
+PomeHLE::arm64_session: [arm64-image] running module initializer #15 at 0x20324c4b0 for /private/tmp/terraria_arm64_app/Payload/Terraria.app/Frameworks/PlayFabParty.framework
+PomeHLE::arm64_session: [arm64-image] running module initializer #16 at 0x20324c508 for /private/tmp/terraria_arm64_app/Payload/Terraria.app/Frameworks/PlayFabParty.framework
+PomeHLE::arm64_session: [arm64-image] running module initializer #17 at 0x20324dd08 for /private/tmp/terraria_arm64_app/Payload/Terraria.app/Frameworks/PlayFabParty.framework
+PomeHLE::arm64_session: [arm64-image] running module initializer #18 at 0x20324dd60 for /private/tmp/terraria_arm64_app/Payload/Terraria.app/Frameworks/PlayFabParty.framework
+PomeHLE::arm64_session: [arm64-image] running module initializer #19 at 0x20324ddb8 for /private/tmp/terraria_arm64_app/Payload/Terraria.app/Frameworks/PlayFabParty.framework
+PomeHLE::arm64_session: [arm64-image] running module initializer #20 at 0x20324de10 for /private/tmp/terraria_arm64_app/Payload/Terraria.app/Frameworks/PlayFabParty.framework
+PomeHLE::arm64_session: [arm64-image] running module initializer #21 at 0x20324de5c for /private/tmp/terraria_arm64_app/Payload/Terraria.app/Frameworks/PlayFabParty.framework
+PomeHLE::arm64_session: [arm64-image] running module initializer #22 at 0x20324deb4 for /private/tmp/terraria_arm64_app/Payload/Terraria.app/Frameworks/PlayFabParty.framework
+PomeHLE::arm64_session: [arm64-image] running module initializer #23 at 0x20324df0c for /private/tmp/terraria_arm64_app/Payload/Terraria.app/Frameworks/PlayFabParty.framework
+PomeHLE::arm64_session: [arm64-image] running module initializer #24 at 0x20324df64 for /private/tmp/terraria_arm64_app/Payload/Terraria.app/Frameworks/PlayFabParty.framework
+PomeHLE::arm64_session: [arm64-image] running module initializer #25 at 0x20324dfbc for /private/tmp/terraria_arm64_app/Payload/Terraria.app/Frameworks/PlayFabParty.framework
+PomeHLE::arm64_session: [arm64-image] running module initializer #26 at 0x20324e014 for /private/tmp/terraria_arm64_app/Payload/Terraria.app/Frameworks/PlayFabParty.framework
+PomeHLE::arm64_session: [arm64-image] running module initializer #27 at 0x20324e06c for /private/tmp/terraria_arm64_app/Payload/Terraria.app/Frameworks/PlayFabParty.framework
+PomeHLE::arm64_session: [arm64-image] running module initializer #28 at 0x20324e0c4 for /private/tmp/terraria_arm64_app/Payload/Terraria.app/Frameworks/PlayFabParty.framework
+PomeHLE::arm64_session: [arm64-image] running module initializer #29 at 0x20324e11c for /private/tmp/terraria_arm64_app/Payload/Terraria.app/Frameworks/PlayFabParty.framework
+PomeHLE::arm64_session: [arm64-image] running module initializer #30 at 0x20324e174 for /private/tmp/terraria_arm64_app/Payload/Terraria.app/Frameworks/PlayFabParty.framework
+PomeHLE::arm64_session: [arm64-image] running module initializer #31 at 0x20324fa90 for /private/tmp/terraria_arm64_app/Payload/Terraria.app/Frameworks/PlayFabParty.framework
+PomeHLE::arm64_session: [arm64-image] running module initializer #32 at 0x20324fae8 for /private/tmp/terraria_arm64_app/Payload/Terraria.app/Frameworks/PlayFabParty.framework
+PomeHLE::arm64_session: [arm64-image] running module initializer #33 at 0x20324fb40 for /private/tmp/terraria_arm64_app/Payload/Terraria.app/Frameworks/PlayFabParty.framework
+PomeHLE::arm64_session: [arm64-image] running module initializer #34 at 0x20324fb98 for /private/tmp/terraria_arm64_app/Payload/Terraria.app/Frameworks/PlayFabParty.framework
+PomeHLE::arm64_session: [arm64-image] running module initializer #35 at 0x20324fbe4 for /private/tmp/terraria_arm64_app/Payload/Terraria.app/Frameworks/PlayFabParty.framework
+PomeHLE::arm64_session: [arm64-image] running module initializer #36 at 0x20324fc3c for /private/tmp/terraria_arm64_app/Payload/Terraria.app/Frameworks/PlayFabParty.framework
+PomeHLE::arm64_session: [arm64-image] running module initializer #37 at 0x20324fc94 for /private/tmp/terraria_arm64_app/Payload/Terraria.app/Frameworks/PlayFabParty.framework
+PomeHLE::arm64_session: [arm64-image] running module initializer #38 at 0x20324fcec for /private/tmp/terraria_arm64_app/Payload/Terraria.app/Frameworks/PlayFabParty.framework
+PomeHLE::arm64_session: [arm64-image] running module initializer #39 at 0x20324fd44 for /private/tmp/terraria_arm64_app/Payload/Terraria.app/Frameworks/PlayFabParty.framework
+PomeHLE::arm64_session: [arm64-image] running module initializer #40 at 0x20324fd9c for /private/tmp/terraria_arm64_app/Payload/Terraria.app/Frameworks/PlayFabParty.framework
+PomeHLE::arm64_session: [arm64-image] running module initializer #41 at 0x20324fdf4 for /private/tmp/terraria_arm64_app/Payload/Terraria.app/Frameworks/PlayFabParty.framework
+PomeHLE::arm64_session: [arm64-image] running module initializer #42 at 0x20324fe4c for /private/tmp/terraria_arm64_app/Payload/Terraria.app/Frameworks/PlayFabParty.framework
+PomeHLE::arm64_session: [arm64-image] running module initializer #43 at 0x20324fea4 for /private/tmp/terraria_arm64_app/Payload/Terraria.app/Frameworks/PlayFabParty.framework
+PomeHLE::arm64_session: [arm64-image] running module initializer #44 at 0x20324fefc for /private/tmp/terraria_arm64_app/Payload/Terraria.app/Frameworks/PlayFabParty.framework
+PomeHLE::arm64_session: [arm64-image] running module initializer #45 at 0x2032519c4 for /private/tmp/terraria_arm64_app/Payload/Terraria.app/Frameworks/PlayFabParty.framework
+PomeHLE::arm64_session: [arm64-image] running module initializer #46 at 0x203251a1c for /private/tmp/terraria_arm64_app/Payload/Terraria.app/Frameworks/PlayFabParty.framework
+PomeHLE::arm64_session: [arm64-image] running module initializer #47 at 0x203251a74 for /private/tmp/terraria_arm64_app/Payload/Terraria.app/Frameworks/PlayFabParty.framework
+PomeHLE::arm64_session: [arm64-image] running module initializer #48 at 0x203251acc for /private/tmp/terraria_arm64_app/Payload/Terraria.app/Frameworks/PlayFabParty.framework
+PomeHLE::arm64_session: [arm64-image] running module initializer #49 at 0x203251b18 for /private/tmp/terraria_arm64_app/Payload/Terraria.app/Frameworks/PlayFabParty.framework
+PomeHLE::arm64_session: [arm64-image] running module initializer #50 at 0x203251b70 for /private/tmp/terraria_arm64_app/Payload/Terraria.app/Frameworks/PlayFabParty.framework
+PomeHLE::arm64_session: [arm64-image] running module initializer #51 at 0x203251bc8 for /private/tmp/terraria_arm64_app/Payload/Terraria.app/Frameworks/PlayFabParty.framework
+PomeHLE::arm64_session: [arm64-image] running module initializer #52 at 0x203251c20 for /private/tmp/terraria_arm64_app/Payload/Terraria.app/Frameworks/PlayFabParty.framework
+PomeHLE::arm64_session: [arm64-image] running module initializer #53 at 0x203251c78 for /private/tmp/terraria_arm64_app/Payload/Terraria.app/Frameworks/PlayFabParty.framework
+PomeHLE::arm64_session: [arm64-image] running module initializer #54 at 0x203251cd0 for /private/tmp/terraria_arm64_app/Payload/Terraria.app/Frameworks/PlayFabParty.framework
+PomeHLE::arm64_session: [arm64-image] running module initializer #55 at 0x203251d28 for /private/tmp/terraria_arm64_app/Payload/Terraria.app/Frameworks/PlayFabParty.framework
+PomeHLE::arm64_session: [arm64-image] running module initializer #56 at 0x203251d80 for /private/tmp/terraria_arm64_app/Payload/Terraria.app/Frameworks/PlayFabParty.framework
+PomeHLE::arm64_session: [arm64-image] running module initializer #57 at 0x203251dd8 for /private/tmp/terraria_arm64_app/Payload/Terraria.app/Frameworks/PlayFabParty.framework
+PomeHLE::arm64_session: [arm64-image] running module initializer #58 at 0x203251e30 for /private/tmp/terraria_arm64_app/Payload/Terraria.app/Frameworks/PlayFabParty.framework
+PomeHLE::arm64_session: [arm64-image] running module initializer #59 at 0x2032535d0 for /private/tmp/terraria_arm64_app/Payload/Terraria.app/Frameworks/PlayFabParty.framework
+PomeHLE::arm64_session: [arm64-image] running module initializer #60 at 0x203253628 for /private/tmp/terraria_arm64_app/Payload/Terraria.app/Frameworks/PlayFabParty.framework
+PomeHLE::arm64_session: [arm64-image] running module initializer #61 at 0x203253680 for /private/tmp/terraria_arm64_app/Payload/Terraria.app/Frameworks/PlayFabParty.framework
+PomeHLE::arm64_session: [arm64-image] running module initializer #62 at 0x2032536d8 for /private/tmp/terraria_arm64_app/Payload/Terraria.app/Frameworks/PlayFabParty.framework
+PomeHLE::arm64_session: [arm64-image] running module initializer #63 at 0x203253724 for /private/tmp/terraria_arm64_app/Payload/Terraria.app/Frameworks/PlayFabParty.framework
+PomeHLE::arm64_session: [arm64-image] running module initializer #64 at 0x20325377c for /private/tmp/terraria_arm64_app/Payload/Terraria.app/Frameworks/PlayFabParty.framework
+PomeHLE::arm64_session: [arm64-image] running module initializer #65 at 0x2032537d4 for /private/tmp/terraria_arm64_app/Payload/Terraria.app/Frameworks/PlayFabParty.framework
+PomeHLE::arm64_session: [arm64-image] running module initializer #66 at 0x20325382c for /private/tmp/terraria_arm64_app/Payload/Terraria.app/Frameworks/PlayFabParty.framework
+PomeHLE::arm64_session: [arm64-image] running module initializer #67 at 0x203253884 for /private/tmp/terraria_arm64_app/Payload/Terraria.app/Frameworks/PlayFabParty.framework
+PomeHLE::arm64_session: [arm64-image] running module initializer #68 at 0x2032538dc for /private/tmp/terraria_arm64_app/Payload/Terraria.app/Frameworks/PlayFabParty.framework
+PomeHLE::arm64_session: [arm64-image] running module initializer #69 at 0x203253934 for /private/tmp/terraria_arm64_app/Payload/Terraria.app/Frameworks/PlayFabParty.framework
+PomeHLE::arm64_session: [arm64-image] running module initializer #70 at 0x20325398c for /private/tmp/terraria_arm64_app/Payload/Terraria.app/Frameworks/PlayFabParty.framework
+PomeHLE::arm64_session: [arm64-image] running module initializer #71 at 0x2032539e4 for /private/tmp/terraria_arm64_app/Payload/Terraria.app/Frameworks/PlayFabParty.framework
+PomeHLE::arm64_session: [arm64-image] running module initializer #72 at 0x203253a3c for /private/tmp/terraria_arm64_app/Payload/Terraria.app/Frameworks/PlayFabParty.framework
+PomeHLE::arm64_session: [arm64-image] running module initializer #73 at 0x2032548f4 for /private/tmp/terraria_arm64_app/Payload/Terraria.app/Frameworks/PlayFabParty.framework
+PomeHLE::arm64_session: [arm64-image] running module initializer #74 at 0x20325494c for /private/tmp/terraria_arm64_app/Payload/Terraria.app/Frameworks/PlayFabParty.framework
+PomeHLE::arm64_session: [arm64-image] running module initializer #75 at 0x2032549a4 for /private/tmp/terraria_arm64_app/Payload/Terraria.app/Frameworks/PlayFabParty.framework
+PomeHLE::arm64_session: [arm64-image] running module initializer #76 at 0x2032549fc for /private/tmp/terraria_arm64_app/Payload/Terraria.app/Frameworks/PlayFabParty.framework
+PomeHLE::arm64_session: [arm64-image] running module initializer #77 at 0x203254a48 for /private/tmp/terraria_arm64_app/Payload/Terraria.app/Frameworks/PlayFabParty.framework
+PomeHLE::arm64_session: [arm64-image] running module initializer #78 at 0x203254aa0 for /private/tmp/terraria_arm64_app/Payload/Terraria.app/Frameworks/PlayFabParty.framework
+PomeHLE::arm64_session: [arm64-image] running module initializer #79 at 0x203254af8 for /private/tmp/terraria_arm64_app/Payload/Terraria.app/Frameworks/PlayFabParty.framework
+PomeHLE::arm64_session: [arm64-image] running module initializer #80 at 0x203254b50 for /private/tmp/terraria_arm64_app/Payload/Terraria.app/Frameworks/PlayFabParty.framework
+PomeHLE::arm64_session: [arm64-image] running module initializer #81 at 0x203254ba8 for /private/tmp/terraria_arm64_app/Payload/Terraria.app/Frameworks/PlayFabParty.framework
+PomeHLE::arm64_session: [arm64-image] running module initializer #82 at 0x203254c00 for /private/tmp/terraria_arm64_app/Payload/Terraria.app/Frameworks/PlayFabParty.framework
+PomeHLE::arm64_session: [arm64-image] running module initializer #83 at 0x203254c58 for /private/tmp/terraria_arm64_app/Payload/Terraria.app/Frameworks/PlayFabParty.framework
+PomeHLE::arm64_session: [arm64-image] running module initializer #84 at 0x203254cb0 for /private/tmp/terraria_arm64_app/Payload/Terraria.app/Frameworks/PlayFabParty.framework
+PomeHLE::arm64_session: [arm64-image] running module initializer #85 at 0x203254d08 for /private/tmp/terraria_arm64_app/Payload/Terraria.app/Frameworks/PlayFabParty.framework
+PomeHLE::arm64_session: [arm64-image] running module initializer #86 at 0x203254d60 for /private/tmp/terraria_arm64_app/Payload/Terraria.app/Frameworks/PlayFabParty.framework
+PomeHLE::arm64_session: [arm64-image] running module initializer #87 at 0x203255d80 for /private/tmp/terraria_arm64_app/Payload/Terraria.app/Frameworks/PlayFabParty.framework
+PomeHLE::arm64_session: [arm64-image] running module initializer #88 at 0x203255dd8 for /private/tmp/terraria_arm64_app/Payload/Terraria.app/Frameworks/PlayFabParty.framework
+PomeHLE::arm64_session: [arm64-image] running module initializer #89 at 0x203255e30 for /private/tmp/terraria_arm64_app/Payload/Terraria.app/Frameworks/PlayFabParty.framework
+PomeHLE::arm64_session: [arm64-image] running module initializer #90 at 0x203255e88 for /private/tmp/terraria_arm64_app/Payload/Terraria.app/Frameworks/PlayFabParty.framework
+PomeHLE::arm64_session: [arm64-image] running module initializer #91 at 0x203255ed4 for /private/tmp/terraria_arm64_app/Payload/Terraria.app/Frameworks/PlayFabParty.framework
+PomeHLE::arm64_session: [arm64-image] running module initializer #92 at 0x203255f2c for /private/tmp/terraria_arm64_app/Payload/Terraria.app/Frameworks/PlayFabParty.framework
+PomeHLE::arm64_session: [arm64-image] running module initializer #93 at 0x203255f84 for /private/tmp/terraria_arm64_app/Payload/Terraria.app/Frameworks/PlayFabParty.framework
+PomeHLE::arm64_session: [arm64-image] running module initializer #94 at 0x203255fdc for /private/tmp/terraria_arm64_app/Payload/Terraria.app/Frameworks/PlayFabParty.framework
+PomeHLE::arm64_session: [arm64-image] running module initializer #95 at 0x203256034 for /private/tmp/terraria_arm64_app/Payload/Terraria.app/Frameworks/PlayFabParty.framework
+PomeHLE::arm64_session: [arm64-image] running module initializer #96 at 0x20325608c for /private/tmp/terraria_arm64_app/Payload/Terraria.app/Frameworks/PlayFabParty.framework
+PomeHLE::arm64_session: [arm64-image] running module initializer #97 at 0x2032560e4 for /private/tmp/terraria_arm64_app/Payload/Terraria.app/Frameworks/PlayFabParty.framework
+PomeHLE::arm64_session: [arm64-image] running module initializer #98 at 0x20325613c for /private/tmp/terraria_arm64_app/Payload/Terraria.app/Frameworks/PlayFabParty.framework
+PomeHLE::arm64_session: [arm64-image] running module initializer #99 at 0x203256194 for /private/tmp/terraria_arm64_app/Payload/Terraria.app/Frameworks/PlayFabParty.framework
+PomeHLE::arm64_session: [arm64-image] running module initializer #100 at 0x2032561ec for /private/tmp/terraria_arm64_app/Payload/Terraria.app/Frameworks/PlayFabParty.framework
+PomeHLE::arm64_session: [arm64-image] running module initializer #101 at 0x203259500 for /private/tmp/terraria_arm64_app/Payload/Terraria.app/Frameworks/PlayFabParty.framework
+PomeHLE::arm64_session: [arm64-image] running module initializer #102 at 0x203259558 for /private/tmp/terraria_arm64_app/Payload/Terraria.app/Frameworks/PlayFabParty.framework
+PomeHLE::arm64_session: [arm64-image] running module initializer #103 at 0x2032595b0 for /private/tmp/terraria_arm64_app/Payload/Terraria.app/Frameworks/PlayFabParty.framework
+PomeHLE::arm64_session: [arm64-image] running module initializer #104 at 0x203259608 for /private/tmp/terraria_arm64_app/Payload/Terraria.app/Frameworks/PlayFabParty.framework
+PomeHLE::arm64_session: [arm64-image] running module initializer #105 at 0x203259654 for /private/tmp/terraria_arm64_app/Payload/Terraria.app/Frameworks/PlayFabParty.framework
+PomeHLE::arm64_session: [arm64-image] running module initializer #106 at 0x2032596ac for /private/tmp/terraria_arm64_app/Payload/Terraria.app/Frameworks/PlayFabParty.framework
+PomeHLE::arm64_session: [arm64-image] running module initializer #107 at 0x203259704 for /private/tmp/terraria_arm64_app/Payload/Terraria.app/Frameworks/PlayFabParty.framework
+PomeHLE::arm64_session: [arm64-image] running module initializer #108 at 0x20325975c for /private/tmp/terraria_arm64_app/Payload/Terraria.app/Frameworks/PlayFabParty.framework
+PomeHLE::arm64_session: [arm64-image] running module initializer #109 at 0x2032597b4 for /private/tmp/terraria_arm64_app/Payload/Terraria.app/Frameworks/PlayFabParty.framework
+PomeHLE::arm64_session: [arm64-image] running module initializer #110 at 0x20325980c for /private/tmp/terraria_arm64_app/Payload/Terraria.app/Frameworks/PlayFabParty.framework
+PomeHLE::arm64_session: [arm64-image] running module initializer #111 at 0x203259864 for /private/tmp/terraria_arm64_app/Payload/Terraria.app/Frameworks/PlayFabParty.framework
+PomeHLE::arm64_session: [arm64-image] running module initializer #112 at 0x2032598bc for /private/tmp/terraria_arm64_app/Payload/Terraria.app/Frameworks/PlayFabParty.framework
+PomeHLE::arm64_session: [arm64-image] running module initializer #113 at 0x203259914 for /private/tmp/terraria_arm64_app/Payload/Terraria.app/Frameworks/PlayFabParty.framework
+PomeHLE::arm64_session: [arm64-image] running module initializer #114 at 0x20325996c for /private/tmp/terraria_arm64_app/Payload/Terraria.app/Frameworks/PlayFabParty.framework
+PomeHLE::arm64_session: [arm64-image] running module initializer #115 at 0x20325b234 for /private/tmp/terraria_arm64_app/Payload/Terraria.app/Frameworks/PlayFabParty.framework
+PomeHLE::arm64_session: [arm64-image] running module initializer #116 at 0x20325b28c for /private/tmp/terraria_arm64_app/Payload/Terraria.app/Frameworks/PlayFabParty.framework
+PomeHLE::arm64_session: [arm64-image] running module initializer #117 at 0x20325b2e4 for /private/tmp/terraria_arm64_app/Payload/Terraria.app/Frameworks/PlayFabParty.framework
+PomeHLE::arm64_session: [arm64-image] running module initializer #118 at 0x20325b33c for /private/tmp/terraria_arm64_app/Payload/Terraria.app/Frameworks/PlayFabParty.framework
+PomeHLE::arm64_session: [arm64-image] running module initializer #119 at 0x20325b388 for /private/tmp/terraria_arm64_app/Payload/Terraria.app/Frameworks/PlayFabParty.framework
+PomeHLE::arm64_session: [arm64-image] running module initializer #120 at 0x20325b3e0 for /private/tmp/terraria_arm64_app/Payload/Terraria.app/Frameworks/PlayFabParty.framework
+PomeHLE::arm64_session: [arm64-image] running module initializer #121 at 0x20325b438 for /private/tmp/terraria_arm64_app/Payload/Terraria.app/Frameworks/PlayFabParty.framework
+PomeHLE::arm64_session: [arm64-image] running module initializer #122 at 0x20325b490 for /private/tmp/terraria_arm64_app/Payload/Terraria.app/Frameworks/PlayFabParty.framework
+PomeHLE::arm64_session: [arm64-image] running module initializer #123 at 0x20325b4e8 for /private/tmp/terraria_arm64_app/Payload/Terraria.app/Frameworks/PlayFabParty.framework
+PomeHLE::arm64_session: [arm64-image] running module initializer #124 at 0x20325b540 for /private/tmp/terraria_arm64_app/Payload/Terraria.app/Frameworks/PlayFabParty.framework
+PomeHLE::arm64_session: [arm64-image] running module initializer #125 at 0x20325b598 for /private/tmp/terraria_arm64_app/Payload/Terraria.app/Frameworks/PlayFabParty.framework
+PomeHLE::arm64_session: [arm64-image] running module initializer #126 at 0x20325b5f0 for /private/tmp/terraria_arm64_app/Payload/Terraria.app/Frameworks/PlayFabParty.framework
+PomeHLE::arm64_session: [arm64-image] running module initializer #127 at 0x20325b648 for /private/tmp/terraria_arm64_app/Payload/Terraria.app/Frameworks/PlayFabParty.framework
+PomeHLE::arm64_session: [arm64-image] running module initializer #128 at 0x20325b6a0 for /private/tmp/terraria_arm64_app/Payload/Terraria.app/Frameworks/PlayFabParty.framework
+PomeHLE::arm64_session: [arm64-image] running module initializer #129 at 0x20325c468 for /private/tmp/terraria_arm64_app/Payload/Terraria.app/Frameworks/PlayFabParty.framework
+PomeHLE::arm64_session: [arm64-image] running module initializer #130 at 0x20325c4c0 for /private/tmp/terraria_arm64_app/Payload/Terraria.app/Frameworks/PlayFabParty.framework
+PomeHLE::arm64_session: [arm64-image] running module initializer #131 at 0x20325c518 for /private/tmp/terraria_arm64_app/Payload/Terraria.app/Frameworks/PlayFabParty.framework
+PomeHLE::arm64_session: [arm64-image] running module initializer #132 at 0x20325c570 for /private/tmp/terraria_arm64_app/Payload/Terraria.app/Frameworks/PlayFabParty.framework
+PomeHLE::arm64_session: [arm64-image] running module initializer #133 at 0x20325c5bc for /private/tmp/terraria_arm64_app/Payload/Terraria.app/Frameworks/PlayFabParty.framework
+PomeHLE::arm64_session: [arm64-image] running module initializer #134 at 0x20325c614 for /private/tmp/terraria_arm64_app/Payload/Terraria.app/Frameworks/PlayFabParty.framework
+PomeHLE::arm64_session: [arm64-image] running module initializer #135 at 0x20325c66c for /private/tmp/terraria_arm64_app/Payload/Terraria.app/Frameworks/PlayFabParty.framework
+PomeHLE::arm64_session: [arm64-image] running module initializer #136 at 0x20325c6c4 for /private/tmp/terraria_arm64_app/Payload/Terraria.app/Frameworks/PlayFabParty.framework
+PomeHLE::arm64_session: [arm64-image] running module initializer #137 at 0x20325c71c for /private/tmp/terraria_arm64_app/Payload/Terraria.app/Frameworks/PlayFabParty.framework
+PomeHLE::arm64_session: [arm64-image] running module initializer #138 at 0x20325c774 for /private/tmp/terraria_arm64_app/Payload/Terraria.app/Frameworks/PlayFabParty.framework
+PomeHLE::arm64_session: [arm64-image] running module initializer #139 at 0x20325c7cc for /private/tmp/terraria_arm64_app/Payload/Terraria.app/Frameworks/PlayFabParty.framework
+PomeHLE::arm64_session: [arm64-image] running module initializer #140 at 0x20325c824 for /private/tmp/terraria_arm64_app/Payload/Terraria.app/Frameworks/PlayFabParty.framework
+PomeHLE::arm64_session: [arm64-image] running module initializer #141 at 0x20325c87c for /private/tmp/terraria_arm64_app/Payload/Terraria.app/Frameworks/PlayFabParty.framework
+PomeHLE::arm64_session: [arm64-image] running module initializer #142 at 0x20325c8d4 for /private/tmp/terraria_arm64_app/Payload/Terraria.app/Frameworks/PlayFabParty.framework
+PomeHLE::arm64_session: [arm64-image] running module initializer #143 at 0x20325d7bc for /private/tmp/terraria_arm64_app/Payload/Terraria.app/Frameworks/PlayFabParty.framework
+PomeHLE::arm64_session: [arm64-image] running module initializer #144 at 0x20325d814 for /private/tmp/terraria_arm64_app/Payload/Terraria.app/Frameworks/PlayFabParty.framework
+PomeHLE::arm64_session: [arm64-image] running module initializer #145 at 0x20325d86c for /private/tmp/terraria_arm64_app/Payload/Terraria.app/Frameworks/PlayFabParty.framework
+PomeHLE::arm64_session: [arm64-image] running module initializer #146 at 0x20325d8c4 for /private/tmp/terraria_arm64_app/Payload/Terraria.app/Frameworks/PlayFabParty.framework
+PomeHLE::arm64_session: [arm64-image] running module initializer #147 at 0x20325d910 for /private/tmp/terraria_arm64_app/Payload/Terraria.app/Frameworks/PlayFabParty.framework
+PomeHLE::arm64_session: [arm64-image] running module initializer #148 at 0x20325d968 for /private/tmp/terraria_arm64_app/Payload/Terraria.app/Frameworks/PlayFabParty.framework
+PomeHLE::arm64_session: [arm64-image] running module initializer #149 at 0x20325d9c0 for /private/tmp/terraria_arm64_app/Payload/Terraria.app/Frameworks/PlayFabParty.framework
+PomeHLE::arm64_session: [arm64-image] running module initializer #150 at 0x20325da18 for /private/tmp/terraria_arm64_app/Payload/Terraria.app/Frameworks/PlayFabParty.framework
+PomeHLE::arm64_session: [arm64-image] running module initializer #151 at 0x20325da70 for /private/tmp/terraria_arm64_app/Payload/Terraria.app/Frameworks/PlayFabParty.framework
+PomeHLE::arm64_session: [arm64-image] running module initializer #152 at 0x20325dac8 for /private/tmp/terraria_arm64_app/Payload/Terraria.app/Frameworks/PlayFabParty.framework
+PomeHLE::arm64_session: [arm64-image] running module initializer #153 at 0x20325db20 for /private/tmp/terraria_arm64_app/Payload/Terraria.app/Frameworks/PlayFabParty.framework
+PomeHLE::arm64_session: [arm64-image] running module initializer #154 at 0x20325db78 for /private/tmp/terraria_arm64_app/Payload/Terraria.app/Frameworks/PlayFabParty.framework
+PomeHLE::arm64_session: [arm64-image] running module initializer #155 at 0x20325dbd0 for /private/tmp/terraria_arm64_app/Payload/Terraria.app/Frameworks/PlayFabParty.framework
+PomeHLE::arm64_session: [arm64-image] running module initializer #156 at 0x20325dc28 for /private/tmp/terraria_arm64_app/Payload/Terraria.app/Frameworks/PlayFabParty.framework
+PomeHLE::arm64_session: [arm64-image] running module initializer #157 at 0x20325ead8 for /private/tmp/terraria_arm64_app/Payload/Terraria.app/Frameworks/PlayFabParty.framework
+PomeHLE::arm64_session: [arm64-image] running module initializer #158 at 0x20325eb30 for /private/tmp/terraria_arm64_app/Payload/Terraria.app/Frameworks/PlayFabParty.framework
+PomeHLE::arm64_session: [arm64-image] running module initializer #159 at 0x20325eb88 for /private/tmp/terraria_arm64_app/Payload/Terraria.app/Frameworks/PlayFabParty.framework
+PomeHLE::arm64_session: [arm64-image] running module initializer #160 at 0x20325ebe0 for /private/tmp/terraria_arm64_app/Payload/Terraria.app/Frameworks/PlayFabParty.framework
+PomeHLE::arm64_session: [arm64-image] running module initializer #161 at 0x20325ec2c for /private/tmp/terraria_arm64_app/Payload/Terraria.app/Frameworks/PlayFabParty.framework
+PomeHLE::arm64_session: [arm64-image] running module initializer #162 at 0x20325ec84 for /private/tmp/terraria_arm64_app/Payload/Terraria.app/Frameworks/PlayFabParty.framework
+PomeHLE::arm64_session: [arm64-image] running module initializer #163 at 0x20325ecdc for /private/tmp/terraria_arm64_app/Payload/Terraria.app/Frameworks/PlayFabParty.framework
+PomeHLE::arm64_session: [arm64-image] running module initializer #164 at 0x20325ed34 for /private/tmp/terraria_arm64_app/Payload/Terraria.app/Frameworks/PlayFabParty.framework
+PomeHLE::arm64_session: [arm64-image] running module initializer #165 at 0x20325ed8c for /private/tmp/terraria_arm64_app/Payload/Terraria.app/Frameworks/PlayFabParty.framework
+PomeHLE::arm64_session: [arm64-image] running module initializer #166 at 0x20325ede4 for /private/tmp/terraria_arm64_app/Payload/Terraria.app/Frameworks/PlayFabParty.framework
+PomeHLE::arm64_session: [arm64-image] running module initializer #167 at 0x20325ee3c for /private/tmp/terraria_arm64_app/Payload/Terraria.app/Frameworks/PlayFabParty.framework
+PomeHLE::arm64_session: [arm64-image] running module initializer #168 at 0x20325ee94 for /private/tmp/terraria_arm64_app/Payload/Terraria.app/Frameworks/PlayFabParty.framework
+PomeHLE::arm64_session: [arm64-image] running module initializer #169 at 0x20325eeec for /private/tmp/terraria_arm64_app/Payload/Terraria.app/Frameworks/PlayFabParty.framework
+PomeHLE::arm64_session: [arm64-image] running module initializer #170 at 0x20325ef44 for /private/tmp/terraria_arm64_app/Payload/Terraria.app/Frameworks/PlayFabParty.framework
+PomeHLE::arm64_session: [arm64-image] running module initializer #171 at 0x20325fc5c for /private/tmp/terraria_arm64_app/Payload/Terraria.app/Frameworks/PlayFabParty.framework
+PomeHLE::arm64_session: [arm64-image] running module initializer #172 at 0x20325fcb4 for /private/tmp/terraria_arm64_app/Payload/Terraria.app/Frameworks/PlayFabParty.framework
+PomeHLE::arm64_session: [arm64-image] running module initializer #173 at 0x20325fd0c for /private/tmp/terraria_arm64_app/Payload/Terraria.app/Frameworks/PlayFabParty.framework
+PomeHLE::arm64_session: [arm64-image] running module initializer #174 at 0x20325fd64 for /private/tmp/terraria_arm64_app/Payload/Terraria.app/Frameworks/PlayFabParty.framework
+PomeHLE::arm64_session: [arm64-image] running module initializer #175 at 0x20325fdb0 for /private/tmp/terraria_arm64_app/Payload/Terraria.app/Frameworks/PlayFabParty.framework
+PomeHLE::arm64_session: [arm64-image] running module initializer #176 at 0x20325fe08 for /private/tmp/terraria_arm64_app/Payload/Terraria.app/Frameworks/PlayFabParty.framework
+PomeHLE::arm64_session: [arm64-image] running module initializer #177 at 0x20325fe60 for /private/tmp/terraria_arm64_app/Payload/Terraria.app/Frameworks/PlayFabParty.framework
+PomeHLE::arm64_session: [arm64-image] running module initializer #178 at 0x20325feb8 for /private/tmp/terraria_arm64_app/Payload/Terraria.app/Frameworks/PlayFabParty.framework
+PomeHLE::arm64_session: [arm64-image] running module initializer #179 at 0x20325ff10 for /private/tmp/terraria_arm64_app/Payload/Terraria.app/Frameworks/PlayFabParty.framework
+PomeHLE::arm64_session: [arm64-image] running module initializer #180 at 0x20325ff68 for /private/tmp/terraria_arm64_app/Payload/Terraria.app/Frameworks/PlayFabParty.framework
+PomeHLE::arm64_session: [arm64-image] running module initializer #181 at 0x20325ffc0 for /private/tmp/terraria_arm64_app/Payload/Terraria.app/Frameworks/PlayFabParty.framework
+PomeHLE::arm64_session: [arm64-image] running module initializer #182 at 0x203260018 for /private/tmp/terraria_arm64_app/Payload/Terraria.app/Frameworks/PlayFabParty.framework
+PomeHLE::arm64_session: [arm64-image] running module initializer #183 at 0x203260070 for /private/tmp/terraria_arm64_app/Payload/Terraria.app/Frameworks/PlayFabParty.framework
+PomeHLE::arm64_session: [arm64-image] running module initializer #184 at 0x2032600c8 for /private/tmp/terraria_arm64_app/Payload/Terraria.app/Frameworks/PlayFabParty.framework
+PomeHLE::arm64_session: [arm64-image] running module initializer #185 at 0x203261678 for /private/tmp/terraria_arm64_app/Payload/Terraria.app/Frameworks/PlayFabParty.framework
+PomeHLE::arm64_session: [arm64-image] running module initializer #186 at 0x2032616d0 for /private/tmp/terraria_arm64_app/Payload/Terraria.app/Frameworks/PlayFabParty.framework
+PomeHLE::arm64_session: [arm64-image] running module initializer #187 at 0x203261728 for /private/tmp/terraria_arm64_app/Payload/Terraria.app/Frameworks/PlayFabParty.framework
+PomeHLE::arm64_session: [arm64-image] running module initializer #188 at 0x203261780 for /private/tmp/terraria_arm64_app/Payload/Terraria.app/Frameworks/PlayFabParty.framework
+PomeHLE::arm64_session: [arm64-image] running module initializer #189 at 0x2032617cc for /private/tmp/terraria_arm64_app/Payload/Terraria.app/Frameworks/PlayFabParty.framework
+PomeHLE::arm64_session: [arm64-image] running module initializer #190 at 0x203261824 for /private/tmp/terraria_arm64_app/Payload/Terraria.app/Frameworks/PlayFabParty.framework
+PomeHLE::arm64_session: [arm64-image] running module initializer #191 at 0x20326187c for /private/tmp/terraria_arm64_app/Payload/Terraria.app/Frameworks/PlayFabParty.framework
+PomeHLE::arm64_session: [arm64-image] running module initializer #192 at 0x2032618d4 for /private/tmp/terraria_arm64_app/Payload/Terraria.app/Frameworks/PlayFabParty.framework
+PomeHLE::arm64_session: [arm64-image] running module initializer #193 at 0x20326192c for /private/tmp/terraria_arm64_app/Payload/Terraria.app/Frameworks/PlayFabParty.framework
+PomeHLE::arm64_session: [arm64-image] running module initializer #194 at 0x203261984 for /private/tmp/terraria_arm64_app/Payload/Terraria.app/Frameworks/PlayFabParty.framework
+PomeHLE::arm64_session: [arm64-image] running module initializer #195 at 0x2032619dc for /private/tmp/terraria_arm64_app/Payload/Terraria.app/Frameworks/PlayFabParty.framework
+PomeHLE::arm64_session: [arm64-image] running module initializer #196 at 0x203261a34 for /private/tmp/terraria_arm64_app/Payload/Terraria.app/Frameworks/PlayFabParty.framework
+PomeHLE::arm64_session: [arm64-image] running module initializer #197 at 0x203261a8c for /private/tmp/terraria_arm64_app/Payload/Terraria.app/Frameworks/PlayFabParty.framework
+PomeHLE::arm64_session: [arm64-image] running module initializer #198 at 0x203261ae4 for /private/tmp/terraria_arm64_app/Payload/Terraria.app/Frameworks/PlayFabParty.framework
+PomeHLE::arm64_session: [arm64-image] running module initializer #199 at 0x203263bf0 for /private/tmp/terraria_arm64_app/Payload/Terraria.app/Frameworks/PlayFabParty.framework
+PomeHLE::arm64_session: [arm64-image] running module initializer #200 at 0x203263c48 for /private/tmp/terraria_arm64_app/Payload/Terraria.app/Frameworks/PlayFabParty.framework
+PomeHLE::arm64_session: [arm64-image] running module initializer #201 at 0x203263ca0 for /private/tmp/terraria_arm64_app/Payload/Terraria.app/Frameworks/PlayFabParty.framework
+PomeHLE::arm64_session: [arm64-image] running module initializer #202 at 0x203263cf8 for /private/tmp/terraria_arm64_app/Payload/Terraria.app/Frameworks/PlayFabParty.framework
+PomeHLE::arm64_session: [arm64-image] running module initializer #203 at 0x203263d44 for /private/tmp/terraria_arm64_app/Payload/Terraria.app/Frameworks/PlayFabParty.framework
+PomeHLE::arm64_session: [arm64-image] running module initializer #204 at 0x203263d9c for /private/tmp/terraria_arm64_app/Payload/Terraria.app/Frameworks/PlayFabParty.framework
+PomeHLE::arm64_session: [arm64-image] running module initializer #205 at 0x203263df4 for /private/tmp/terraria_arm64_app/Payload/Terraria.app/Frameworks/PlayFabParty.framework
+PomeHLE::arm64_session: [arm64-image] running module initializer #206 at 0x203263e4c for /private/tmp/terraria_arm64_app/Payload/Terraria.app/Frameworks/PlayFabParty.framework
+PomeHLE::arm64_session: [arm64-image] running module initializer #207 at 0x203263ea4 for /private/tmp/terraria_arm64_app/Payload/Terraria.app/Frameworks/PlayFabParty.framework
+PomeHLE::arm64_session: [arm64-image] running module initializer #208 at 0x203263efc for /private/tmp/terraria_arm64_app/Payload/Terraria.app/Frameworks/PlayFabParty.framework
+PomeHLE::arm64_session: [arm64-image] running module initializer #209 at 0x203263f54 for /private/tmp/terraria_arm64_app/Payload/Terraria.app/Frameworks/PlayFabParty.framework
+PomeHLE::arm64_session: [arm64-image] running module initializer #210 at 0x203263fac for /private/tmp/terraria_arm64_app/Payload/Terraria.app/Frameworks/PlayFabParty.framework
+PomeHLE::arm64_session: [arm64-image] running module initializer #211 at 0x203264004 for /private/tmp/terraria_arm64_app/Payload/Terraria.app/Frameworks/PlayFabParty.framework
+PomeHLE::arm64_session: [arm64-image] running module initializer #212 at 0x20326405c for /private/tmp/terraria_arm64_app/Payload/Terraria.app/Frameworks/PlayFabParty.framework
+PomeHLE::arm64_session: [arm64-image] running module initializer #213 at 0x203264e28 for /private/tmp/terraria_arm64_app/Payload/Terraria.app/Frameworks/PlayFabParty.framework
+PomeHLE::arm64_session: [arm64-image] running module initializer #214 at 0x203264e80 for /private/tmp/terraria_arm64_app/Payload/Terraria.app/Frameworks/PlayFabParty.framework
+PomeHLE::arm64_session: [arm64-image] running module initializer #215 at 0x203264ed8 for /private/tmp/terraria_arm64_app/Payload/Terraria.app/Frameworks/PlayFabParty.framework
+PomeHLE::arm64_session: [arm64-image] running module initializer #216 at 0x203264f30 for /private/tmp/terraria_arm64_app/Payload/Terraria.app/Frameworks/PlayFabParty.framework
+PomeHLE::arm64_session: [arm64-image] running module initializer #217 at 0x203264f7c for /private/tmp/terraria_arm64_app/Payload/Terraria.app/Frameworks/PlayFabParty.framework
+PomeHLE::arm64_session: [arm64-image] running module initializer #218 at 0x203264fd4 for /private/tmp/terraria_arm64_app/Payload/Terraria.app/Frameworks/PlayFabParty.framework
+PomeHLE::arm64_session: [arm64-image] running module initializer #219 at 0x20326502c for /private/tmp/terraria_arm64_app/Payload/Terraria.app/Frameworks/PlayFabParty.framework
+PomeHLE::arm64_session: [arm64-image] running module initializer #220 at 0x203265084 for /private/tmp/terraria_arm64_app/Payload/Terraria.app/Frameworks/PlayFabParty.framework
+PomeHLE::arm64_session: [arm64-image] running module initializer #221 at 0x2032650dc for /private/tmp/terraria_arm64_app/Payload/Terraria.app/Frameworks/PlayFabParty.framework
+PomeHLE::arm64_session: [arm64-image] running module initializer #222 at 0x203265134 for /private/tmp/terraria_arm64_app/Payload/Terraria.app/Frameworks/PlayFabParty.framework
+PomeHLE::arm64_session: [arm64-image] running module initializer #223 at 0x20326518c for /private/tmp/terraria_arm64_app/Payload/Terraria.app/Frameworks/PlayFabParty.framework
+PomeHLE::arm64_session: [arm64-image] running module initializer #224 at 0x2032651e4 for /private/tmp/terraria_arm64_app/Payload/Terraria.app/Frameworks/PlayFabParty.framework
+PomeHLE::arm64_session: [arm64-image] running module initializer #225 at 0x20326523c for /private/tmp/terraria_arm64_app/Payload/Terraria.app/Frameworks/PlayFabParty.framework
+PomeHLE::arm64_session: [arm64-image] running module initializer #226 at 0x203265294 for /private/tmp/terraria_arm64_app/Payload/Terraria.app/Frameworks/PlayFabParty.framework
+PomeHLE::arm64_session: [arm64-image] running module initializer #227 at 0x20326602c for /private/tmp/terraria_arm64_app/Payload/Terraria.app/Frameworks/PlayFabParty.framework
+PomeHLE::arm64_session: [arm64-image] running module initializer #228 at 0x203266084 for /private/tmp/terraria_arm64_app/Payload/Terraria.app/Frameworks/PlayFabParty.framework
+PomeHLE::arm64_session: [arm64-image] running module initializer #229 at 0x2032660dc for /private/tmp/terraria_arm64_app/Payload/Terraria.app/Frameworks/PlayFabParty.framework
+PomeHLE::arm64_session: [arm64-image] running module initializer #230 at 0x203266134 for /private/tmp/terraria_arm64_app/Payload/Terraria.app/Frameworks/PlayFabParty.framework
+PomeHLE::arm64_session: [arm64-image] running module initializer #231 at 0x203266180 for /private/tmp/terraria_arm64_app/Payload/Terraria.app/Frameworks/PlayFabParty.framework
+PomeHLE::arm64_session: [arm64-image] running module initializer #232 at 0x2032661d8 for /private/tmp/terraria_arm64_app/Payload/Terraria.app/Frameworks/PlayFabParty.framework
+PomeHLE::arm64_session: [arm64-image] running module initializer #233 at 0x203266230 for /private/tmp/terraria_arm64_app/Payload/Terraria.app/Frameworks/PlayFabParty.framework
+PomeHLE::arm64_session: [arm64-image] running module initializer #234 at 0x203266288 for /private/tmp/terraria_arm64_app/Payload/Terraria.app/Frameworks/PlayFabParty.framework
+PomeHLE::arm64_session: [arm64-image] running module initializer #235 at 0x2032662e0 for /private/tmp/terraria_arm64_app/Payload/Terraria.app/Frameworks/PlayFabParty.framework
+PomeHLE::arm64_session: [arm64-image] running module initializer #236 at 0x203266338 for /private/tmp/terraria_arm64_app/Payload/Terraria.app/Frameworks/PlayFabParty.framework
+PomeHLE::arm64_session: [arm64-image] running module initializer #237 at 0x203266390 for /private/tmp/terraria_arm64_app/Payload/Terraria.app/Frameworks/PlayFabParty.framework
+PomeHLE::arm64_session: [arm64-image] running module initializer #238 at 0x2032663e8 for /private/tmp/terraria_arm64_app/Payload/Terraria.app/Frameworks/PlayFabParty.framework
+PomeHLE::arm64_session: [arm64-image] running module initializer #239 at 0x203266440 for /private/tmp/terraria_arm64_app/Payload/Terraria.app/Frameworks/PlayFabParty.framework
+PomeHLE::arm64_session: [arm64-image] running module initializer #240 at 0x203266498 for /private/tmp/terraria_arm64_app/Payload/Terraria.app/Frameworks/PlayFabParty.framework
+PomeHLE::arm64_session: [arm64-image] running module initializer #241 at 0x203267b84 for /private/tmp/terraria_arm64_app/Payload/Terraria.app/Frameworks/PlayFabParty.framework
+PomeHLE::arm64_session: [arm64-image] running module initializer #242 at 0x203267bdc for /private/tmp/terraria_arm64_app/Payload/Terraria.app/Frameworks/PlayFabParty.framework
+PomeHLE::arm64_session: [arm64-image] running module initializer #243 at 0x203267c34 for /private/tmp/terraria_arm64_app/Payload/Terraria.app/Frameworks/PlayFabParty.framework
+PomeHLE::arm64_session: [arm64-image] running module initializer #244 at 0x203267c8c for /private/tmp/terraria_arm64_app/Payload/Terraria.app/Frameworks/PlayFabParty.framework
+PomeHLE::arm64_session: [arm64-image] running module initializer #245 at 0x203267cd8 for /private/tmp/terraria_arm64_app/Payload/Terraria.app/Frameworks/PlayFabParty.framework
+PomeHLE::arm64_session: [arm64-image] running module initializer #246 at 0x203267d30 for /private/tmp/terraria_arm64_app/Payload/Terraria.app/Frameworks/PlayFabParty.framework
+PomeHLE::arm64_session: [arm64-image] running module initializer #247 at 0x203267d88 for /private/tmp/terraria_arm64_app/Payload/Terraria.app/Frameworks/PlayFabParty.framework
+PomeHLE::arm64_session: [arm64-image] running module initializer #248 at 0x203267de0 for /private/tmp/terraria_arm64_app/Payload/Terraria.app/Frameworks/PlayFabParty.framework
+PomeHLE::arm64_session: [arm64-image] running module initializer #249 at 0x203267e38 for /private/tmp/terraria_arm64_app/Payload/Terraria.app/Frameworks/PlayFabParty.framework
+PomeHLE::arm64_session: [arm64-image] running module initializer #250 at 0x203267e90 for /private/tmp/terraria_arm64_app/Payload/Terraria.app/Frameworks/PlayFabParty.framework
+PomeHLE::arm64_session: [arm64-image] running module initializer #251 at 0x203267ee8 for /private/tmp/terraria_arm64_app/Payload/Terraria.app/Frameworks/PlayFabParty.framework
+PomeHLE::arm64_session: [arm64-image] running module initializer #252 at 0x203267f40 for /private/tmp/terraria_arm64_app/Payload/Terraria.app/Frameworks/PlayFabParty.framework
+PomeHLE::arm64_session: [arm64-image] running module initializer #253 at 0x203267f98 for /private/tmp/terraria_arm64_app/Payload/Terraria.app/Frameworks/PlayFabParty.framework
+PomeHLE::arm64_session: [arm64-image] running module initializer #254 at 0x203267ff0 for /private/tmp/terraria_arm64_app/Payload/Terraria.app/Frameworks/PlayFabParty.framework
+PomeHLE::arm64_session: [arm64-image] running module initializer #255 at 0x203268da0 for /private/tmp/terraria_arm64_app/Payload/Terraria.app/Frameworks/PlayFabParty.framework
+PomeHLE::arm64_session: [arm64-image] running module initializer #256 at 0x203268df8 for /private/tmp/terraria_arm64_app/Payload/Terraria.app/Frameworks/PlayFabParty.framework
+PomeHLE::arm64_session: [arm64-image] running module initializer #257 at 0x203268e50 for /private/tmp/terraria_arm64_app/Payload/Terraria.app/Frameworks/PlayFabParty.framework
+PomeHLE::arm64_session: [arm64-image] running module initializer #258 at 0x203268ea8 for /private/tmp/terraria_arm64_app/Payload/Terraria.app/Frameworks/PlayFabParty.framework
+PomeHLE::arm64_session: [arm64-image] running module initializer #259 at 0x203268ef4 for /private/tmp/terraria_arm64_app/Payload/Terraria.app/Frameworks/PlayFabParty.framework
+PomeHLE::arm64_session: [arm64-image] running module initializer #260 at 0x203268f4c for /private/tmp/terraria_arm64_app/Payload/Terraria.app/Frameworks/PlayFabParty.framework
+PomeHLE::arm64_session: [arm64-image] running module initializer #261 at 0x203268fa4 for /private/tmp/terraria_arm64_app/Payload/Terraria.app/Frameworks/PlayFabParty.framework
+PomeHLE::arm64_session: [arm64-image] running module initializer #262 at 0x203268ffc for /private/tmp/terraria_arm64_app/Payload/Terraria.app/Frameworks/PlayFabParty.framework
+PomeHLE::arm64_session: [arm64-image] running module initializer #263 at 0x203269054 for /private/tmp/terraria_arm64_app/Payload/Terraria.app/Frameworks/PlayFabParty.framework
+PomeHLE::arm64_session: [arm64-image] running module initializer #264 at 0x2032690ac for /private/tmp/terraria_arm64_app/Payload/Terraria.app/Frameworks/PlayFabParty.framework
+PomeHLE::arm64_session: [arm64-image] running module initializer #265 at 0x203269104 for /private/tmp/terraria_arm64_app/Payload/Terraria.app/Frameworks/PlayFabParty.framework
+PomeHLE::arm64_session: [arm64-image] running module initializer #266 at 0x20326915c for /private/tmp/terraria_arm64_app/Payload/Terraria.app/Frameworks/PlayFabParty.framework
+PomeHLE::arm64_session: [arm64-image] running module initializer #267 at 0x2032691b4 for /private/tmp/terraria_arm64_app/Payload/Terraria.app/Frameworks/PlayFabParty.framework
+PomeHLE::arm64_session: [arm64-image] running module initializer #268 at 0x20326920c for /private/tmp/terraria_arm64_app/Payload/Terraria.app/Frameworks/PlayFabParty.framework
+PomeHLE::arm64_session: [arm64-image] running module initializer #269 at 0x20327e88c for /private/tmp/terraria_arm64_app/Payload/Terraria.app/Frameworks/PlayFabParty.framework
+PomeHLE::arm64_session: [arm64-image] running module initializer #270 at 0x20327e8e4 for /private/tmp/terraria_arm64_app/Payload/Terraria.app/Frameworks/PlayFabParty.framework
+PomeHLE::arm64_session: [arm64-image] running module initializer #271 at 0x20327e93c for /private/tmp/terraria_arm64_app/Payload/Terraria.app/Frameworks/PlayFabParty.framework
+PomeHLE::arm64_session: [arm64-image] running module initializer #272 at 0x20327e994 for /private/tmp/terraria_arm64_app/Payload/Terraria.app/Frameworks/PlayFabParty.framework
+PomeHLE::arm64_session: [arm64-image] running module initializer #273 at 0x20327e9e0 for /private/tmp/terraria_arm64_app/Payload/Terraria.app/Frameworks/PlayFabParty.framework
+PomeHLE::arm64_session: [arm64-image] running module initializer #274 at 0x20327ea38 for /private/tmp/terraria_arm64_app/Payload/Terraria.app/Frameworks/PlayFabParty.framework
+PomeHLE::arm64_session: [arm64-image] running module initializer #275 at 0x20327ea90 for /private/tmp/terraria_arm64_app/Payload/Terraria.app/Frameworks/PlayFabParty.framework
+PomeHLE::arm64_session: [arm64-image] running module initializer #276 at 0x20327eae8 for /private/tmp/terraria_arm64_app/Payload/Terraria.app/Frameworks/PlayFabParty.framework
+PomeHLE::arm64_session: [arm64-image] running module initializer #277 at 0x20327eb40 for /private/tmp/terraria_arm64_app/Payload/Terraria.app/Frameworks/PlayFabParty.framework
+PomeHLE::arm64_session: [arm64-image] running module initializer #278 at 0x20327eb98 for /private/tmp/terraria_arm64_app/Payload/Terraria.app/Frameworks/PlayFabParty.framework
+PomeHLE::arm64_session: [arm64-image] running module initializer #279 at 0x20327ebf0 for /private/tmp/terraria_arm64_app/Payload/Terraria.app/Frameworks/PlayFabParty.framework
+PomeHLE::arm64_session: [arm64-image] running module initializer #280 at 0x20327ec48 for /private/tmp/terraria_arm64_app/Payload/Terraria.app/Frameworks/PlayFabParty.framework
+PomeHLE::arm64_session: [arm64-image] running module initializer #281 at 0x20327eca0 for /private/tmp/terraria_arm64_app/Payload/Terraria.app/Frameworks/PlayFabParty.framework
+PomeHLE::arm64_session: [arm64-image] running module initializer #282 at 0x20327ecf8 for /private/tmp/terraria_arm64_app/Payload/Terraria.app/Frameworks/PlayFabParty.framework
+PomeHLE::arm64_session: [arm64-image] running module initializer #283 at 0x20327f550 for /private/tmp/terraria_arm64_app/Payload/Terraria.app/Frameworks/PlayFabParty.framework
+PomeHLE::arm64_session: [arm64-image] running module initializer #284 at 0x203280874 for /private/tmp/terraria_arm64_app/Payload/Terraria.app/Frameworks/PlayFabParty.framework
+PomeHLE::arm64_session: [arm64-image] running module initializer #285 at 0x2032808cc for /private/tmp/terraria_arm64_app/Payload/Terraria.app/Frameworks/PlayFabParty.framework
+PomeHLE::arm64_session: [arm64-image] running module initializer #286 at 0x203280924 for /private/tmp/terraria_arm64_app/Payload/Terraria.app/Frameworks/PlayFabParty.framework
+PomeHLE::arm64_session: [arm64-image] running module initializer #287 at 0x20328097c for /private/tmp/terraria_arm64_app/Payload/Terraria.app/Frameworks/PlayFabParty.framework
+PomeHLE::arm64_session: [arm64-image] running module initializer #288 at 0x2032809c8 for /private/tmp/terraria_arm64_app/Payload/Terraria.app/Frameworks/PlayFabParty.framework
+PomeHLE::arm64_session: [arm64-image] running module initializer #289 at 0x203280a20 for /private/tmp/terraria_arm64_app/Payload/Terraria.app/Frameworks/PlayFabParty.framework
+PomeHLE::arm64_session: [arm64-image] running module initializer #290 at 0x203280a78 for /private/tmp/terraria_arm64_app/Payload/Terraria.app/Frameworks/PlayFabParty.framework
+PomeHLE::arm64_session: [arm64-image] running module initializer #291 at 0x203280ad0 for /private/tmp/terraria_arm64_app/Payload/Terraria.app/Frameworks/PlayFabParty.framework
+PomeHLE::arm64_session: [arm64-image] running module initializer #292 at 0x203280b28 for /private/tmp/terraria_arm64_app/Payload/Terraria.app/Frameworks/PlayFabParty.framework
+PomeHLE::arm64_session: [arm64-image] running module initializer #293 at 0x203280b80 for /private/tmp/terraria_arm64_app/Payload/Terraria.app/Frameworks/PlayFabParty.framework
+PomeHLE::arm64_session: [arm64-image] running module initializer #294 at 0x203280bd8 for /private/tmp/terraria_arm64_app/Payload/Terraria.app/Frameworks/PlayFabParty.framework
+PomeHLE::arm64_session: [arm64-image] running module initializer #295 at 0x203280c30 for /private/tmp/terraria_arm64_app/Payload/Terraria.app/Frameworks/PlayFabParty.framework
+PomeHLE::arm64_session: [arm64-image] running module initializer #296 at 0x203280c88 for /private/tmp/terraria_arm64_app/Payload/Terraria.app/Frameworks/PlayFabParty.framework
+PomeHLE::arm64_session: [arm64-image] running module initializer #297 at 0x203280ce0 for /private/tmp/terraria_arm64_app/Payload/Terraria.app/Frameworks/PlayFabParty.framework
+PomeHLE::arm64_session: [arm64-image] running module initializer #298 at 0x203281d9c for /private/tmp/terraria_arm64_app/Payload/Terraria.app/Frameworks/PlayFabParty.framework
+PomeHLE::arm64_session: [arm64-image] running module initializer #299 at 0x203281df4 for /private/tmp/terraria_arm64_app/Payload/Terraria.app/Frameworks/PlayFabParty.framework
+PomeHLE::arm64_session: [arm64-image] running module initializer #300 at 0x203281e4c for /private/tmp/terraria_arm64_app/Payload/Terraria.app/Frameworks/PlayFabParty.framework
+PomeHLE::arm64_session: [arm64-image] running module initializer #301 at 0x203281ea4 for /private/tmp/terraria_arm64_app/Payload/Terraria.app/Frameworks/PlayFabParty.framework
+PomeHLE::arm64_session: [arm64-image] running module initializer #302 at 0x203281ef0 for /private/tmp/terraria_arm64_app/Payload/Terraria.app/Frameworks/PlayFabParty.framework
+PomeHLE::arm64_session: [arm64-image] running module initializer #303 at 0x203281f48 for /private/tmp/terraria_arm64_app/Payload/Terraria.app/Frameworks/PlayFabParty.framework
+PomeHLE::arm64_session: [arm64-image] running module initializer #304 at 0x203281fa0 for /private/tmp/terraria_arm64_app/Payload/Terraria.app/Frameworks/PlayFabParty.framework
+PomeHLE::arm64_session: [arm64-image] running module initializer #305 at 0x203281ff8 for /private/tmp/terraria_arm64_app/Payload/Terraria.app/Frameworks/PlayFabParty.framework
+PomeHLE::arm64_session: [arm64-image] running module initializer #306 at 0x203282050 for /private/tmp/terraria_arm64_app/Payload/Terraria.app/Frameworks/PlayFabParty.framework
+PomeHLE::arm64_session: [arm64-image] running module initializer #307 at 0x2032820a8 for /private/tmp/terraria_arm64_app/Payload/Terraria.app/Frameworks/PlayFabParty.framework
+PomeHLE::arm64_session: [arm64-image] running module initializer #308 at 0x203282100 for /private/tmp/terraria_arm64_app/Payload/Terraria.app/Frameworks/PlayFabParty.framework
+PomeHLE::arm64_session: [arm64-image] running module initializer #309 at 0x203282158 for /private/tmp/terraria_arm64_app/Payload/Terraria.app/Frameworks/PlayFabParty.framework
+PomeHLE::arm64_session: [arm64-image] running module initializer #310 at 0x2032821b0 for /private/tmp/terraria_arm64_app/Payload/Terraria.app/Frameworks/PlayFabParty.framework
+PomeHLE::arm64_session: [arm64-image] running module initializer #311 at 0x203282208 for /private/tmp/terraria_arm64_app/Payload/Terraria.app/Frameworks/PlayFabParty.framework
+PomeHLE::arm64_session: [arm64-image] running module initializer #312 at 0x203293278 for /private/tmp/terraria_arm64_app/Payload/Terraria.app/Frameworks/PlayFabParty.framework
+PomeHLE::arm64_session: [arm64-image] running module initializer #313 at 0x203298184 for /private/tmp/terraria_arm64_app/Payload/Terraria.app/Frameworks/PlayFabParty.framework
+PomeHLE::arm64_session: [arm64-image] running module initializer #314 at 0x203298580 for /private/tmp/terraria_arm64_app/Payload/Terraria.app/Frameworks/PlayFabParty.framework
+PomeHLE::arm64_session: [arm64-image] running module initializer #315 at 0x20329db18 for /private/tmp/terraria_arm64_app/Payload/Terraria.app/Frameworks/PlayFabParty.framework
+PomeHLE::arm64_session: [arm64-image] running module initializer #316 at 0x2033022bc for /private/tmp/terraria_arm64_app/Payload/Terraria.app/Frameworks/PlayFabParty.framework
+PomeHLE::arm64_session: [arm64-image] running module initializer #317 at 0x203320e40 for /private/tmp/terraria_arm64_app/Payload/Terraria.app/Frameworks/PlayFabParty.framework
+PomeHLE::arm64_session: [arm64-image] running module initializer #318 at 0x203325d20 for /private/tmp/terraria_arm64_app/Payload/Terraria.app/Frameworks/PlayFabParty.framework
+PomeHLE::arm64_session: fopen: /tmp/terraria_arm64_docs/PlayFabPartyLogger.json mode=rb -> not found
+PomeHLE::arm64_session: [arm64-image] running module initializer #319 at 0x20336e2d4 for /private/tmp/terraria_arm64_app/Payload/Terraria.app/Frameworks/PlayFabParty.framework
+PomeHLE::arm64_session: [arm64-image] running module initializer #320 at 0x203385e14 for /private/tmp/terraria_arm64_app/Payload/Terraria.app/Frameworks/PlayFabParty.framework
+PomeHLE::arm64_session: [arm64-image] running module initializer #321 at 0x2033ab050 for /private/tmp/terraria_arm64_app/Payload/Terraria.app/Frameworks/PlayFabParty.framework
+PomeHLE::arm64_session: [arm64-image] loaded framework path=/private/tmp/terraria_arm64_app/Payload/Terraria.app/Frameworks/PlayFabParty.framework load_address=0x203000000 slide=0x203000000 rebased=20290 objc_classes=1 bound=2779 direct=43 first_missing=Some("__ZNKSt11logic_error4whatEv") +load=0 module_initializers=321 principal="AudioFocusHandleObjC"@0x203668ce0
+PomeHLE::objc64: Using stub class CMMotionManager (all messages return nil)
+PomeHLE::objc64: Using stub class AVAssetReader (all messages return nil)
+PomeHLE::objc64: Using stub class AVAssetReaderTrackOutput (all messages return nil)
+PomeHLE::objc64: Using stub class AVMutableAudioMix (all messages return nil)
+PomeHLE::objc64: Using stub class AVMutableAudioMixInputParameters (all messages return nil)
+PomeHLE::objc64: Using stub class AVMutableComposition (all messages return nil)
+PomeHLE::objc64: Using stub class AVPlayer (all messages return nil)
+PomeHLE::objc64: Using stub class AVPlayerItem (all messages return nil)
+PomeHLE::objc64: Using stub class AVPlayerItemVideoOutput (all messages return nil)
+PomeHLE::objc64: Using stub class AVPlayerLayer (all messages return nil)
+PomeHLE::objc64: Using stub class AVURLAsset (all messages return nil)
+PomeHLE::objc64: Using stub class AVPlayerViewController (all messages return nil)
+PomeHLE::objc64: Using stub class NSHTTPCookieStorage (all messages return nil)
+PomeHLE::objc64: Using stub class NSHTTPURLResponse (all messages return nil)
+PomeHLE::objc64: Using stub class NSURLCredential (all messages return nil)
+PomeHLE::objc64: Using stub class NSAssertionHandler (all messages return nil)
+PomeHLE::objc64: Using stub class NSLayoutConstraint (all messages return nil)
+PomeHLE::objc64: Using stub class NSMapTable (all messages return nil)
+PomeHLE::objc64: Using stub class NSMutableString (all messages return nil)
+PomeHLE::objc64: Using stub class NSOperationQueue (all messages return nil)
+PomeHLE::objc64: Using stub class NSProcessInfo (all messages return nil)
+PomeHLE::objc64: Using stub class NSPropertyListSerialization (all messages return nil)
+PomeHLE::objc64: Using stub class CADisplayLink (all messages return nil)
+PomeHLE::objc64: Using stub class CATransaction (all messages return nil)
+PomeHLE::objc64: Using stub class UIActivityIndicatorView (all messages return nil)
+PomeHLE::objc64: Using stub class UIAlertAction (all messages return nil)
+PomeHLE::objc64: Using stub class UIAlertController (all messages return nil)
+PomeHLE::objc64: Using stub class UIBarButtonItem (all messages return nil)
+PomeHLE::objc64: Using stub class UIColor (all messages return nil)
+PomeHLE::objc64: Using stub class UIImageView (all messages return nil)
+PomeHLE::objc64: Using stub class UIKeyCommand (all messages return nil)
+PomeHLE::objc64: Using stub class UILocalNotification (all messages return nil)
+PomeHLE::objc64: Using stub class UIPanGestureRecognizer (all messages return nil)
+PomeHLE::objc64: Using stub class UIPasteboard (all messages return nil)
+PomeHLE::objc64: Using stub class UIPointerInteraction (all messages return nil)
+PomeHLE::objc64: Using stub class UIPointerRegion (all messages return nil)
+PomeHLE::objc64: Using stub class UIPointerStyle (all messages return nil)
+PomeHLE::objc64: Using stub class UIStoryboard (all messages return nil)
+PomeHLE::objc64: Using stub class UITapGestureRecognizer (all messages return nil)
+PomeHLE::objc64: Using stub class UITextField (all messages return nil)
+PomeHLE::objc64: Using stub class UITextView (all messages return nil)
+PomeHLE::objc64: Using stub class UIToolbar (all messages return nil)
+PomeHLE::objc64: Using stub class UIWindowScene (all messages return nil)
+PomeHLE::objc64: Using stub class NSCalendar (all messages return nil)
+PomeHLE::objc64: Using stub class NSException (all messages return nil)
+PomeHLE::objc64: Using stub class NSInputStream (all messages return nil)
+PomeHLE::objc64: Using stub class NSRunLoop (all messages return nil)
+PomeHLE::objc64: Using stub class NSTimeZone (all messages return nil)
+PomeHLE::objc64: Using stub class GCController (all messages return nil)
+PomeHLE::objc64: Using stub class GCMouse (all messages return nil)
+PomeHLE::arm64_session: [arm64-image] bound framework path=/private/tmp/terraria_arm64_app/Payload/Terraria.app/Frameworks/UnityFramework.framework classes=61 bound=2235 direct=734 unresolved=656 first_missing=Some("_NDR_record")
+PomeHLE::arm64_session: [arm64-image] running module initializer #1 at 0x20013cc00 for /private/tmp/terraria_arm64_app/Payload/Terraria.app/Frameworks/UnityFramework.framework
+PomeHLE::arm64_session: [arm64-image] running module initializer #2 at 0x20013cc50 for /private/tmp/terraria_arm64_app/Payload/Terraria.app/Frameworks/UnityFramework.framework
+PomeHLE::arm64_session: [arm64-image] running module initializer #3 at 0x20013cc90 for /private/tmp/terraria_arm64_app/Payload/Terraria.app/Frameworks/UnityFramework.framework
+PomeHLE::arm64_session: [arm64-image] running module initializer #4 at 0x20013ccd8 for /private/tmp/terraria_arm64_app/Payload/Terraria.app/Frameworks/UnityFramework.framework
+PomeHLE::arm64_session: [arm64-image] running module initializer #5 at 0x20013cd18 for /private/tmp/terraria_arm64_app/Payload/Terraria.app/Frameworks/UnityFramework.framework
+PomeHLE::arm64_session: [arm64-image] running module initializer #6 at 0x20013cd60 for /private/tmp/terraria_arm64_app/Payload/Terraria.app/Frameworks/UnityFramework.framework
+PomeHLE::arm64_session: [arm64-image] running module initializer #7 at 0x20013cda0 for /private/tmp/terraria_arm64_app/Payload/Terraria.app/Frameworks/UnityFramework.framework
+PomeHLE::arm64_session: [arm64-image] running module initializer #8 at 0x20013cde8 for /private/tmp/terraria_arm64_app/Payload/Terraria.app/Frameworks/UnityFramework.framework
+PomeHLE::arm64_session: [arm64-image] running module initializer #9 at 0x20013ce28 for /private/tmp/terraria_arm64_app/Payload/Terraria.app/Frameworks/UnityFramework.framework
+PomeHLE::arm64_session: [arm64-image] running module initializer #10 at 0x20013ce70 for /private/tmp/terraria_arm64_app/Payload/Terraria.app/Frameworks/UnityFramework.framework
+PomeHLE::arm64_session: [arm64-image] running module initializer #11 at 0x20013ceb8 for /private/tmp/terraria_arm64_app/Payload/Terraria.app/Frameworks/UnityFramework.framework
+PomeHLE::arm64_session: [arm64-image] running module initializer #12 at 0x20013e19c for /private/tmp/terraria_arm64_app/Payload/Terraria.app/Frameworks/UnityFramework.framework
+PomeHLE::arm64_session: [arm64-image] running module initializer #13 at 0x20013f34c for /private/tmp/terraria_arm64_app/Payload/Terraria.app/Frameworks/UnityFramework.framework
+PomeHLE::arm64_session: [arm64-image] running module initializer #14 at 0x200140eb0 for /private/tmp/terraria_arm64_app/Payload/Terraria.app/Frameworks/UnityFramework.framework
+PomeHLE::arm64_session: [arm64-image] running module initializer #15 at 0x200142398 for /private/tmp/terraria_arm64_app/Payload/Terraria.app/Frameworks/UnityFramework.framework
+PomeHLE::arm64_session: [arm64-image] running module initializer #16 at 0x20014424c for /private/tmp/terraria_arm64_app/Payload/Terraria.app/Frameworks/UnityFramework.framework
+PomeHLE::arm64_session: [arm64-image] running module initializer #17 at 0x2001471f4 for /private/tmp/terraria_arm64_app/Payload/Terraria.app/Frameworks/UnityFramework.framework
+PomeHLE::arm64_session: [arm64-image] running module initializer #18 at 0x20014da90 for /private/tmp/terraria_arm64_app/Payload/Terraria.app/Frameworks/UnityFramework.framework
+PomeHLE::arm64_session: [arm64-image] running module initializer #19 at 0x20014e234 for /private/tmp/terraria_arm64_app/Payload/Terraria.app/Frameworks/UnityFramework.framework
+PomeHLE::arm64_session: [arm64-image] running module initializer #20 at 0x200157150 for /private/tmp/terraria_arm64_app/Payload/Terraria.app/Frameworks/UnityFramework.framework
+PomeHLE::arm64_session: [arm64-image] running module initializer #21 at 0x200159e68 for /private/tmp/terraria_arm64_app/Payload/Terraria.app/Frameworks/UnityFramework.framework
+PomeHLE::arm64_session: [arm64-image] running module initializer #22 at 0x200159ebc for /private/tmp/terraria_arm64_app/Payload/Terraria.app/Frameworks/UnityFramework.framework
+PomeHLE::arm64_session: [arm64-image] running module initializer #23 at 0x20016104c for /private/tmp/terraria_arm64_app/Payload/Terraria.app/Frameworks/UnityFramework.framework
+PomeHLE::arm64_session: [arm64-image] running module initializer #24 at 0x20016108c for /private/tmp/terraria_arm64_app/Payload/Terraria.app/Frameworks/UnityFramework.framework
+PomeHLE::arm64_session: [arm64-image] running module initializer #25 at 0x2001610d4 for /private/tmp/terraria_arm64_app/Payload/Terraria.app/Frameworks/UnityFramework.framework
+PomeHLE::arm64_session: [arm64-image] running module initializer #26 at 0x200161114 for /private/tmp/terraria_arm64_app/Payload/Terraria.app/Frameworks/UnityFramework.framework
+PomeHLE::arm64_session: [arm64-image] running module initializer #27 at 0x20016115c for /private/tmp/terraria_arm64_app/Payload/Terraria.app/Frameworks/UnityFramework.framework
+PomeHLE::arm64_session: [arm64-image] running module initializer #28 at 0x20016119c for /private/tmp/terraria_arm64_app/Payload/Terraria.app/Frameworks/UnityFramework.framework
+PomeHLE::arm64_session: [arm64-image] running module initializer #29 at 0x2001611e4 for /private/tmp/terraria_arm64_app/Payload/Terraria.app/Frameworks/UnityFramework.framework
+PomeHLE::arm64_session: [arm64-image] running module initializer #30 at 0x200161224 for /private/tmp/terraria_arm64_app/Payload/Terraria.app/Frameworks/UnityFramework.framework
+PomeHLE::arm64_session: [arm64-image] running module initializer #31 at 0x20016126c for /private/tmp/terraria_arm64_app/Payload/Terraria.app/Frameworks/UnityFramework.framework
+PomeHLE::arm64_session: [arm64-image] running module initializer #32 at 0x2001612b4 for /private/tmp/terraria_arm64_app/Payload/Terraria.app/Frameworks/UnityFramework.framework
+PomeHLE::arm64_session: [arm64-image] running module initializer #33 at 0x200162a5c for /private/tmp/terraria_arm64_app/Payload/Terraria.app/Frameworks/UnityFramework.framework
+PomeHLE::arm64_session: [arm64-image] running module initializer #34 at 0x200162a9c for /private/tmp/terraria_arm64_app/Payload/Terraria.app/Frameworks/UnityFramework.framework
+PomeHLE::arm64_session: [arm64-image] running module initializer #35 at 0x200165f80 for /private/tmp/terraria_arm64_app/Payload/Terraria.app/Frameworks/UnityFramework.framework
+PomeHLE::arm64_session: [arm64-image] running module initializer #36 at 0x20016c6a8 for /private/tmp/terraria_arm64_app/Payload/Terraria.app/Frameworks/UnityFramework.framework
+PomeHLE::arm64_session: [arm64-image] running module initializer #37 at 0x20016c6f8 for /private/tmp/terraria_arm64_app/Payload/Terraria.app/Frameworks/UnityFramework.framework
+PomeHLE::arm64_session: [arm64-image] framework load failed path=/private/tmp/terraria_arm64_app/Payload/Terraria.app/Frameworks/UnityFramework.framework: framework /private/tmp/terraria_arm64_app/Payload/Terraria.app/Frameworks/UnityFramework.framework module initializer #37 at 0x20016c6f8 failed: Guest execution halted at 0x500001b4c (now 0x500000788, lr 0x2006f139c, sp 0x7000fff10, x0 0x0, x19 0x0, x22 0x0): Error(MemoryError); insn at pc 0xd4001e41; last fault: write32 at 0x8; last host calls: ["_dispatch_semaphore_create (svc #874) at 0x500001b48", "_abort (svc #242) at 0x500000788", "_dispatch_semaphore_create (svc #874) at 0x500001b48", "___cxa_atexit (svc #223) at 0x5000006f0", "___cxa_atexit (svc #223) at 0x5000006f0", "_memcpy (svc #316) at 0x5000009d8", "_strlen (svc #391) at 0x500000c30", "_memcpy (svc #316) at 0x5000009d8", "_strlen (svc #391) at 0x500000c30", "___cxa_atexit (svc #223) at 0x5000006f0", "_memcpy (svc #316) at 0x5000009d8", "_strlen (svc #391) at 0x500000c30"]; last messages: []; last nil sends: ["-[NSBundle isLoaded] on 0x600001080 at lr 0x100007c20"]
+PomeHLE::arm64_session: [arm64-image] failed image record kind=framework path=/private/tmp/terraria_arm64_app/Payload/Terraria.app/Frameworks/UnityFramework.framework mapped=true load_address=0x200000000 slide=0x200000000 objc_classes=61 bound=2235 direct=734 first_missing=Some("_NDR_record") module_initializers=0 error=framework /private/tmp/terraria_arm64_app/Payload/Terraria.app/Frameworks/UnityFramework.framework module initializer #37 at 0x20016c6f8 failed: Guest execution halted at 0x500001b4c (now 0x500000788, lr 0x2006f139c, sp 0x7000fff10, x0 0x0, x19 0x0, x22 0x0): Error(MemoryError); insn at pc 0xd4001e41; last fault: write32 at 0x8; last host calls: ["_dispatch_semaphore_create (svc #874) at 0x500001b48", "_abort (svc #242) at 0x500000788", "_dispatch_semaphore_create (svc #874) at 0x500001b48", "___cxa_atexit (svc #223) at 0x5000006f0", "___cxa_atexit (svc #223) at 0x5000006f0", "_memcpy (svc #316) at 0x5000009d8", "_strlen (svc #391) at 0x500000c30", "_memcpy (svc #316) at 0x5000009d8", "_strlen (svc #391) at 0x500000c30", "___cxa_atexit (svc #223) at 0x5000006f0", "_memcpy (svc #316) at 0x5000009d8", "_strlen (svc #391) at 0x500000c30"]; last messages: []; last nil sends: ["-[NSBundle isLoaded] on 0x600001080 at lr 0x100007c20"]
+PomeHLE::arm64_session: [NSBundle] -load path="/private/tmp/terraria_arm64_app/Payload/Terraria.app/Frameworks/UnityFramework.framework" -> NO (framework /private/tmp/terraria_arm64_app/Payload/Terraria.app/Frameworks/UnityFramework.framework module initializer #37 at 0x20016c6f8 failed: Guest execution halted at 0x500001b4c (now 0x500000788, lr 0x2006f139c, sp 0x7000fff10, x0 0x0, x19 0x0, x22 0x0): Error(MemoryError); insn at pc 0xd4001e41; last fault: write32 at 0x8; last host calls: ["_dispatch_semaphore_create (svc #874) at 0x500001b48", "_abort (svc #242) at 0x500000788", "_dispatch_semaphore_create (svc #874) at 0x500001b48", "___cxa_atexit (svc #223) at 0x5000006f0", "___cxa_atexit (svc #223) at 0x5000006f0", "_memcpy (svc #316) at 0x5000009d8", "_strlen (svc #391) at 0x500000c30", "_memcpy (svc #316) at 0x5000009d8", "_strlen (svc #391) at 0x500000c30", "___cxa_atexit (svc #223) at 0x5000006f0", "_memcpy (svc #316) at 0x5000009d8", "_strlen (svc #391) at 0x500000c30"]; last messages: []; last nil sends: ["-[NSBundle isLoaded] on 0x600001080 at lr 0x100007c20"])
+PomeHLE::arm64_session: [NSBundle] -principalClass path="/private/tmp/terraria_arm64_app/Payload/Terraria.app/Frameworks/UnityFramework.framework" -> ""@0x0
+PomeHLE::gles: Creating an OpenGL ES 1.1 context:
+PomeHLE::gles: Trying: Native OpenGL ES 1.1
+PomeHLE::gles: => Failed: Could not initialize OpenGL / GLES library.
+PomeHLE::gles: Trying: OpenGL ES 1.1 via PomeHLE GLES1-on-GL2 layer
+PomeHLE::gles: => Success!
+PomeHLE::window: Driver info: OpenGL 2.1 Metal - 91.7 / Apple / Apple M4

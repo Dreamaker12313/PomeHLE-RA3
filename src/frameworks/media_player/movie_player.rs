@@ -554,7 +554,22 @@ fn start_playback(env: &mut Environment, player: id) -> bool {
     let embedded = parent != nil;
     let (view, bounds) = if embedded {
         retain(env, player_view);
-        let bounds: CGRect = msg![env; player_view bounds];
+        let mut bounds: CGRect = msg![env; player_view bounds];
+        if bounds.size.width <= 0.0 || bounds.size.height <= 0.0 {
+            // Some apps add the player's view to their hierarchy without
+            // giving it a size and expect full-screen playback. Fall back to
+            // the area that view was attached to.
+            let superview: id = msg![env; player_view superview];
+            if superview != nil {
+                bounds = msg![env; superview bounds];
+            }
+            if bounds.size.width <= 0.0 || bounds.size.height <= 0.0 {
+                bounds = msg![env; window bounds];
+            }
+            if bounds.size.width > 0.0 && bounds.size.height > 0.0 {
+                () = msg![env; player_view setFrame:bounds];
+            }
+        }
         (player_view, bounds)
     } else {
         let bounds: CGRect = msg![env; window bounds];

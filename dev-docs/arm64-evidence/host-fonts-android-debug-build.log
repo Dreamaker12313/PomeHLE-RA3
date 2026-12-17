@@ -1,0 +1,124 @@
+> Task :app:preBuild UP-TO-DATE
+> Task :app:preDebugBuild UP-TO-DATE
+> Task :app:mergeDebugNativeDebugMetadata NO-SOURCE
+> Task :app:checkKotlinGradlePluginConfigurationErrors SKIPPED
+> Task :app:generateDebugBuildConfig UP-TO-DATE
+> Task :app:checkDebugAarMetadata UP-TO-DATE
+> Task :app:generateDebugResValues UP-TO-DATE
+> Task :app:mapDebugSourceSetPaths UP-TO-DATE
+> Task :app:generateDebugResources UP-TO-DATE
+> Task :app:mergeDebugResources UP-TO-DATE
+> Task :app:createDebugCompatibleScreenManifests UP-TO-DATE
+> Task :app:extractDeepLinksDebug UP-TO-DATE
+> Task :app:processDebugMainManifest UP-TO-DATE
+> Task :app:processDebugManifest UP-TO-DATE
+> Task :app:processDebugManifestForPackage UP-TO-DATE
+> Task :app:processDebugResources UP-TO-DATE
+> Task :app:compileDebugKotlin UP-TO-DATE
+> Task :app:javaPreCompileDebug UP-TO-DATE
+> Task :app:compileDebugJavaWithJavac UP-TO-DATE
+> Task :app:mergeDebugShaders UP-TO-DATE
+> Task :app:compileDebugShaders NO-SOURCE
+> Task :app:configureNdkBuildDebug[arm64-v8a]
+> Task :app:buildNdkBuildDebug[arm64-v8a]
+> Task :app:externalNativeBuildDebug
+> Task :app:generateDebugAssets UP-TO-DATE
+> Task :app:mergeDebugAssets UP-TO-DATE
+> Task :app:compressDebugAssets UP-TO-DATE
+> Task :app:processDebugJavaRes UP-TO-DATE
+> Task :app:mergeDebugJavaResource UP-TO-DATE
+> Task :app:checkDebugDuplicateClasses UP-TO-DATE
+> Task :app:desugarDebugFileDependencies UP-TO-DATE
+> Task :app:mergeExtDexDebug UP-TO-DATE
+> Task :app:mergeLibDexDebug UP-TO-DATE
+> Task :app:dexBuilderDebug UP-TO-DATE
+> Task :app:mergeProjectDexDebug UP-TO-DATE
+
+> Task :app:patchSdlForNdk28
+SDL sensor already patched (ALooper_pollOnce): /Users/wesley/.cargo/git/checkouts/rust-sdl2-ea3c374813cf7148/b67f98f/sdl2-sys/SDL/src/sensor/android/SDL_androidsensor.c
+
+> Task :app:buildCargoNdkDebug
+    Building arm64-v8a (aarch64-linux-android)
+   Compiling ring v0.17.14
+   Compiling bzip2-sys v0.1.13+1.0.8
+   Compiling openh264-sys2 v0.9.8
+   Compiling libsqlite3-sys v0.26.0
+warning: PomeHLE_version@0.3.0: Cargo.toml version (v0.3.0) is not a prefix of `git describe` version (v1.4.0-21-gca1a279a)!
+   Compiling PomeHLE_pvrt_decompress_wrapper v0.3.0 (/Users/wesley/Documents/PomeHLE/src/image/pvrt_decompress_wrapper)
+   Compiling PomeHLE_stb_image_wrapper v0.3.0 (/Users/wesley/Documents/PomeHLE/src/image/stb_image_wrapper)
+   Compiling PomeHLE_libxml2_wrapper v0.3.0 (/Users/wesley/Documents/PomeHLE/src/frameworks/libxml2_wrapper)
+   Compiling PomeHLE_dynarmic_wrapper v0.3.0 (/Users/wesley/Documents/PomeHLE/src/cpu/dynarmic_wrapper)
+   Compiling rustls v0.23.46
+   Compiling PomeHLE v0.3.0 (/Users/wesley/Documents/PomeHLE)
+warning: function `face_has_name` is never used
+   --> src/host_fonts.rs:679:4
+    |
+679 | fn face_has_name(data: &[u8], index: u32, name: &str) -> bool {
+    |    ^^^^^^^^^^^^^
+    |
+    = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: function `find_face_index` is never used
+   --> src/host_fonts.rs:689:8
+    |
+689 | pub fn find_face_index(data: &[u8], post_script_name: &str) -> Option<u32> {
+    |        ^^^^^^^^^^^^^^^
+
+warning: function `find_face_index_by_family` is never used
+   --> src/host_fonts.rs:695:8
+    |
+695 | pub fn find_face_index_by_family(data: &[u8], family: &str) -> Option<u32> {
+    |        ^^^^^^^^^^^^^^^^^^^^^^^^^
+
+warning: function `face_style` is never used
+   --> src/host_fonts.rs:739:4
+    |
+739 | fn face_style(data: &[u8], index: u32) -> Option<(u16, bool, Vec<(u32, f32, f32)>)> {
+    |    ^^^^^^^^^^
+
+warning: constant `TAG_WGHT` is never used
+   --> src/host_fonts.rs:954:7
+    |
+954 | const TAG_WGHT: u32 = u32::from_be_bytes(*b"wght");
+    |       ^^^^^^^^
+
+warning: constant `TAG_ITAL` is never used
+   --> src/host_fonts.rs:956:7
+    |
+956 | const TAG_ITAL: u32 = u32::from_be_bytes(*b"ital");
+    |       ^^^^^^^^
+
+warning: methods `set_ios8_coords` and `present_arm64_frame` are never used
+    --> src/window.rs:607:12
+     |
+ 602 | impl Window {
+     | ----------- methods in this implementation
+...
+ 607 |     pub fn set_ios8_coords(&mut self, enabled: bool) {
+     |            ^^^^^^^^^^^^^^^
+...
+2308 |     pub fn present_arm64_frame(&mut self, width: usize, height: usize, pixels: &[u8]) {
+     |            ^^^^^^^^^^^^^^^^^^^
+
+warning: `PomeHLE` (lib) generated 7 warnings
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 22.32s
+
+> Task :app:mergeDebugJniLibFolders
+> Task :app:validateSigningDebug UP-TO-DATE
+> Task :app:writeDebugAppMetadata UP-TO-DATE
+> Task :app:writeDebugSigningConfigVersions UP-TO-DATE
+> Task :app:mergeDebugNativeLibs
+> Task :app:stripDebugDebugSymbols
+> Task :app:packageDebug
+> Task :app:createDebugApkListingFileRedirect UP-TO-DATE
+> Task :app:assembleDebug
+[Incubating] Problems report is available at: file:///Users/wesley/Documents/PomeHLE/android/build/reports/problems/problems-report.html
+
+Deprecated Gradle features were used in this build, making it incompatible with Gradle 9.0.
+
+You can use '--warning-mode all' to show the individual deprecation warnings and determine if they come from your own scripts or plugins.
+
+For more on this, please refer to https://docs.gradle.org/8.11.1/userguide/command_line_interface.html#sec:command_line_warnings in the Gradle documentation.
+
+BUILD SUCCESSFUL in 28s
+39 actionable tasks: 9 executed, 30 up-to-date

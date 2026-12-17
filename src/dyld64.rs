@@ -130,6 +130,50 @@ impl Arm64Dyld {
         slide: u64,
         resolve: &mut dyn FnMut(&str) -> SymbolResolution,
     ) -> Result<BindReport, String> {
+        let rebased = self.rebase_image(bytes, image, mem, slide)?;
+        let mut report = self.bind_symbols(bytes, image, mem, slide, resolve)?;
+        report.rebased = rebased;
+        Ok(report)
+    }
+
+    /// Slide local pointers for one image without binding external symbols.
+    /// The framework loader uses this before parsing ObjC metadata so that
+    /// class list, selector and method pointers already carry the image slide
+    /// while classes are registered ahead of symbol binding.
+    pub fn rebase_image(
+        &mut self,
+        bytes: &[u8],
+        image: &LoadedImage64,
+        mem: &mut Mem64,
+        slide: u64,
+    ) -> Result<usize, String> {
+        if image.has_chained_fixups {
+            return Err(
+                "Image uses LC_DYLD_CHAINED_FIXUPS, which the ARM64 dyld layer does not support yet"
+                    .into(),
+            );
+        }
+        let Some(info) = image.dyld_info else {
+            return Ok(0);
+        };
+        if info.rebase_size == 0 {
+            return Ok(0);
+        }
+        let stream = stream_at(bytes, info.rebase_off, info.rebase_size, "rebase")?;
+        rebase_stream(stream, image, mem, slide)
+    }
+
+    /// Bind external symbols (including lazy and weak streams) for an image
+    /// whose local pointers were already rebased. Rebase is deliberately not
+    /// repeated here.
+    pub fn bind_symbols(
+        &mut self,
+        bytes: &[u8],
+        image: &LoadedImage64,
+        mem: &mut Mem64,
+        slide: u64,
+        resolve: &mut dyn FnMut(&str) -> SymbolResolution,
+    ) -> Result<BindReport, String> {
         if image.has_chained_fixups {
             return Err(
                 "Image uses LC_DYLD_CHAINED_FIXUPS, which the ARM64 dyld layer does not support yet"
@@ -143,10 +187,6 @@ impl Arm64Dyld {
         let mut report = BindReport::default();
         let mut resolved_cache: HashMap<String, SymbolResolution> = HashMap::new();
 
-        if info.rebase_size > 0 {
-            let stream = stream_at(bytes, info.rebase_off, info.rebase_size, "rebase")?;
-            report.rebased = rebase_stream(stream, image, mem, slide)?;
-        }
         if info.bind_size > 0 {
             let stream = stream_at(bytes, info.bind_off, info.bind_size, "bind")?;
             bind_stream(

@@ -3,12 +3,13 @@
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at https://mozilla.org/MPL/2.0/.
  */
-//! Paths for host files used by PomeHLE: settings, fonts, etc.
+//! Paths for host files used by PomeHLE: settings, dynamic libraries, etc.
+//! PomeHLE bundles no fonts; every glyph comes from the app or the host.
 //!
 //! There are three categories of files:
 //!
 //! * Resources bundled with PomeHLE that neither PomeHLE nor the user should
-//!   modify: [DYLIBS_DIR], [FONTS_DIR], [DEFAULT_OPTIONS_FILE]. Depending on
+//!   modify: [DYLIBS_DIR], [DEFAULT_OPTIONS_FILE]. Depending on
 //!   the platform these may or may not be ordinary files, and must be accessed
 //!   through [ResourceFile].
 //! * Files the user is expected to modify, but not PomeHLE: [APPS_DIR],
@@ -28,9 +29,6 @@ use std::path::{Path, PathBuf};
 /// Name of the directory containing ARMv6 dynamic libraries bundled with
 /// PomeHLE.
 pub const DYLIBS_DIR: &str = "PomeHLE_dylibs";
-
-/// Name of the directory containing fonts bundled with PomeHLE.
-pub const FONTS_DIR: &str = "PomeHLE_fonts";
 
 /// Name of the file containing PomeHLE's default options for various apps.
 pub const DEFAULT_OPTIONS_FILE: &str = "PomeHLE_default_options.txt";

@@ -18,12 +18,12 @@ use crate::cpu::CpuState;
 use crate::dyld64::{Arm64Dyld, SymbolResolution};
 use crate::gles64::Gles64;
 use crate::mach_o::select_fat_slice_for_arch;
-use crate::mach_o64::load_arm64_image;
+use crate::mach_o64::{load_arm64_image, preferred_arm64_text_vmaddr};
 use crate::mem64::Mem64;
 use crate::nib64::Nib64;
 use crate::objc64::{read_cstr, read_u64, write_u64, Dispatch64, HostEffect, Objc64Runtime};
-use std::collections::VecDeque;
-use std::path::Path;
+use std::collections::{HashMap, HashSet, VecDeque};
+use std::path::{Path, PathBuf};
 
 /// Returning here (via `ret` with x30 set by the host) ends a guest call.
 pub const RETURN_SENTINEL: u64 = 0xdead_0000_0000;
@@ -42,6 +42,36 @@ const CFSTRING_CSTRING_OFFSET: u64 = 16;
 /// large part of the address space; refusing the call keeps the damage local
 /// and leaves a trace line to investigate.
 const LIBC_LENGTH_LIMIT: u64 = 64 * 1024 * 1024;
+
+/// Guest layout of libc++'s `std::__1::basic_string<char>` on this iOS ARM64
+/// ABI (`_LIBCPP_ABI_ALTERNATE_STRING_LAYOUT` on little endian):
+/// - short: inline characters in bytes 0..22, size in the low 7 bits of byte
+///   23, is-long flag in bit 7 of byte 23;
+/// - long: data pointer at +0, size at +8, capacity in the low 63 bits of +16
+///   and is-long flag in bit 63 of +16.
+///
+/// Only the exact 24-byte object is ever written; adjacent fields belong to
+/// the guest and must not be touched.
+const GUEST_STRING_SIZE: u64 = 24;
+const GUEST_STRING_SHORT_CAPACITY: usize = 22;
+const GUEST_STRING_LONG_FLAG: u64 = 1u64 << 63;
+const GUEST_STRING_CAPACITY_MASK: u64 = !GUEST_STRING_LONG_FLAG;
+
+const CPP_BASIC_STRING_INIT_CHAR_LEN: &str =
+    "__ZNSt3__112basic_stringIcNS_11char_traitsIcEENS_9allocatorIcEEE6__initEPKcm";
+const CPP_BASIC_STRING_COPY_CTOR: &str =
+    "__ZNSt3__112basic_stringIcNS_11char_traitsIcEENS_9allocatorIcEEEC1ERKS5_";
+const CPP_BASIC_STRING_DTOR: &str =
+    "__ZNSt3__112basic_stringIcNS_11char_traitsIcEENS_9allocatorIcEEED1Ev";
+
+// Itanium C++ ABI function-local static guard byte state. Apple's libc++abi
+// keeps the initialized and in-progress bits in byte 0 of the 64-bit guard
+// object; guest code tests bit 0 with `ldarb` before calling the runtime.
+const CPP_GUARD_INITIALIZED: u8 = 0x01;
+const CPP_GUARD_INITIALIZING: u8 = 0x02;
+const CPP_CXA_GUARD_ACQUIRE: &str = "___cxa_guard_acquire";
+const CPP_CXA_GUARD_RELEASE: &str = "___cxa_guard_release";
+const CPP_CXA_GUARD_ABORT: &str = "___cxa_guard_abort";
 
 fn libc_trace(name: &str, detail: &str) {
     use std::sync::atomic::{AtomicU32, Ordering};
@@ -436,6 +466,54 @@ pub struct SessionReport {
     pub missing_selectors: Vec<(String, usize)>,
 }
 
+/// Per-image record for the experimental multi-image loader. One entry is
+/// kept for the main executable and one for each loaded/attempted framework.
+#[derive(Debug, Clone, Default)]
+pub struct GuestImageRecord {
+    /// Bundle path for frameworks; executable path for the main image.
+    pub path: String,
+    /// Path to the Mach-O executable that was mapped.
+    pub executable_path: String,
+    /// `main` or `framework`.
+    pub kind: String,
+    pub mapped: bool,
+    pub load_address: u64,
+    pub slide: u64,
+    pub objc_classes: usize,
+    pub class_names: Vec<String>,
+    pub bound_symbols: usize,
+    pub direct_bindings: usize,
+    pub first_missing_symbol: Option<String>,
+    pub module_initializers: usize,
+    pub load_methods: usize,
+    /// Number of successful `-[NSBundle load]` requests seen for this path.
+    pub load_calls: usize,
+    pub error: Option<String>,
+}
+
+#[derive(Debug, Clone)]
+struct LoadedFramework {
+    record_index: usize,
+    principal_class: u64,
+    principal_name: String,
+    load_calls: usize,
+}
+
+#[derive(Debug, Clone)]
+struct LoadedFrameworkImage {
+    principal_class: u64,
+    principal_name: String,
+}
+
+#[derive(Debug, Clone)]
+struct FrameworkInfo {
+    bundle_path: PathBuf,
+    canonical_bundle_path: PathBuf,
+    executable_path: PathBuf,
+    bundle_id: Option<String>,
+    principal_class_name: Option<String>,
+}
+
 pub struct Arm64Session {
     pub cpu: Cpu64,
     pub mem: Mem64,
@@ -490,8 +568,8 @@ pub struct Arm64Session {
     /// `UIGraphicsPushContext` / `UIGraphicsPopContext` stack. The top entry
     /// is what `UIGraphicsGetCurrentContext` and `-drawInRect:...` target.
     graphics_contexts: Vec<u64>,
-    /// Rasterisers are expensive to build, so one per font family name.
-    font_cache: std::collections::HashMap<String, crate::font::Font>,
+    /// The guest's own language tags, read once from `Info.plist`.
+    guest_language_tags: Option<Vec<String>>,
     /// Colour space handles created by `_CGColorSpaceCreateDeviceGray`.
     gray_color_spaces: std::collections::HashSet<u64>,
     next_color_space: u64,
@@ -546,6 +624,22 @@ pub struct Arm64Session {
     /// gives up with an error once this instant passes. Tests set it; normal
     /// runs leave it unset.
     run_deadline: Option<std::time::Instant>,
+    /// Main executable and embedded framework images mapped by this session.
+    image_records: Vec<GuestImageRecord>,
+    /// Next independent mapping address for an embedded framework.
+    next_image_base: u64,
+    main_bundle_path: Option<String>,
+    /// Successfully loaded frameworks keyed by canonical framework directory.
+    loaded_frameworks: HashMap<String, LoadedFramework>,
+    /// Frameworks whose load failed; repeated loads return the same error.
+    failed_frameworks: HashMap<String, String>,
+    /// Cycles in `LC_LOAD_DYLIB` dependency graphs must not recurse forever.
+    loading_frameworks: HashSet<String>,
+    /// NSBundle objects created by `bundleWithPath:`, keyed by canonical path.
+    framework_bundles: HashMap<String, u64>,
+    /// Diagnostic context for `POMEHLE_ARM64_CPP_TRACE`: the framework image
+    /// whose module initializers are running before its record is committed.
+    cpp_trace_image: Option<(String, u64, u64)>,
 }
 
 #[derive(Debug, Clone)]
@@ -651,6 +745,7 @@ impl Arm64Session {
                 ("NSOperationQueue", "NSObject"),
                 ("NSDateFormatter", "NSObject"),
                 ("NSMutableString", "NSString"),
+                ("NSJSONSerialization", "NSObject"),
             ] {
                 objc.register_hle_class(name, Some(superclass))?;
             }
@@ -659,7 +754,7 @@ impl Arm64Session {
         // Classes must exist before binding: otherwise `_OBJC_CLASS_$_Foo`
         // would resolve to a stub and every classref in the image would point
         // at that stub instead of the real class.
-        let _objc_classes = objc.load_image(&image, &mem)?;
+        let objc_classes = objc.load_image(&image, &mem)?;
         // `CXMLNode`/`CXMLElement` may already exist as guest TouchXML classes.
         // Their guest `kind` expects a libxml node, so install our native
         // overrides after image loading to keep fake XML objects safe.
@@ -692,6 +787,7 @@ impl Arm64Session {
             false,
             crate::objc64::NativeMethod::StringSet,
         );
+        objc.prepare_deep_data_symbols(&mut mem)?;
         let report = dyld.bind_image(bytes, &image, &mut mem, 0, &mut |name| match objc
             .resolve_symbol(name)
         {
@@ -756,7 +852,7 @@ impl Arm64Session {
             bitmap_contexts: std::collections::HashMap::new(),
             next_bitmap_context: 0x0e00_0000_0000,
             graphics_contexts: Vec::new(),
-            font_cache: std::collections::HashMap::new(),
+            guest_language_tags: None,
             gray_color_spaces: std::collections::HashSet::new(),
             next_color_space: 0x0d00_0000_0000,
             graphics_states: Vec::new(),
@@ -777,6 +873,30 @@ impl Arm64Session {
             watch_lines: 0,
             last_svc_lr: 0,
             run_deadline: None,
+            image_records: vec![GuestImageRecord {
+                path: image.name.clone(),
+                executable_path: image.name.clone(),
+                kind: "main".into(),
+                mapped: true,
+                load_address: image.base_address,
+                slide: 0,
+                objc_classes,
+                class_names: Vec::new(),
+                bound_symbols: report.bound.len(),
+                direct_bindings: report.bound.iter().filter(|symbol| symbol.direct).count(),
+                first_missing_symbol: report.unresolved.first().cloned(),
+                module_initializers: 0,
+                load_methods: 0,
+                load_calls: 1,
+                error: None,
+            }],
+            next_image_base: 0x2_0000_0000,
+            main_bundle_path: None,
+            loaded_frameworks: HashMap::new(),
+            failed_frameworks: HashMap::new(),
+            loading_frameworks: HashSet::new(),
+            framework_bundles: HashMap::new(),
+            cpp_trace_image: None,
         })
     }
 
@@ -800,14 +920,30 @@ impl Arm64Session {
             .ok_or("Info.plist has no CFBundleExecutable")?;
         let bytes = std::fs::read(bundle_path.join(executable))
             .map_err(|e| format!("Could not read executable {executable}: {e}"))?;
-        let slice = select_fat_slice_for_arch(&bytes, GuestArch::Arm64)
-            .map_err(str::to_string)?
-            .map(<[u8]>::to_vec)
-            .unwrap_or(bytes);
+        let slice =
+            match select_fat_slice_for_arch(&bytes, GuestArch::Arm64).map_err(str::to_string)? {
+                Some(slice) => {
+                    let offset = slice.as_ptr() as usize - bytes.as_ptr() as usize;
+                    log!(
+                        "ARM64 guest: selected arm64 slice offset={offset:#x} size={:#x}",
+                        slice.len()
+                    );
+                    slice.to_vec()
+                }
+                None => {
+                    log!("ARM64 guest: using thin image ({} bytes)", bytes.len());
+                    bytes
+                }
+            };
         let mut session = Self::boot(&slice)?;
-        session
-            .objc
-            .set_bundle_path(bundle_path.to_string_lossy().into_owned());
+        let bundle_text = bundle_path.to_string_lossy().into_owned();
+        session.objc.set_bundle_path(bundle_text.clone());
+        session.main_bundle_path = Some(bundle_text);
+        let executable_text = bundle_path.join(executable).to_string_lossy().into_owned();
+        if let Some(record) = session.image_records.first_mut() {
+            record.path = executable_text.clone();
+            record.executable_path = executable_text;
+        }
         if let Some(nib_name) = dictionary
             .get("NSMainNibFile")
             .and_then(|value| value.as_string())
@@ -821,6 +957,649 @@ impl Arm64Session {
             ));
         }
         Ok(session)
+    }
+
+    pub fn image_records(&self) -> &[GuestImageRecord] {
+        &self.image_records
+    }
+
+    fn bump_framework_load(&mut self, key: &str) -> usize {
+        let Some(loaded) = self.loaded_frameworks.get_mut(key) else {
+            return 0;
+        };
+        loaded.load_calls += 1;
+        let calls = loaded.load_calls;
+        let index = loaded.record_index;
+        if let Some(record) = self.image_records.get_mut(index) {
+            record.load_calls = calls;
+        }
+        calls
+    }
+
+    fn is_main_bundle_path(&self, path: &str) -> bool {
+        let Some(main) = &self.main_bundle_path else {
+            return false;
+        };
+        let left = std::fs::canonicalize(path).ok();
+        let right = std::fs::canonicalize(main).ok();
+        match (left, right) {
+            (Some(left), Some(right)) => left == right,
+            _ => path == main,
+        }
+    }
+
+    fn framework_key(path: &Path) -> String {
+        std::fs::canonicalize(path)
+            .unwrap_or_else(|_| path.to_path_buf())
+            .to_string_lossy()
+            .into_owned()
+    }
+
+    fn bundle_path_for_receiver(&self, receiver: u64) -> Option<String> {
+        self.objc
+            .bundle_object_path(receiver)
+            .map(str::to_string)
+            .or_else(|| self.objc.bundle_directory().map(str::to_string))
+    }
+
+    fn dispatch_ns_bundle(
+        &mut self,
+        receiver: u64,
+        is_class: bool,
+        selector: &str,
+        args: &[u64],
+    ) -> Option<u64> {
+        if is_class {
+            if selector != "bundleWithPath:" {
+                return None;
+            }
+            let path_object = args.first().copied().unwrap_or(0);
+            let Some(path) = self
+                .objc
+                .read_string_object(&self.mem, path_object)
+                .ok()
+                .flatten()
+            else {
+                log!("[NSBundle] +bundleWithPath: failed: argument is not an NSString");
+                return Some(0);
+            };
+            let candidate = Path::new(&path);
+            match std::fs::metadata(candidate) {
+                Ok(meta) if meta.is_dir() => {}
+                Ok(_) => {
+                    log!("[NSBundle] +bundleWithPath: {path:?} failed: path is not a directory");
+                    return Some(0);
+                }
+                Err(e) => {
+                    log!("[NSBundle] +bundleWithPath: {path:?} failed: {e}");
+                    return Some(0);
+                }
+            }
+            if !candidate.join("Info.plist").is_file() {
+                log!("[NSBundle] +bundleWithPath: {path:?} failed: missing Info.plist");
+                return Some(0);
+            }
+            let key = Self::framework_key(candidate);
+            if let Some(object) = self.framework_bundles.get(&key) {
+                log!("[NSBundle] +bundleWithPath: {path:?} -> cached bundle object {object:#x}");
+                return Some(*object);
+            }
+            match self.objc.register_bundle_object(&mut self.mem, &key) {
+                Ok(object) => {
+                    self.framework_bundles.insert(key.clone(), object);
+                    log!(
+                        "[NSBundle] +bundleWithPath: {path:?} -> bundle object {object:#x} path={key:?}"
+                    );
+                    Some(object)
+                }
+                Err(e) => {
+                    log!("[NSBundle] +bundleWithPath: {path:?} failed to allocate NSBundle: {e}");
+                    Some(0)
+                }
+            }
+        } else {
+            match selector {
+                "isLoaded" => {
+                    let Some(path) = self.bundle_path_for_receiver(receiver) else {
+                        log!("[NSBundle] -isLoaded receiver={receiver:#x} has no path -> NO");
+                        return Some(0);
+                    };
+                    let loaded = if self.is_main_bundle_path(&path) {
+                        true
+                    } else {
+                        let key = Self::framework_key(Path::new(&path));
+                        self.loaded_frameworks.contains_key(&key)
+                    };
+                    log!(
+                        "[NSBundle] -isLoaded path={path:?} receiver={receiver:#x} -> {}",
+                        if loaded { "YES" } else { "NO" }
+                    );
+                    Some(u64::from(loaded))
+                }
+                "load" => {
+                    let Some(path) = self.bundle_path_for_receiver(receiver) else {
+                        log!("[NSBundle] -load receiver={receiver:#x} has no path -> NO");
+                        return Some(0);
+                    };
+                    if self.is_main_bundle_path(&path) {
+                        log!("[NSBundle] -load main bundle {path:?} -> YES (already loaded)");
+                        return Some(1);
+                    }
+                    let key = Self::framework_key(Path::new(&path));
+                    if self.loaded_frameworks.contains_key(&key) {
+                        let calls = self.bump_framework_load(&key);
+                        log!(
+                            "[NSBundle] -load path={path:?} -> YES (already loaded, skipped mapping/initializers, load_calls={calls})"
+                        );
+                        return Some(1);
+                    }
+                    match self.load_framework_bundle(&key) {
+                        Ok(()) => Some(1),
+                        Err(error) => {
+                            log!("[NSBundle] -load path={path:?} -> NO ({error})");
+                            Some(0)
+                        }
+                    }
+                }
+                "principalClass" => {
+                    let Some(path) = self.bundle_path_for_receiver(receiver) else {
+                        log!(
+                            "[NSBundle] -principalClass receiver={receiver:#x} has no path -> nil"
+                        );
+                        return Some(0);
+                    };
+                    let key = Self::framework_key(Path::new(&path));
+                    let (class, name) = self
+                        .loaded_frameworks
+                        .get(&key)
+                        .map(|loaded| (loaded.principal_class, loaded.principal_name.clone()))
+                        .unwrap_or((0, String::new()));
+                    log!("[NSBundle] -principalClass path={path:?} -> {name:?}@{class:#x}");
+                    Some(class)
+                }
+                _ => None,
+            }
+        }
+    }
+
+    fn load_framework_bundle(&mut self, key: &str) -> Result<(), String> {
+        if self.loaded_frameworks.contains_key(key) {
+            let calls = self.bump_framework_load(key);
+            log!(
+                "[arm64-image] framework already loaded path={key} skipping mapping/initializers load_calls={calls}"
+            );
+            return Ok(());
+        }
+        if let Some(error) = self.failed_frameworks.get(key).cloned() {
+            log!("[arm64-image] framework path={key} previously failed: {error}");
+            return Err(error);
+        }
+        if !self.loading_frameworks.insert(key.to_string()) {
+            log!("[arm64-image] dependency cycle while loading {key}; skipping recursive load");
+            return Ok(());
+        }
+        let mut partial = None;
+        let result = self.load_framework_bundle_inner(Path::new(key), key, &mut partial);
+        self.loading_frameworks.remove(key);
+        match result {
+            Ok(loaded) => {
+                let mut record = partial.ok_or_else(|| {
+                    format!("internal error: framework {key} loaded without image record")
+                })?;
+                record.load_calls = 1;
+                let record_index = self.image_records.len();
+                self.image_records.push(record);
+                self.loaded_frameworks.insert(
+                    key.to_string(),
+                    LoadedFramework {
+                        record_index,
+                        principal_class: loaded.principal_class,
+                        principal_name: loaded.principal_name,
+                        load_calls: 1,
+                    },
+                );
+                Ok(())
+            }
+            Err(error) => {
+                log!("[arm64-image] framework load failed path={key}: {error}");
+                let mut record = partial.unwrap_or_else(|| GuestImageRecord {
+                    path: key.to_string(),
+                    executable_path: String::new(),
+                    kind: "framework".into(),
+                    mapped: false,
+                    load_address: 0,
+                    slide: 0,
+                    objc_classes: 0,
+                    class_names: Vec::new(),
+                    bound_symbols: 0,
+                    direct_bindings: 0,
+                    first_missing_symbol: None,
+                    module_initializers: 0,
+                    load_methods: 0,
+                    load_calls: 0,
+                    error: None,
+                });
+                record.error = Some(error.clone());
+                log!(
+                    "[arm64-image] failed image record kind={} path={} mapped={} load_address={:#x} slide={:#x} objc_classes={} bound={} direct={} first_missing={:?} module_initializers={} error={}",
+                    record.kind,
+                    record.path,
+                    record.mapped,
+                    record.load_address,
+                    record.slide,
+                    record.objc_classes,
+                    record.bound_symbols,
+                    record.direct_bindings,
+                    record.first_missing_symbol,
+                    record.module_initializers,
+                    error
+                );
+                self.image_records.push(record);
+                self.failed_frameworks
+                    .insert(key.to_string(), error.clone());
+                Err(error)
+            }
+        }
+    }
+
+    fn load_framework_bundle_inner(
+        &mut self,
+        bundle_path: &Path,
+        key: &str,
+        partial: &mut Option<GuestImageRecord>,
+    ) -> Result<LoadedFrameworkImage, String> {
+        let info = read_framework_info(bundle_path)?;
+        let raw = std::fs::read(&info.executable_path).map_err(|e| {
+            format!(
+                "could not read framework executable {}: {e}",
+                info.executable_path.display()
+            )
+        })?;
+        let slice = match select_fat_slice_for_arch(&raw, GuestArch::Arm64)
+            .map_err(|e| format!("{}: {e}", info.bundle_path.display()))?
+        {
+            Some(slice) => {
+                let offset = slice.as_ptr() as usize - raw.as_ptr() as usize;
+                log!(
+                    "[arm64-image] framework {}: selected arm64 slice offset={offset:#x} size={:#x}",
+                    info.bundle_path.display(),
+                    slice.len()
+                );
+                slice
+            }
+            None => {
+                log!(
+                    "[arm64-image] framework {}: using thin image ({} bytes)",
+                    info.bundle_path.display(),
+                    raw.len()
+                );
+                &raw[..]
+            }
+        };
+        let preferred_base = preferred_arm64_text_vmaddr(slice)?;
+        let load_address = self.next_image_base;
+        let slide = load_address.checked_sub(preferred_base).ok_or_else(|| {
+            format!(
+                "framework {} preferred base {preferred_base:#x} is above next base {load_address:#x}",
+                info.bundle_path.display()
+            )
+        })?;
+        let executable_name = info
+            .executable_path
+            .file_name()
+            .and_then(|name| name.to_str())
+            .unwrap_or("framework")
+            .to_string();
+        let image = load_arm64_image(slice, &mut self.mem, slide, &executable_name)
+            .map_err(|error| format!("framework {}: {error}", info.bundle_path.display()))?;
+        if image.has_chained_fixups {
+            return Err(format!(
+                "framework {} uses LC_DYLD_CHAINED_FIXUPS, which the ARM64 dyld layer does not support yet",
+                info.bundle_path.display()
+            ));
+        }
+        if image.filetype != 6 && image.filetype != 8 {
+            return Err(format!(
+                "framework {} has unsupported Mach-O filetype {} (expected MH_DYLIB or MH_BUNDLE)",
+                info.bundle_path.display(),
+                image.filetype
+            ));
+        }
+        let end = image
+            .all_segments
+            .iter()
+            .map(|segment| {
+                segment
+                    .vmaddr
+                    .saturating_add(slide)
+                    .saturating_add(segment.vmsize)
+            })
+            .max()
+            .unwrap_or(load_address);
+        self.next_image_base = end.saturating_add(0x00ff_ffff) & !0x00ff_ffffu64;
+        let executable_text = Self::framework_key(&info.executable_path);
+        *partial = Some(GuestImageRecord {
+            path: key.to_string(),
+            executable_path: executable_text.clone(),
+            kind: "framework".into(),
+            mapped: true,
+            load_address,
+            slide,
+            objc_classes: 0,
+            class_names: Vec::new(),
+            bound_symbols: 0,
+            direct_bindings: 0,
+            first_missing_symbol: None,
+            module_initializers: 0,
+            load_methods: 0,
+            load_calls: 0,
+            error: None,
+        });
+        log!(
+            "[arm64-image] mapped framework path={key} executable={executable_text} load_address={load_address:#x} slide={slide:#x} segments={}",
+            image.segments.len()
+        );
+
+        // Package-local framework dependencies are mapped first, just as dyld
+        // loads dependent images before binding imports. System libraries are
+        // served by the host HLE symbol layer rather than mapped from disk.
+        for dependency in image.dylibs.clone() {
+            if let Some(dependency_bundle) = self.resolve_package_dependency(&info, &dependency)? {
+                if dependency_bundle == key {
+                    continue;
+                }
+                self.load_framework_bundle(&dependency_bundle)?;
+            }
+        }
+
+        let rebased = self
+            .dyld
+            .rebase_image(slice, &image, &mut self.mem, slide)
+            .map_err(|error| {
+                format!(
+                    "framework {} rebase failed: {error}",
+                    info.bundle_path.display()
+                )
+            })?;
+        let class_names = self
+            .objc
+            .load_image_names(&image, &self.mem)
+            .map_err(|error| {
+                format!(
+                    "framework {} ObjC load failed: {error}",
+                    info.bundle_path.display()
+                )
+            })?;
+        let report = {
+            let objc = &mut self.objc;
+            let mem = &mut self.mem;
+            let dyld = &mut self.dyld;
+            let mut resolve = |name: &str| {
+                if let Some(address) = objc.resolve_symbol(name) {
+                    SymbolResolution::Address(address)
+                } else if is_known_arm64_hle_symbol(name) {
+                    SymbolResolution::Trampoline
+                } else {
+                    SymbolResolution::Missing
+                }
+            };
+            dyld.bind_symbols(slice, &image, mem, slide, &mut resolve)
+                .map_err(|error| {
+                    format!(
+                        "framework {} bind failed: {error}",
+                        info.bundle_path.display()
+                    )
+                })?
+        };
+        let first_missing = report.unresolved.first().cloned();
+        let direct_bindings = report.bound.iter().filter(|symbol| symbol.direct).count();
+        if let Some(record) = partial.as_mut() {
+            record.objc_classes = class_names.len();
+            record.class_names = class_names.clone();
+            record.bound_symbols = report.bound.len();
+            record.direct_bindings = direct_bindings;
+            record.first_missing_symbol = first_missing.clone();
+        }
+        log!(
+            "[arm64-image] bound framework path={key} classes={} bound={} direct={} unresolved={} first_missing={first_missing:?}",
+            class_names.len(),
+            report.bound.len(),
+            direct_bindings,
+            report.unresolved.len()
+        );
+        self.objc.refresh_superclasses(&self.mem).map_err(|error| {
+            format!(
+                "framework {} ObjC superclass refresh failed: {error}",
+                info.bundle_path.display()
+            )
+        })?;
+        self.objc
+            .realize_class_layout(&mut self.mem)
+            .map_err(|error| {
+                format!(
+                    "framework {} ObjC layout realization failed: {error}",
+                    info.bundle_path.display()
+                )
+            })?;
+
+        let principal_name = info
+            .principal_class_name
+            .clone()
+            .or_else(|| class_names.first().cloned())
+            .unwrap_or_default();
+        let principal_class = if !principal_name.is_empty()
+            && class_names.iter().any(|name| name == &principal_name)
+        {
+            self.objc.class_address(&principal_name).unwrap_or(0)
+        } else {
+            if !principal_name.is_empty() {
+                log!(
+                    "[arm64-image] framework {key} principal class {principal_name:?} was not registered by this image"
+                );
+            }
+            0
+        };
+
+        let load_selector = self
+            .objc
+            .intern_selector(&mut self.mem, "load")
+            .map_err(|error| {
+                format!(
+                    "framework {} could not intern +load selector: {error}",
+                    info.bundle_path.display()
+                )
+            })?;
+        let mut load_methods = 0usize;
+        for class_name in &class_names {
+            if let Some((class_address, imp)) = self.objc.class_method_guest_imp(class_name, "load")
+            {
+                log!("[arm64-image] running +[{class_name} load] imp={imp:#x} for {key}");
+                self.call_guest(imp, &[class_address, load_selector])
+                    .map_err(|error| {
+                        format!(
+                            "framework {} +[{class_name} load] failed: {error}",
+                            info.bundle_path.display()
+                        )
+                    })?;
+                load_methods += 1;
+            }
+        }
+
+        let mut initializer_functions = Vec::new();
+        for section in &image.sections {
+            if section.sectname != "__mod_init_func" {
+                continue;
+            }
+            if section.size % 8 != 0 {
+                return Err(format!(
+                    "framework {} __mod_init_func size {:#x} is not a multiple of 8",
+                    info.bundle_path.display(),
+                    section.size
+                ));
+            }
+            for index in 0..section.size / 8 {
+                let function = read_u64(&self.mem, section.addr + index * 8)?;
+                if function != 0 {
+                    initializer_functions.push(function);
+                }
+            }
+        }
+        let mut module_initializers = 0usize;
+        let cpp_trace = self.cpp_trace_enabled();
+        let previous_trace_image = self.cpp_trace_image.take();
+        self.cpp_trace_image = Some((executable_text.clone(), load_address, end));
+        let mut initializer_result: Result<(), String> = Ok(());
+        for (index, function) in initializer_functions.iter().enumerate() {
+            log!(
+                "[arm64-image] running module initializer #{} at {function:#x} for {key}",
+                index + 1
+            );
+            if cpp_trace {
+                log!(
+                    "[cpp-init] enter #{} image={executable_text} rva={:#x} addr={function:#x} regs_before x0={:#x} x1={:#x} x2={:#x} x3={:#x} x29={:#x} lr={:#x} sp={:#x}",
+                    index + 1,
+                    function.wrapping_sub(load_address),
+                    self.cpu.reg(0),
+                    self.cpu.reg(1),
+                    self.cpu.reg(2),
+                    self.cpu.reg(3),
+                    self.cpu.reg(29),
+                    self.cpu.reg(30),
+                    self.cpu.sp()
+                );
+            }
+            match self.call_guest(*function, &[]) {
+                Ok(value) => {
+                    if cpp_trace {
+                        log!(
+                            "[cpp-init] leave #{} image={executable_text} rva={:#x} addr={function:#x} returned_x0={value:#x}",
+                            index + 1,
+                            function.wrapping_sub(load_address)
+                        );
+                    }
+                    module_initializers += 1;
+                }
+                Err(error) => {
+                    if cpp_trace {
+                        log!(
+                            "[cpp-init] fail #{} image={executable_text} rva={:#x} addr={function:#x} error={error}",
+                            index + 1,
+                            function.wrapping_sub(load_address)
+                        );
+                    }
+                    initializer_result = Err(format!(
+                        "framework {} module initializer #{} at {function:#x} failed: {error}",
+                        info.bundle_path.display(),
+                        index + 1
+                    ));
+                    break;
+                }
+            }
+        }
+        self.cpp_trace_image = previous_trace_image;
+        initializer_result?;
+
+        if let Some(record) = partial.as_mut() {
+            record.module_initializers = module_initializers;
+            record.load_methods = load_methods;
+        }
+        log!(
+            "[arm64-image] loaded framework path={key} load_address={load_address:#x} slide={slide:#x} rebased={rebased} objc_classes={} bound={} direct={} first_missing={first_missing:?} +load={load_methods} module_initializers={module_initializers} principal={principal_name:?}@{principal_class:#x}",
+            partial.as_ref().map_or(0, |record| record.objc_classes),
+            partial.as_ref().map_or(0, |record| record.bound_symbols),
+            direct_bindings
+        );
+        Ok(LoadedFrameworkImage {
+            principal_class,
+            principal_name,
+        })
+    }
+
+    fn resolve_package_dependency(
+        &self,
+        info: &FrameworkInfo,
+        dylib: &str,
+    ) -> Result<Option<String>, String> {
+        if dylib.starts_with("/System/")
+            || dylib.starts_with("/usr/lib/")
+            || dylib.starts_with("/usr/libexec/")
+        {
+            return Ok(None);
+        }
+        let candidate = if let Some(rest) = dylib.strip_prefix("@rpath/") {
+            let mut candidates = Vec::new();
+            if let Some(main) = &self.main_bundle_path {
+                candidates.push(Path::new(main).join("Frameworks").join(rest));
+            }
+            if let Some(parent) = info.bundle_path.parent() {
+                candidates.push(parent.join(rest));
+            }
+            let found = candidates.iter().find(|path| path.is_file()).cloned();
+            match found {
+                Some(path) => path,
+                None => {
+                    return Err(format!(
+                        "framework {} dependency {dylib} was not found in package (searched {:?})",
+                        info.bundle_path.display(),
+                        candidates
+                    ));
+                }
+            }
+        } else if let Some(rest) = dylib.strip_prefix("@loader_path/") {
+            let base = info.executable_path.parent().unwrap_or(Path::new("."));
+            let path = base.join(rest);
+            if !path.is_file() {
+                return Err(format!(
+                    "framework {} dependency {dylib} was not found at {}",
+                    info.bundle_path.display(),
+                    path.display()
+                ));
+            }
+            path
+        } else if let Some(rest) = dylib.strip_prefix("@executable_path/") {
+            let Some(main) = &self.main_bundle_path else {
+                return Err(format!(
+                    "framework {} dependency {dylib} needs a main bundle path",
+                    info.bundle_path.display()
+                ));
+            };
+            let path = Path::new(main).join(rest);
+            if !path.is_file() {
+                return Err(format!(
+                    "framework {} dependency {dylib} was not found at {}",
+                    info.bundle_path.display(),
+                    path.display()
+                ));
+            }
+            path
+        } else {
+            return Err(format!(
+                "framework {} has unsupported dependency path {dylib}",
+                info.bundle_path.display()
+            ));
+        };
+        let mut bundle = None;
+        for ancestor in candidate.ancestors() {
+            if ancestor
+                .extension()
+                .and_then(|extension| extension.to_str())
+                == Some("framework")
+            {
+                bundle = Some(ancestor.to_path_buf());
+                break;
+            }
+        }
+        let Some(bundle) = bundle else {
+            return Err(format!(
+                "framework {} dependency {dylib} is not inside a .framework bundle",
+                info.bundle_path.display()
+            ));
+        };
+        let key = Self::framework_key(&bundle);
+        if key == info.canonical_bundle_path.to_string_lossy() {
+            return Ok(Some(key));
+        }
+        Ok(Some(key))
     }
 
     /// Run `main(argc, argv)` and return its result.
@@ -999,9 +1778,15 @@ impl Arm64Session {
 
     /// Copy a block to the guest heap the way `_Block_copy` does, so a queued
     /// block outlives its caller's frame. The descriptor's `size` field covers
-    /// the whole block. Captured objects are not run through a copy helper:
-    /// this runtime never deallocates, so the references stay valid.
+    /// the whole block; when the block has a copy helper (captured objects or
+    /// `__block` cells) it is run too, because a raw memcpy leaves `__block`
+    /// cells pointing into the caller's dead stack frame.
     fn copy_block(&mut self, block: u64) -> Result<u64, String> {
+        let flags = crate::objc64::read_u32(&self.mem, block.wrapping_add(8)).unwrap_or(0);
+        if flags & (1 << 28) != 0 {
+            // Global blocks are immutable and live for the process lifetime.
+            return Ok(block);
+        }
         let descriptor = read_u64(&self.mem, block.wrapping_add(24)).unwrap_or(0);
         let declared = if descriptor != 0 {
             read_u64(&self.mem, descriptor.wrapping_add(8)).unwrap_or(0)
@@ -1021,7 +1806,92 @@ impl Arm64Session {
         self.mem
             .write_bytes(copy, &bytes)
             .ok_or_else(|| format!("could not copy block {block:#x} to {copy:#x}"))?;
+        if flags & (1 << 25) != 0 && descriptor != 0 {
+            let copy_helper = read_u64(&self.mem, descriptor.wrapping_add(16)).unwrap_or(0);
+            if copy_helper != 0 {
+                self.call_guest(copy_helper, &[copy, block])?;
+            }
+        }
         Ok(copy)
+    }
+
+    /// libclosure's `_Block_object_assign(dest, obj, flags)`: the copy helpers
+    /// the compiler emits for blocks with captured strong objects and
+    /// `__block` variables call this. Objects are retained (this runtime
+    /// never deallocates, so retaining is just storing the pointer back) and
+    /// `__block` cells are moved to the heap with the extended byref layout
+    /// arm64 uses (value at +0x28, keep/destroy helpers at +0x18/+0x20).
+    fn block_object_assign(&mut self, dest: u64, src: u64, flags: u64) -> Result<(), String> {
+        const BLOCK_FIELD_IS_OBJECT: u64 = 3;
+        const BLOCK_FIELD_IS_BLOCK: u64 = 7;
+        const BLOCK_FIELD_IS_BYREF: u64 = 8;
+        const BLOCK_BYREF_NEEDS_FREE: u32 = 1 << 24;
+        const BLOCK_BYREF_HAS_COPY_DISPOSE: u32 = 1 << 25;
+        if flags & BLOCK_FIELD_IS_BYREF != 0 {
+            if src == 0 {
+                write_u64(&mut self.mem, dest, 0)?;
+                return Ok(());
+            }
+            let forwarding = read_u64(&self.mem, src.wrapping_add(8)).unwrap_or(src);
+            let cell = if forwarding != 0 { forwarding } else { src };
+            let cell_flags =
+                crate::objc64::read_u32(&self.mem, cell.wrapping_add(0x10)).unwrap_or(0);
+            if cell_flags & BLOCK_BYREF_NEEDS_FREE != 0 {
+                // Already on the heap: another copy just shares the cell.
+                write_u64(&mut self.mem, dest, cell)?;
+                return Ok(());
+            }
+            let size =
+                crate::objc64::read_u32(&self.mem, cell.wrapping_add(0x14)).unwrap_or(0) as u64;
+            let size = if (0x18..=0x1000).contains(&size) {
+                size
+            } else {
+                0x18
+            };
+            let bytes = self
+                .mem
+                .read_bytes(cell, size as usize)
+                .ok_or_else(|| format!("__block cell {cell:#x} is not mapped"))?;
+            let copy = self.alloc_heap(size, 16)?;
+            self.mem
+                .write_bytes(copy, &bytes)
+                .ok_or_else(|| format!("could not copy __block cell {cell:#x}"))?;
+            // The heap cell points at itself; the stack cell forwards to it.
+            write_u64(&mut self.mem, copy.wrapping_add(8), copy)?;
+            crate::objc64::write_u32(
+                &mut self.mem,
+                copy.wrapping_add(0x10),
+                cell_flags | BLOCK_BYREF_NEEDS_FREE,
+            )?;
+            write_u64(&mut self.mem, cell.wrapping_add(8), copy)?;
+            if cell_flags & BLOCK_BYREF_HAS_COPY_DISPOSE != 0 {
+                let keep = read_u64(&self.mem, copy.wrapping_add(0x18)).unwrap_or(0);
+                if keep != 0 {
+                    // keep(dst, src) moves the captured value from the stack
+                    // cell into the heap cell and clears the stack slot.
+                    self.call_guest(keep, &[copy, cell])?;
+                }
+            }
+            write_u64(&mut self.mem, dest, copy)?;
+        } else if flags & BLOCK_FIELD_IS_BLOCK != 0 && flags & BLOCK_FIELD_IS_OBJECT == 0 {
+            let value = if src == 0 {
+                0
+            } else {
+                let block_flags =
+                    crate::objc64::read_u32(&self.mem, src.wrapping_add(8)).unwrap_or(0);
+                if block_flags & (1 << 24) == 0 && block_flags & (1 << 28) == 0 {
+                    self.copy_block(src)?
+                } else {
+                    src
+                }
+            };
+            write_u64(&mut self.mem, dest, value)?;
+        } else if (flags & BLOCK_FIELD_IS_OBJECT != 0)
+            || (flags & BLOCK_FIELD_IS_OBJECT == 0 && src != 0 && flags & 0x80 == 0)
+        {
+            write_u64(&mut self.mem, dest, src)?;
+        }
+        Ok(())
     }
 
     /// The app delegate `UIApplicationMain` created, for tests that read its
@@ -1270,6 +2140,17 @@ impl Arm64Session {
         (name(24), name(32), name(64))
     }
 
+    /// Read-only zero-argument message helper for the diagnostic snapshots.
+    fn debug_send0(&mut self, receiver: u64, selector_name: &str) -> u64 {
+        if receiver == 0 {
+            return 0;
+        }
+        let Ok(selector) = self.objc.intern_selector(&mut self.mem, selector_name) else {
+            return 0;
+        };
+        self.send(receiver, selector, &[]).unwrap_or(0)
+    }
+
     /// Read-only snapshot of the in-game HUD for ARM64 verification. This is
     /// diagnostic only: it never writes guest state or calls mutating methods.
     pub fn debug_hud_state(&mut self) -> Option<String> {
@@ -1360,6 +2241,49 @@ impl Arm64Session {
                 let float = f32::from_bits(value as u32);
                 parts.push(format!("{selector_name}={value}(x0) f32={float}"));
             }
+        }
+        // Read-only gameplay counters for the real-window trace: map/player
+        // getters plus the map's documented ivar offsets.
+        let game_view = read_u64(&self.mem, hud + 32).unwrap_or(0);
+        let map = self.debug_send0(game_view, "_map");
+        if map != 0 {
+            let state = crate::objc64::read_u32(&self.mem, map + 376).unwrap_or(0);
+            let countdown = read_f32(&self.mem, map + 232).unwrap_or(f32::NAN);
+            let wave = crate::objc64::read_u32(&self.mem, map + 244).unwrap_or(0);
+            let player = self.debug_send0(map, "_player");
+            let resources = self.debug_send0(player, "_resources");
+            let tower_list = self.debug_send0(map, "_towerList");
+            let towers = self.debug_send0(tower_list, "count");
+            let enemy_list = self.debug_send0(map, "_enemyList");
+            let enemies = self.debug_send0(enemy_list, "count");
+            let projectile_list = read_u64(&self.mem, map + 88).unwrap_or(0);
+            let projectiles = self.debug_send0(projectile_list, "count");
+            let (enemy0, enemy_health) = if enemies > 0 {
+                let enemy = self
+                    .objc
+                    .intern_selector(&mut self.mem, "objectAtIndex:")
+                    .ok()
+                    .and_then(|selector| self.send(enemy_list, selector, &[0]).ok())
+                    .unwrap_or(0);
+                let health = if enemy != 0 {
+                    if let Ok(selector) = self.objc.intern_selector(&mut self.mem, "_health") {
+                        let _ = self.send(enemy, selector, &[]);
+                        f32::from_bits(self.cpu.vector_reg(0)[0] as u32)
+                    } else {
+                        f32::NAN
+                    }
+                } else {
+                    f32::NAN
+                };
+                (enemy, health)
+            } else {
+                (0, f32::NAN)
+            };
+            parts.push(format!(
+                "map={map:#x} state={state} countdown={countdown:.4} wave={wave} \
+                 resources={resources} towers={towers} enemies={enemies} \
+                 projectiles={projectiles} enemy0={enemy0:#x} enemyHealth={enemy_health:.3}"
+            ));
         }
         Some(parts.join(" "))
     }
@@ -1536,6 +2460,27 @@ impl Arm64Session {
         forced_start: Option<(u64, bool)>,
     ) -> Result<u64, String> {
         let selector_name = read_cstr(&self.mem, selector)?;
+        let bundle_is_class = if self.objc.class_name_for_address(receiver) == Some("NSBundle")
+            && self.objc.object_class(receiver).is_none()
+        {
+            Some(true)
+        } else if self.objc.object_class(receiver) == Some("NSBundle") {
+            Some(false)
+        } else {
+            None
+        };
+        if let Some(is_class) = bundle_is_class {
+            if let Some(result) = self.dispatch_ns_bundle(receiver, is_class, &selector_name, args)
+            {
+                return Ok(result);
+            }
+        }
+        if std::env::var("POMEHLE_ARM64_MSG_TRACE").as_deref() == Ok("1") {
+            eprintln!(
+                "[msg] lr={:#x} recv={receiver:#x} sel={selector_name}",
+                self.last_svc_lr
+            );
+        }
         if std::env::var("POMEHLE_ARM64_SELECTOR_TRACE").as_deref() == Ok("1") {
             let class = self
                 .objc
@@ -2168,6 +3113,10 @@ impl Arm64Session {
             match selector_name.as_str() {
                 "bundleIdentifier" => return self.bundle_info_value("CFBundleIdentifier"),
                 "localizedInfoDictionary" => return self.bundle_localized_info_dictionary(),
+                "preferredLocalizations" => {
+                    let localized = self.objc.alloc_string(&mut self.mem, "en")?;
+                    return self.objc.alloc_array_from(&mut self.mem, vec![localized]);
+                }
                 "executablePath" => {
                     let Some(bundle) = self.objc.bundle_directory().map(str::to_string) else {
                         return Ok(0);
@@ -2648,33 +3597,108 @@ impl Arm64Session {
         }
     }
 
-    /// Map an iOS font family name onto the Liberation rasteriser that stands
-    /// in for it. Unknown names fall back to the sans face rather than
+    /// Map an iOS font family name onto a host font request: a family role
+    /// and a style. Unknown names fall back to the sans face rather than
     /// failing, because a missing glyph is preferable to a missing label.
-    fn font_for_name(&mut self, name: &str) -> crate::font::Font {
-        if let Some(font) = self.font_cache.get(name) {
-            return font.clone();
-        }
+    fn font_request_for_name(
+        name: &str,
+    ) -> (
+        crate::host_fonts::GenericFamily,
+        crate::host_fonts::FontStyle,
+    ) {
+        use crate::host_fonts::{FontStyle, GenericFamily};
         let bold = name.contains("Bold");
         let italic = name.contains("Italic") || name.contains("Oblique");
         let mono = name.starts_with("Courier") || name.starts_with("AmericanTypewriter");
         let serif = name.starts_with("Times") || name.starts_with("Georgia");
-        let font = match (mono, serif, bold, italic) {
-            (true, _, false, false) => crate::font::Font::mono_regular(),
-            (true, _, true, false) => crate::font::Font::mono_bold(),
-            (true, _, false, true) => crate::font::Font::mono_italic(),
-            (true, _, true, true) => crate::font::Font::mono_bold_italic(),
-            (false, true, false, false) => crate::font::Font::serif_regular(),
-            (false, true, true, false) => crate::font::Font::serif_bold(),
-            (false, true, false, true) => crate::font::Font::serif_italic(),
-            (false, true, true, true) => crate::font::Font::serif_bold_italic(),
-            (false, false, false, false) => crate::font::Font::sans_regular(),
-            (false, false, true, false) => crate::font::Font::sans_bold(),
-            (false, false, false, true) => crate::font::Font::sans_italic(),
-            (false, false, true, true) => crate::font::Font::sans_bold_italic(),
+        let family = if mono {
+            GenericFamily::Mono
+        } else if serif {
+            GenericFamily::Serif
+        } else {
+            GenericFamily::Sans
         };
-        self.font_cache.insert(name.to_string(), font.clone());
-        font
+        let style = match (bold, italic) {
+            (true, true) => FontStyle::BOLD_ITALIC,
+            (true, false) => FontStyle::BOLD,
+            (false, true) => FontStyle::ITALIC,
+            (false, false) => FontStyle::REGULAR,
+        };
+        (family, style)
+    }
+
+    /// The guest's own language tags, from the app bundle's `Info.plist`.
+    /// These are only a fallback for text whose script is ambiguous; the host
+    /// phone's UI language is never used.
+    fn guest_language_tags(&mut self) -> Vec<String> {
+        if let Some(tags) = &self.guest_language_tags {
+            return tags.clone();
+        }
+        let mut tags: Vec<String> = Vec::new();
+        if let Some(bundle) = self.main_bundle_path.clone() {
+            let plist_path = std::path::Path::new(&bundle).join("Info.plist");
+            if let Ok(plist) = plist::Value::from_file(&plist_path) {
+                if let Some(dict) = plist.as_dictionary() {
+                    if let Some(region) = dict
+                        .get("CFBundleDevelopmentRegion")
+                        .and_then(|value| value.as_string())
+                    {
+                        if let Some(tag) = crate::font_policy::normalize_language_tag(region) {
+                            tags.push(tag);
+                        }
+                    }
+                    if let Some(localizations) = dict
+                        .get("CFBundleLocalizations")
+                        .and_then(|value| value.as_array())
+                    {
+                        for value in localizations {
+                            if let Some(code) = value.as_string() {
+                                if let Some(tag) = crate::font_policy::normalize_language_tag(code)
+                                {
+                                    if !tags.contains(&tag) {
+                                        tags.push(tag);
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        self.guest_language_tags = Some(tags.clone());
+        tags
+    }
+
+    /// The fonts that should draw `text` for a guest font name: what the host
+    /// matched for this text, in order. Glyph lookup, advances, wrapping and
+    /// drawing all use the same plan.
+    fn plan_for_text(&mut self, name: &str, text: &str) -> Option<crate::font::FontPlan> {
+        let (family, style) = Self::font_request_for_name(name);
+        let guest_tags = self.guest_language_tags();
+        let mut tags = crate::host_fonts::detect_language(text, &guest_tags);
+        if tags.is_empty() {
+            tags = guest_tags;
+        }
+        let request = crate::host_fonts::HostFontRequest {
+            family,
+            style,
+            language_tags: tags.clone(),
+            text: text.to_string(),
+        };
+        let mut stack: Vec<crate::font::Font> = crate::host_fonts::resolve_runs(&request)
+            .into_iter()
+            .map(|run| run.font)
+            .collect();
+        if stack.is_empty() {
+            if let Some((font, _matched)) = crate::host_fonts::primary_font(family, style, &tags) {
+                stack.push(font);
+            }
+        }
+        if stack.is_empty() {
+            log!("arm64 text: the host has no font for {name:?} (family={family:?}, style={style:?})");
+            return None;
+        }
+        Some(crate::font::FontPlan::new(stack))
     }
 
     /// Draw `text` into a bitmap context, honouring its current transform,
@@ -2710,9 +3734,11 @@ impl Arm64Session {
         if width == 0 || height == 0 || rect.2 <= 0.0 || rect.3 <= 0.0 {
             return Ok((0.0, 0.0));
         }
-        let font = self.font_for_name(&font_name);
+        let Some(plan) = self.plan_for_text(&font_name, text) else {
+            return Ok((0.0, 0.0));
+        };
         let wrap = Some((rect.2, wrap_mode(line_break_mode)));
-        let (text_width, text_height) = font.calculate_text_size(font_size, text, wrap);
+        let (text_width, text_height) = plan.calculate_text_size(font_size, text, wrap);
         let (offset_x, alignment) = match alignment {
             1 => (rect.2 / 2.0, crate::font::TextAlignment::Center),
             2 => (rect.2, crate::font::TextAlignment::Right),
@@ -2732,7 +3758,7 @@ impl Arm64Session {
             .mem
             .read_bytes(data, bytes_per_row * height)
             .ok_or("text drawing could not read the bitmap context")?;
-        font.draw(
+        plan.draw(
             (font_size, raster_scale),
             text,
             origin,
@@ -2775,9 +3801,11 @@ impl Arm64Session {
             return (0.0, 0.0);
         };
         let font_name = font_name.to_string();
-        let font = self.font_for_name(&font_name);
+        let Some(plan) = self.plan_for_text(&font_name, text) else {
+            return (0.0, 0.0);
+        };
         let wrap = constrained.map(|(width, mode)| (width, wrap_mode(mode)));
-        font.calculate_text_size(font_size, text, wrap)
+        plan.calculate_text_size(font_size, text, wrap)
     }
 
     /// `UIFont` and the `NSString` drawing and measuring selectors. These need
@@ -3162,6 +4190,167 @@ impl Arm64Session {
                 let string = self.objc.alloc_string(&mut self.mem, &text)?;
                 self.cpu.set_reg(0, string);
             }
+            // libc++ `std::__1::basic_string<char>` ABI used by the embedded
+            // framework's C++ initializers. Only the three out-of-line
+            // primitives reached during module initialisation are provided;
+            // they operate strictly on the guest's 24-byte representation
+            // and never use a host std::string layout.
+            CPP_BASIC_STRING_INIT_CHAR_LEN => {
+                let object = self.cpu.reg(0);
+                let source = self.cpu.reg(1);
+                let length = self.cpu.reg(2);
+                let trace = self.cpp_trace_enabled();
+                if trace {
+                    self.trace_cpp_enter("basic_string::__initEPKcm", pc, object);
+                }
+                match self.guest_basic_string_init_char_len(object, source, length) {
+                    Ok(fields) => {
+                        // libc++ constructors return `this` in x0 on this
+                        // ABI; callers rely on it (the pair ctor adds 0x18
+                        // directly to the returned pointer).
+                        self.cpu.set_reg(0, object);
+                        if trace {
+                            self.trace_cpp_leave(
+                                "basic_string::__initEPKcm",
+                                pc,
+                                object,
+                                object,
+                                &fields,
+                            );
+                        }
+                    }
+                    Err(error) => {
+                        if trace {
+                            log!(
+                                "[cpp-trace] error op=basic_string::__initEPKcm stub={pc:#x} caller={} object={object:#x} error={error}",
+                                self.guest_image_relative(self.cpu.reg(30))
+                            );
+                        }
+                        return Err(error);
+                    }
+                }
+            }
+            CPP_BASIC_STRING_COPY_CTOR => {
+                let object = self.cpu.reg(0);
+                let source = self.cpu.reg(1);
+                let trace = self.cpp_trace_enabled();
+                if trace {
+                    self.trace_cpp_enter("basic_string::C1ERKS5_", pc, object);
+                }
+                match self.guest_basic_string_copy_construct(object, source) {
+                    Ok(fields) => {
+                        self.cpu.set_reg(0, object);
+                        if trace {
+                            self.trace_cpp_leave(
+                                "basic_string::C1ERKS5_",
+                                pc,
+                                object,
+                                object,
+                                &fields,
+                            );
+                        }
+                    }
+                    Err(error) => {
+                        if trace {
+                            log!(
+                                "[cpp-trace] error op=basic_string::C1ERKS5_ stub={pc:#x} caller={} object={object:#x} source={source:#x} error={error}",
+                                self.guest_image_relative(self.cpu.reg(30))
+                            );
+                        }
+                        return Err(error);
+                    }
+                }
+            }
+            // The C++ runtime guard primitives used by function-local static
+            // initializers in embedded frameworks. The guest reads byte 0 of
+            // the guard object directly, so the state machine operates on
+            // that byte and preserves the remaining bytes of the object.
+            CPP_CXA_GUARD_ACQUIRE => {
+                let guard = self.cpu.reg(0);
+                let before = self
+                    .mem
+                    .read_u8(guard)
+                    .ok_or_else(|| format!("arm64 {name}: guard object {guard:#x} is unmapped"))?;
+                let (after, result) = if before & CPP_GUARD_INITIALIZED != 0 {
+                    (before, 0u64)
+                } else if before & CPP_GUARD_INITIALIZING != 0 {
+                    return Err(format!(
+                        "arm64 {name}: guard object {guard:#x} is already being initialized (state {before:#x})"
+                    ));
+                } else {
+                    let after = before | CPP_GUARD_INITIALIZING;
+                    self.mem.write_u8(guard, after).ok_or_else(|| {
+                        format!("arm64 {name}: guard object {guard:#x} is not writable")
+                    })?;
+                    (after, 1u64)
+                };
+                self.cpu.set_reg(0, result);
+                self.trace_cpp_guard(&name, pc, guard, before, after, result);
+                libc_trace(
+                    &name,
+                    &format!(
+                        "guard={guard:#x} state={before:#04x}->{after:#04x} returned={result}"
+                    ),
+                );
+            }
+            CPP_CXA_GUARD_RELEASE => {
+                let guard = self.cpu.reg(0);
+                let before = self
+                    .mem
+                    .read_u8(guard)
+                    .ok_or_else(|| format!("arm64 {name}: guard object {guard:#x} is unmapped"))?;
+                let after = (before & !CPP_GUARD_INITIALIZING) | CPP_GUARD_INITIALIZED;
+                self.mem.write_u8(guard, after).ok_or_else(|| {
+                    format!("arm64 {name}: guard object {guard:#x} is not writable")
+                })?;
+                self.cpu.set_reg(0, 0);
+                self.trace_cpp_guard(&name, pc, guard, before, after, 0);
+                libc_trace(
+                    &name,
+                    &format!("guard={guard:#x} state={before:#04x}->{after:#04x}"),
+                );
+            }
+            CPP_CXA_GUARD_ABORT => {
+                let guard = self.cpu.reg(0);
+                let before = self
+                    .mem
+                    .read_u8(guard)
+                    .ok_or_else(|| format!("arm64 {name}: guard object {guard:#x} is unmapped"))?;
+                let after = before & !CPP_GUARD_INITIALIZING;
+                self.mem.write_u8(guard, after).ok_or_else(|| {
+                    format!("arm64 {name}: guard object {guard:#x} is not writable")
+                })?;
+                self.cpu.set_reg(0, 0);
+                self.trace_cpp_guard(&name, pc, guard, before, after, 0);
+                libc_trace(
+                    &name,
+                    &format!("guard={guard:#x} state={before:#04x}->{after:#04x}"),
+                );
+            }
+            CPP_BASIC_STRING_DTOR => {
+                let object = self.cpu.reg(0);
+                let trace = self.cpp_trace_enabled();
+                if trace {
+                    self.trace_cpp_enter("basic_string::D1Ev", pc, object);
+                }
+                match self.guest_basic_string_destroy(object) {
+                    Ok(fields) => {
+                        self.cpu.set_reg(0, 0);
+                        if trace {
+                            self.trace_cpp_leave("basic_string::D1Ev", pc, object, 0, &fields);
+                        }
+                    }
+                    Err(error) => {
+                        if trace {
+                            log!(
+                                "[cpp-trace] error op=basic_string::D1Ev stub={pc:#x} caller={} object={object:#x} error={error}",
+                                self.guest_image_relative(self.cpu.reg(30))
+                            );
+                        }
+                        return Err(error);
+                    }
+                }
+            }
             "__Znwm" | "__Znam" | "_malloc" => {
                 let address = self.alloc_heap(self.cpu.reg(0), 16)?;
                 self.cpu.set_reg(0, address);
@@ -3223,6 +4412,44 @@ impl Arm64Session {
                     }
                 }
                 self.cpu.set_reg(0, destination);
+            }
+            "_memcmp" => {
+                // C `memcmp` compares unsigned bytes and returns a negative,
+                // zero or positive int. PlayFabParty's global string-keyed map
+                // inserts keys through this symbol; leaving it on the unknown
+                // zero return made every distinct key compare equal.
+                let left = self.cpu.reg(0);
+                let right = self.cpu.reg(1);
+                let length = self.cpu.reg(2);
+                let mut result = 0i64;
+                if length > LIBC_LENGTH_LIMIT {
+                    log!("arm64 {name}: refusing implausible length {length:#x}");
+                } else if length > 0 {
+                    let left_len = length as usize;
+                    match (
+                        self.mem.read_bytes(left, left_len),
+                        self.mem.read_bytes(right, left_len),
+                    ) {
+                        (Some(a), Some(b)) => {
+                            for index in 0..left_len {
+                                if a[index] != b[index] {
+                                    result = a[index] as i64 - b[index] as i64;
+                                    break;
+                                }
+                            }
+                        }
+                        _ => {
+                            log!(
+                                "arm64 {name}: unmapped range left={left:#x} right={right:#x} len={length:#x}"
+                            );
+                        }
+                    }
+                }
+                libc_trace(
+                    &name,
+                    &format!("a={left:#x} b={right:#x} len={length:#x} -> {result}"),
+                );
+                self.cpu.set_reg(0, result as u64);
             }
             "_strlen" => {
                 let start = self.cpu.reg(0);
@@ -3316,14 +4543,48 @@ impl Arm64Session {
                 self.cpu.set_reg(0, 0);
             }
             "_objc_copyWeak" => {
-                // (id *to, id from). Nothing is ever deallocated here, so a
-                // weak reference is just the pointer.
+                // (id __weak *to, id __weak *from): both arguments are
+                // pointers to weak slots, not object pointers themselves.
                 let to = self.cpu.reg(0);
                 let from = self.cpu.reg(1);
                 if to != 0 {
-                    write_u64(&mut self.mem, to, from)?;
+                    let value = if from != 0 {
+                        read_u64(&self.mem, from).unwrap_or(0)
+                    } else {
+                        0
+                    };
+                    write_u64(&mut self.mem, to, value)?;
                 }
                 self.cpu.set_reg(0, 0);
+            }
+            "_objc_initWeak" => {
+                // (id __weak *location, id obj)
+                let location = self.cpu.reg(0);
+                let object = self.cpu.reg(1);
+                if location != 0 {
+                    write_u64(&mut self.mem, location, object)?;
+                }
+                self.cpu.set_reg(0, object);
+            }
+            "_objc_storeWeak" => {
+                // (id __weak *location, id obj)
+                let location = self.cpu.reg(0);
+                let object = self.cpu.reg(1);
+                if location != 0 {
+                    write_u64(&mut self.mem, location, object)?;
+                }
+                self.cpu.set_reg(0, object);
+            }
+            "_objc_loadWeakRetained" => {
+                // (id __weak *location): nothing is ever deallocated here, so
+                // the weak slot always still holds the object.
+                let location = self.cpu.reg(0);
+                let value = if location != 0 {
+                    read_u64(&self.mem, location).unwrap_or(0)
+                } else {
+                    0
+                };
+                self.cpu.set_reg(0, value);
             }
             "_objc_destroyWeak" => {
                 let slot = self.cpu.reg(0);
@@ -4149,6 +5410,16 @@ impl Arm64Session {
                 }
                 self.cpu.set_reg(0, 0);
             }
+            "__Block_object_assign" => {
+                let dest = self.cpu.reg(0);
+                let src = self.cpu.reg(1);
+                let flags = self.cpu.reg(2);
+                self.block_object_assign(dest, src, flags)?;
+                self.cpu.set_reg(0, 0);
+            }
+            "__Block_object_dispose" => {
+                self.cpu.set_reg(0, 0);
+            }
             // Queue handles are opaque; each call gets its own non-null stub.
             "_dispatch_get_main_queue"
             | "_dispatch_get_global_queue"
@@ -4331,6 +5602,301 @@ impl Arm64Session {
         }
         self.heap_next = end;
         Ok(start)
+    }
+
+    fn cpp_trace_enabled(&self) -> bool {
+        std::env::var_os("POMEHLE_ARM64_CPP_TRACE").is_some()
+    }
+
+    fn guest_image_relative(&self, address: u64) -> String {
+        if let Some((name, base, end)) = &self.cpp_trace_image {
+            if address >= *base && address < *end {
+                return format!(
+                    "{name}+{:#x} (image_base={base:#x}, addr={address:#x})",
+                    address.wrapping_sub(*base)
+                );
+            }
+        }
+        if let Some(record) = self
+            .image_records
+            .iter()
+            .filter(|record| {
+                record.mapped && record.load_address != 0 && address >= record.load_address
+            })
+            .max_by_key(|record| record.load_address)
+        {
+            let name = Path::new(&record.executable_path)
+                .file_name()
+                .and_then(|name| name.to_str())
+                .unwrap_or(&record.executable_path);
+            return format!(
+                "{name}+{:#x} (image_base={:#x}, addr={address:#x})",
+                address.wrapping_sub(record.load_address),
+                record.load_address
+            );
+        }
+        format!("unknown+{address:#x}")
+    }
+
+    fn guest_string_summary(&self, address: u64) -> String {
+        let Some(bytes) = self.mem.read_bytes(address, GUEST_STRING_SIZE as usize) else {
+            return format!("unmapped@{address:#x}");
+        };
+        let mut rep = [0u8; GUEST_STRING_SIZE as usize];
+        rep.copy_from_slice(&bytes);
+        let rep_hex: String = rep.iter().map(|byte| format!("{byte:02x}")).collect();
+        if rep[23] & 0x80 != 0 {
+            let pointer = u64::from_le_bytes(rep[0..8].try_into().unwrap());
+            let size = u64::from_le_bytes(rep[8..16].try_into().unwrap());
+            let flags = u64::from_le_bytes(rep[16..24].try_into().unwrap());
+            let capacity = flags & GUEST_STRING_CAPACITY_MASK;
+            let preview = if pointer != 0 && size > 0 {
+                self.mem
+                    .read_bytes(pointer, size.min(12) as usize)
+                    .map(|bytes| {
+                        let hex: String = bytes.iter().map(|byte| format!("{byte:02x}")).collect();
+                        format!("{hex} hex={:?}", String::from_utf8_lossy(&bytes))
+                    })
+                    .unwrap_or_else(|| "unreadable".to_string())
+            } else {
+                String::new()
+            };
+            format!(
+                "long(ptr+0={pointer:#x}, size+8={size}, cap+16={capacity:#x}, is_long=1, data_prefix=[{preview}], rep={rep_hex})"
+            )
+        } else {
+            let size = (rep[23] & 0x7f) as usize;
+            let data = &rep[..size.min(GUEST_STRING_SHORT_CAPACITY)];
+            let data_hex: String = data.iter().map(|byte| format!("{byte:02x}")).collect();
+            format!(
+                "short(size+23={size}, data={data_hex}, text={:?}, is_long=0, rep={rep_hex})",
+                String::from_utf8_lossy(data)
+            )
+        }
+    }
+
+    fn trace_cpp_enter(&self, operation: &str, pc: u64, object: u64) {
+        if !self.cpp_trace_enabled() {
+            return;
+        }
+        let lr = self.cpu.reg(30);
+        log!(
+            "[cpp-trace] enter op={operation} stub={pc:#x} caller={} lr={lr:#x} regs_before x0={:#x} x1={:#x} x2={:#x} x3={:#x} x29={:#x} sp={:#x} object={object:#x} object_before={}",
+            self.guest_image_relative(lr),
+            self.cpu.reg(0),
+            self.cpu.reg(1),
+            self.cpu.reg(2),
+            self.cpu.reg(3),
+            self.cpu.reg(29),
+            self.cpu.sp(),
+            self.guest_string_summary(object),
+        );
+    }
+
+    fn trace_cpp_leave(&self, operation: &str, pc: u64, object: u64, returned: u64, fields: &str) {
+        if !self.cpp_trace_enabled() {
+            return;
+        }
+        let lr = self.cpu.reg(30);
+        log!(
+            "[cpp-trace] leave op={operation} stub={pc:#x} caller={} lr={lr:#x} returned_x0={returned:#x} regs_after x0={:#x} x1={:#x} x2={:#x} x3={:#x} sp={:#x} object={object:#x} writes=[{fields}] object_after={}",
+            self.guest_image_relative(lr),
+            self.cpu.reg(0),
+            self.cpu.reg(1),
+            self.cpu.reg(2),
+            self.cpu.reg(3),
+            self.cpu.sp(),
+            self.guest_string_summary(object),
+        );
+    }
+
+    fn trace_cpp_guard(
+        &self,
+        operation: &str,
+        pc: u64,
+        guard: u64,
+        state_before: u8,
+        state_after: u8,
+        returned: u64,
+    ) {
+        if !self.cpp_trace_enabled() {
+            return;
+        }
+        let lr = self.cpu.reg(30);
+        log!(
+            "[cpp-trace] op={operation} stub={pc:#x} caller={} lr={lr:#x} guard={guard:#x} state_before={state_before:#04x} state_after={state_after:#04x} returned_x0={returned:#x}",
+            self.guest_image_relative(lr),
+        );
+    }
+
+    fn recommended_guest_string_capacity(&self, length: usize) -> u64 {
+        let length = length as u64;
+        if length <= GUEST_STRING_SHORT_CAPACITY as u64 {
+            return GUEST_STRING_SHORT_CAPACITY as u64;
+        }
+        // Matches the libc++ growth recommendation closely: align (size + 1)
+        // to 16 bytes and store one less than the allocation size. Any
+        // capacity >= size is ABI-compatible; preserving this shape keeps
+        // guest code that inspects capacity in its usual range.
+        let aligned = (length + 16) & !15;
+        aligned.saturating_sub(1).max(length)
+    }
+
+    /// Store a libc++ `basic_string<char>` into `address` using the guest's
+    /// 24-byte representation. `long_capacity` forces long mode (copying a
+    /// long source keeps its long representation even if it currently holds a
+    /// short-sized payload); otherwise the short/long choice follows length.
+    fn guest_string_store(
+        &mut self,
+        address: u64,
+        bytes: &[u8],
+        long_capacity: Option<u64>,
+    ) -> Result<String, String> {
+        let length = bytes.len() as u64;
+        if length > LIBC_LENGTH_LIMIT {
+            return Err(format!(
+                "basic_string: refusing implausible length {length:#x} at object {address:#x}"
+            ));
+        }
+        if long_capacity.is_none() && bytes.len() <= GUEST_STRING_SHORT_CAPACITY {
+            let mut rep = [0u8; GUEST_STRING_SIZE as usize];
+            rep[..bytes.len()].copy_from_slice(bytes);
+            rep[bytes.len()] = 0;
+            rep[23] = bytes.len() as u8;
+            self.mem.write_bytes(address, &rep).ok_or_else(|| {
+                format!("basic_string: could not write short representation at {address:#x}")
+            })?;
+            return Ok(format!(
+                "short: data@{address:#x}..+{length}={} bytes, nul@{:#x}, byte23=size={length}, rep_range={address:#x}..{:#x}",
+                bytes.len(),
+                address.wrapping_add(length),
+                address.wrapping_add(GUEST_STRING_SIZE)
+            ));
+        }
+
+        let requested =
+            long_capacity.unwrap_or_else(|| self.recommended_guest_string_capacity(bytes.len()));
+        let capacity = requested.max(length);
+        if capacity > LIBC_LENGTH_LIMIT {
+            return Err(format!(
+                "basic_string: refusing implausible capacity {capacity:#x} at object {address:#x} (length {length:#x})"
+            ));
+        }
+        let pointer = self.alloc_heap(capacity + 1, 16)?;
+        if !bytes.is_empty() {
+            self.mem.write_bytes(pointer, bytes).ok_or_else(|| {
+                format!("basic_string: could not write {length} bytes to {pointer:#x}")
+            })?;
+        }
+        self.mem
+            .write_bytes(pointer + length, &[0])
+            .ok_or_else(|| {
+                format!(
+                    "basic_string: could not write terminator at {:#x}",
+                    pointer + length
+                )
+            })?;
+        let stored_flags = capacity | GUEST_STRING_LONG_FLAG;
+        let mut rep = [0u8; GUEST_STRING_SIZE as usize];
+        rep[0..8].copy_from_slice(&pointer.to_le_bytes());
+        rep[8..16].copy_from_slice(&length.to_le_bytes());
+        rep[16..24].copy_from_slice(&stored_flags.to_le_bytes());
+        self.mem.write_bytes(address, &rep).ok_or_else(|| {
+            format!("basic_string: could not write long representation at {address:#x}")
+        })?;
+        Ok(format!(
+            "long: ptr@{address:#x}+0={pointer:#x}, size+8={length}, cap+16=({capacity:#x}|flag)={stored_flags:#x}, nul@{:#x}, allocated={} bytes (live range {pointer:#x}..{:#x}), object_range={address:#x}..{:#x}",
+            pointer.wrapping_add(length),
+            capacity + 1,
+            pointer.wrapping_add(capacity + 1),
+            address.wrapping_add(GUEST_STRING_SIZE)
+        ))
+    }
+
+    fn guest_basic_string_init_char_len(
+        &mut self,
+        address: u64,
+        source: u64,
+        length: u64,
+    ) -> Result<String, String> {
+        if length > LIBC_LENGTH_LIMIT {
+            return Err(format!(
+                "basic_string::__initEPKcm: refusing implausible length {length:#x}"
+            ));
+        }
+        let bytes = if length == 0 {
+            Vec::new()
+        } else {
+            self.mem
+                .read_bytes(source, length as usize)
+                .ok_or_else(|| {
+                    format!(
+                        "basic_string::__initEPKcm: source {source:#x} length {length} is unmapped"
+                    )
+                })?
+        };
+        self.guest_string_store(address, &bytes, None)
+    }
+
+    fn guest_basic_string_copy_construct(
+        &mut self,
+        destination: u64,
+        source: u64,
+    ) -> Result<String, String> {
+        if destination == source {
+            return Ok("self-copy: no writes".to_string());
+        }
+        let rep = self
+            .mem
+            .read_bytes(source, GUEST_STRING_SIZE as usize)
+            .ok_or_else(|| format!("basic_string copy ctor: source {source:#x} is unmapped"))?;
+        if rep[23] & 0x80 != 0 {
+            let pointer = u64::from_le_bytes(rep[0..8].try_into().unwrap());
+            let length = u64::from_le_bytes(rep[8..16].try_into().unwrap());
+            let flags = u64::from_le_bytes(rep[16..24].try_into().unwrap());
+            let capacity = flags & GUEST_STRING_CAPACITY_MASK;
+            if length > LIBC_LENGTH_LIMIT {
+                return Err(format!(
+                    "basic_string copy ctor: source {source:#x} has implausible length {length:#x}"
+                ));
+            }
+            let bytes = if length == 0 {
+                Vec::new()
+            } else {
+                if pointer == 0 {
+                    return Err(format!(
+                        "basic_string copy ctor: source {source:#x} is long with null data"
+                    ));
+                }
+                self.mem.read_bytes(pointer, length as usize).ok_or_else(|| {
+                    format!(
+                        "basic_string copy ctor: source data {pointer:#x} length {length} is unmapped"
+                    )
+                })?
+            };
+            self.guest_string_store(destination, &bytes, Some(capacity))
+        } else {
+            let length = (rep[23] & 0x7f) as usize;
+            if length > GUEST_STRING_SHORT_CAPACITY {
+                return Err(format!(
+                    "basic_string copy ctor: source {source:#x} short size {length} exceeds capacity"
+                ));
+            }
+            let bytes = rep[..length].to_vec();
+            self.guest_string_store(destination, &bytes, None)
+        }
+    }
+
+    fn guest_basic_string_destroy(&mut self, address: u64) -> Result<String, String> {
+        let before = self.guest_string_summary(address);
+        let empty = [0u8; GUEST_STRING_SIZE as usize];
+        self.mem
+            .write_bytes(address, &empty)
+            .ok_or_else(|| format!("basic_string destructor: object {address:#x} is unmapped"))?;
+        Ok(format!(
+            "destructor: object_range={address:#x}..{:#x} reset to empty short (data[0]=0, byte23=0); long_buffer_deallocation=no-op (bump allocator); before={before}",
+            address.wrapping_add(GUEST_STRING_SIZE)
+        ))
     }
 
     fn shared_application(&mut self) -> Result<u64, String> {
@@ -4576,16 +6142,300 @@ impl Arm64Session {
     }
 }
 
+fn read_framework_info(bundle_path: &Path) -> Result<FrameworkInfo, String> {
+    let metadata = std::fs::metadata(bundle_path).map_err(|e| {
+        format!(
+            "framework bundle {} is not accessible: {e}",
+            bundle_path.display()
+        )
+    })?;
+    if !metadata.is_dir() {
+        return Err(format!(
+            "framework bundle {} is not a directory",
+            bundle_path.display()
+        ));
+    }
+    let canonical_bundle_path =
+        std::fs::canonicalize(bundle_path).unwrap_or_else(|_| bundle_path.to_path_buf());
+    let plist_path = bundle_path.join("Info.plist");
+    let plist = plist::Value::from_file(&plist_path).map_err(|e| {
+        format!(
+            "framework {} Info.plist could not be read: {e}",
+            bundle_path.display()
+        )
+    })?;
+    let dictionary = plist.as_dictionary().ok_or_else(|| {
+        format!(
+            "framework {} Info.plist root is not a dictionary",
+            bundle_path.display()
+        )
+    })?;
+    let executable = dictionary
+        .get("CFBundleExecutable")
+        .and_then(|value| value.as_string())
+        .filter(|name| !name.is_empty())
+        .ok_or_else(|| {
+            format!(
+                "framework {} Info.plist has no CFBundleExecutable",
+                bundle_path.display()
+            )
+        })?
+        .to_string();
+    let executable_path = bundle_path.join(&executable);
+    if !executable_path.is_file() {
+        return Err(format!(
+            "framework {} executable {} is missing",
+            bundle_path.display(),
+            executable_path.display()
+        ));
+    }
+    if let Some(package_type) = dictionary
+        .get("CFBundlePackageType")
+        .and_then(|value| value.as_string())
+    {
+        if package_type != "FMWK" && package_type != "BNDL" {
+            return Err(format!(
+                "framework {} has unsupported CFBundlePackageType {package_type:?}",
+                bundle_path.display()
+            ));
+        }
+    }
+    let bundle_id = dictionary
+        .get("CFBundleIdentifier")
+        .and_then(|value| value.as_string())
+        .map(str::to_string);
+    let principal_class_name = dictionary
+        .get("NSPrincipalClass")
+        .and_then(|value| value.as_string())
+        .filter(|name| !name.is_empty())
+        .map(str::to_string);
+    Ok(FrameworkInfo {
+        bundle_path: bundle_path.to_path_buf(),
+        canonical_bundle_path,
+        executable_path,
+        bundle_id,
+        principal_class_name,
+    })
+}
+
+/// Symbols with a host-side `dispatch_svc` implementation. A framework import
+/// matching one of these resolves to an HLE trampoline rather than being
+/// reported as a missing dependency.
+fn is_known_arm64_hle_symbol(name: &str) -> bool {
+    matches!(
+        name,
+        "_Audio"
+            | "_AudioFileReadPackets"
+            | "_AudioQueueAllocateBuffer"
+            | "_AudioQueueNewOutput"
+            | "_CFAbsoluteTimeGetCurrent"
+            | "_CFBinaryHeapAddValue"
+            | "_CFBinaryHeapCreate"
+            | "_CFBinaryHeapGetCount"
+            | "_CFBinaryHeapGetMinimum"
+            | "_CFBinaryHeapRemoveAllValues"
+            | "_CFBinaryHeapRemoveMinimum"
+            | "_CFBinaryHeapRemoveMinimumValue"
+            | "_CGAffineTransformIsIdentity"
+            | "_CGBitmapContextCreate"
+            | "_CGBitmapContextCreateImage"
+            | "_CGColorSpaceCreateDeviceGray"
+            | "_CGColorSpaceCreateDeviceRGB"
+            | "_CGColorSpaceRelease"
+            | "_CGContextClearRect"
+            | "_CGContextConcatCTM"
+            | "_CGContextDrawImage"
+            | "_CGContextRelease"
+            | "_CGContextRestoreGState"
+            | "_CGContextRotateCTM"
+            | "_CGContextSaveGState"
+            | "_CGContextScaleCTM"
+            | "_CGContextSetFillColorWithColor"
+            | "_CGContextSetGrayFillColor"
+            | "_CGContextSetGrayStrokeColor"
+            | "_CGContextSetRGBFillColor"
+            | "_CGContextSetTextMatrix"
+            | "_CGContextSetTextPosition"
+            | "_CGContextTranslateCTM"
+            | "_CGDataProviderCopyData"
+            | "_CGImageGetAlphaInfo"
+            | "_CGImageGetColorSpace"
+            | "_CGImageGetDataProvider"
+            | "_CGImageGetHeight"
+            | "_CGImageGetWidth"
+            | "_NSClassFromString"
+            | "_NSLog"
+            | "_NSSearchPathForDirectoriesInDomains"
+            | "_NSSelectorFromString"
+            | "_NSStringFromClass"
+            | "_NSStringFromSelector"
+            | "_SecItemAdd"
+            | "_SecItemCopyMatching"
+            | "_SecItemDelete"
+            | "_SecItemUpdate"
+            | "_UIApplicationMain"
+            | "_UIGraphicsBeginImageContext"
+            | "_UIGraphicsBeginImageContextWithOptions"
+            | "_UIGraphicsEndImageContext"
+            | "_UIGraphicsGetCurrentContext"
+            | "_UIGraphicsGetImageFromCurrentImageContext"
+            | "_UIGraphicsPopContext"
+            | "_UIGraphicsPushContext"
+            | "__Block_object_assign"
+            | "__Block_object_dispose"
+            | "__ZdlPv"
+            | "__Znam"
+            | "__Znwm"
+            | CPP_BASIC_STRING_INIT_CHAR_LEN
+            | CPP_BASIC_STRING_COPY_CTOR
+            | CPP_BASIC_STRING_DTOR
+            | CPP_CXA_GUARD_ACQUIRE
+            | CPP_CXA_GUARD_RELEASE
+            | CPP_CXA_GUARD_ABORT
+            | "___assert_rtn"
+            | "___memcpy_chk"
+            | "_acos"
+            | "_acosf"
+            | "_asin"
+            | "_asinf"
+            | "_atan"
+            | "_atan2"
+            | "_atan2f"
+            | "_atanf"
+            | "_atoi"
+            | "_bzero"
+            | "_calloc"
+            | "_cbrt"
+            | "_cbrtf"
+            | "_ceil"
+            | "_ceilf"
+            | "_cos"
+            | "_cosf"
+            | "_dispatch_async"
+            | "_dispatch_barrier_async"
+            | "_dispatch_get_current_queue"
+            | "_dispatch_get_global_queue"
+            | "_dispatch_get_main_queue"
+            | "_dispatch_once"
+            | "_dispatch_queue_create"
+            | "_dispatch_release"
+            | "_dispatch_sync"
+            | "_exp"
+            | "_expf"
+            | "_fabs"
+            | "_fabsf"
+            | "_fclose"
+            | "_feof"
+            | "_ferror"
+            | "_floor"
+            | "_floorf"
+            | "_fmax"
+            | "_fmaxf"
+            | "_fmin"
+            | "_fminf"
+            | "_fmod"
+            | "_fmodf"
+            | "_fopen"
+            | "_fprintf"
+            | "_fread"
+            | "_free"
+            | "_fseek"
+            | "_fstat"
+            | "_ftell"
+            | "_fwrite"
+            | "_gl"
+            | "_hypot"
+            | "_hypotf"
+            | "_llround"
+            | "_llroundf"
+            | "_log"
+            | "_log10"
+            | "_log10f"
+            | "_logf"
+            | "_lround"
+            | "_lroundf"
+            | "_malloc"
+            | "_memcmp"
+            | "_memcpy"
+            | "_memmove"
+            | "_memset"
+            | "_memset_pattern16"
+            | "_memset_pattern4"
+            | "_memset_pattern8"
+            | "_objc_alloc"
+            | "_objc_alloc_init"
+            | "_objc_autorelease"
+            | "_objc_autoreleasePoolPop"
+            | "_objc_autoreleasePoolPush"
+            | "_objc_autoreleaseReturnValue"
+            | "_objc_copyStruct"
+            | "_objc_copyWeak"
+            | "_objc_destroyWeak"
+            | "_objc_getClass"
+            | "_objc_getProperty"
+            | "_objc_initWeak"
+            | "_objc_loadWeakRetained"
+            | "_objc_lookUpClass"
+            | "_objc_msgSend"
+            | "_objc_msgSendSuper2"
+            | "_objc_release"
+            | "_objc_retain"
+            | "_objc_retainAutorelease"
+            | "_objc_retainAutoreleaseReturnValue"
+            | "_objc_retainAutoreleasedReturnValue"
+            | "_objc_retainBlock"
+            | "_objc_setProperty"
+            | "_objc_setProperty_atomic"
+            | "_objc_setProperty_atomic_copy"
+            | "_objc_setProperty_nonatomic"
+            | "_objc_setProperty_nonatomic_copy"
+            | "_objc_storeStrong"
+            | "_objc_storeWeak"
+            | "_objc_sync_enter"
+            | "_objc_sync_exit"
+            | "_pow"
+            | "_powf"
+            | "_printf"
+            | "_round"
+            | "_roundf"
+            | "_sin"
+            | "_sinf"
+            | "_sqrt"
+            | "_sqrtf"
+            | "_strcmp"
+            | "_strlen"
+            | "_sysctl"
+            | "_sysctlbyname"
+            | "_tan"
+            | "_tanf"
+            | "_trunc"
+            | "_truncf"
+    )
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A host sans font for the rasteriser tests. PomeHLE ships no fonts, so
+    /// the test fails loudly if the host has none rather than skipping.
+    fn test_font() -> crate::font::Font {
+        let (font, matched) = crate::host_fonts::primary_font(
+            crate::host_fonts::GenericFamily::Sans,
+            crate::host_fonts::FontStyle::REGULAR,
+            &[],
+        )
+        .expect("the host must provide a sans font for these tests");
+        log!("arm64 test font: {}", matched.describe());
+        font
+    }
 
     /// The game's text path creates an 8-bit gray context whose stride is
     /// exactly `width` bytes. Writing RGBA into it would run four times past
     /// the guest's `calloc`, so the blitter has to honour the pixel format.
     #[test]
     fn arm64_text_rasteriser_writes_one_byte_per_pixel() {
-        let font = crate::font::Font::sans_regular();
+        let font = test_font();
         let width = 96usize;
         let height = 32usize;
         let mut pixels = vec![0u8; width * height];
@@ -4638,7 +6488,7 @@ mod tests {
         );
         assert_eq!(flipped, [1.0, 0.0, 0.0, -1.0, 0.0, 32.0]);
 
-        let font = crate::font::Font::sans_regular();
+        let font = test_font();
         let width = 96usize;
         let height = 32usize;
         let render = |ctm: [f64; 6]| {
@@ -4682,7 +6532,7 @@ mod tests {
     /// right edge of the clip must still sample the glyph's own origin.
     #[test]
     fn arm64_text_rasteriser_clips_without_squashing() {
-        let font = crate::font::Font::sans_regular();
+        let font = test_font();
         let width = 96usize;
         let height = 32usize;
         let mut clipped = vec![0u8; width * height];
@@ -4780,6 +6630,159 @@ mod tests {
             session.block_counts(),
             (1, 2),
             "one once block and two queued blocks must have run"
+        );
+    }
+
+    /// Compiled with the real iOS ARM64 SDK and `-nostdlib++`, so its
+    /// out-of-line libc++ `basic_string` calls go through the ARM64 dyld/HLE
+    /// path exactly like PlayFabParty. Build with
+    /// `tests/arm64_cpp_string_app/build.sh` first.
+    #[test]
+    fn arm64_cpp_basic_string_abi_matches_guest_layout() {
+        std::env::set_var("POMEHLE_ARM64_EXPERIMENTAL", "1");
+        let bundle = std::env::var("POMEHLE_ARM64_CPP_STRING_APP")
+            .unwrap_or_else(|_| "tests/arm64_cpp_string_app/build/StringTestApp.app".to_string());
+        let mut session =
+            Arm64Session::boot_app(std::path::Path::new(&bundle)).unwrap_or_else(|error| {
+                panic!("could not boot {bundle}: {error}; run tests/arm64_cpp_string_app/build.sh")
+            });
+        let main_result = session.run_main().expect("run C++ basic_string test app");
+        assert_eq!(
+            main_result, 0,
+            "guest C++ basic_string ABI test failed with code {main_result}"
+        );
+        let trace = session.trace.join("\n");
+        for symbol in [
+            CPP_BASIC_STRING_INIT_CHAR_LEN,
+            CPP_BASIC_STRING_COPY_CTOR,
+            CPP_BASIC_STRING_DTOR,
+        ] {
+            assert!(
+                trace.contains(symbol),
+                "guest test did not exercise {symbol} through the HLE path"
+            );
+        }
+    }
+
+    /// Compiled with the real iOS ARM64 SDK and `-nostdlib++`, so the
+    /// compiler-emitted function-local static guard calls and direct guard
+    /// calls go through the ARM64 dyld/HLE path. Build with
+    /// `tests/arm64_cpp_guard_app/build.sh` first.
+    #[test]
+    fn arm64_cpp_guard_acquire_release_abort_match_guest_abi() {
+        std::env::set_var("POMEHLE_ARM64_EXPERIMENTAL", "1");
+        let bundle = std::env::var("POMEHLE_ARM64_CPP_GUARD_APP")
+            .unwrap_or_else(|_| "tests/arm64_cpp_guard_app/build/GuardTestApp.app".to_string());
+        let mut session =
+            Arm64Session::boot_app(std::path::Path::new(&bundle)).unwrap_or_else(|error| {
+                panic!("could not boot {bundle}: {error}; run tests/arm64_cpp_guard_app/build.sh")
+            });
+        let main_result = session.run_main().expect("run C++ guard test app");
+        assert_eq!(
+            main_result, 0,
+            "guest C++ guard ABI test failed with code {main_result}"
+        );
+        let trace = session.trace.join("\n");
+        for symbol in [
+            CPP_CXA_GUARD_ACQUIRE,
+            CPP_CXA_GUARD_RELEASE,
+            CPP_CXA_GUARD_ABORT,
+        ] {
+            assert!(
+                trace.contains(symbol),
+                "guest test did not exercise {symbol} through the HLE path"
+            );
+        }
+    }
+
+    #[test]
+    fn arm64_embedded_framework_loads_tiny_framework() {
+        std::env::set_var("POMEHLE_ARM64_EXPERIMENTAL", "1");
+        let bundle = std::env::var("POMEHLE_ARM64_FRAMEWORK_APP")
+            .unwrap_or_else(|_| "tests/arm64_framework_app/build/FrameworkTestApp.app".to_string());
+        let mut session =
+            Arm64Session::boot_app(std::path::Path::new(&bundle)).unwrap_or_else(|e| {
+                panic!("could not boot {bundle}: {e}; run tests/arm64_framework_app/build.sh")
+            });
+        let main_result = session.run_main().expect("run framework test app");
+        assert_eq!(main_result, 0, "guest framework assertions failed");
+        println!("image records: {:#?}", session.image_records());
+
+        let result_class = session
+            .objc
+            .class_address("FrameworkTestResult")
+            .expect("guest result class");
+        let values = |session: &mut Arm64Session, selector: &str| -> i64 {
+            let selector = session
+                .objc
+                .intern_selector(&mut session.mem, selector)
+                .expect("intern result selector");
+            session
+                .send(result_class, selector, &[])
+                .expect("read guest result") as i64
+        };
+        assert_eq!(values(&mut session, "status"), 0);
+        assert_eq!(values(&mut session, "answer"), 4242);
+        assert_eq!(values(&mut session, "initializerCount"), 1);
+        assert_eq!(values(&mut session, "loadCount"), 1);
+        assert_eq!(values(&mut session, "wasLoadedBefore"), 0);
+        assert_eq!(values(&mut session, "isLoadedAfter"), 1);
+        assert_eq!(values(&mut session, "principalWasNilBefore"), 1);
+        assert_eq!(values(&mut session, "secondLoadResult"), 1);
+        assert_eq!(values(&mut session, "secondInitializerCount"), 1);
+        assert_eq!(values(&mut session, "secondLoadCount"), 1);
+        assert_eq!(values(&mut session, "missingBundleWasNil"), 1);
+        assert_eq!(values(&mut session, "badLoadResult"), 0);
+        assert_eq!(values(&mut session, "badLoadedAfter"), 0);
+        assert_eq!(values(&mut session, "badPrincipalWasNil"), 1);
+
+        let records: Vec<_> = session.image_records().to_vec();
+        let main_record = records
+            .iter()
+            .find(|record| record.kind == "main")
+            .expect("main image record");
+        let tiny: Vec<_> = records
+            .iter()
+            .filter(|record| record.kind == "framework" && record.path.ends_with("Tiny.framework"))
+            .collect();
+        assert_eq!(tiny.len(), 1, "framework must be mapped exactly once");
+        let tiny = tiny[0];
+        assert!(tiny.mapped);
+        assert!(tiny.load_address != 0, "framework must have a load address");
+        assert!(
+            tiny.load_address != main_record.load_address,
+            "framework must have an independent mapping"
+        );
+        assert!(tiny.slide != 0, "framework must be independently slid");
+        assert!(tiny.objc_classes >= 1);
+        assert!(tiny.class_names.iter().any(|name| name == "TinyAnswer"));
+        assert!(tiny.module_initializers >= 1, "constructor must run once");
+        assert_eq!(tiny.load_calls, 2, "both NSBundle load calls observed");
+        assert!(tiny.first_missing_symbol.is_none());
+        assert!(tiny.error.is_none());
+
+        let bad: Vec<_> = records
+            .iter()
+            .filter(|record| record.kind == "framework" && record.path.ends_with("Bad.framework"))
+            .collect();
+        assert_eq!(bad.len(), 1);
+        assert!(!bad[0].mapped);
+        assert!(bad[0].error.as_deref().unwrap_or("").len() > 0);
+
+        let tiny_key = records
+            .iter()
+            .find(|record| record.kind == "framework" && record.path.ends_with("Tiny.framework"))
+            .unwrap()
+            .path
+            .clone();
+        let loaded = session
+            .loaded_frameworks
+            .get(&tiny_key)
+            .expect("loaded framework state");
+        assert_eq!(loaded.load_calls, 2);
+        assert_eq!(
+            Some(loaded.principal_class),
+            session.objc.class_address("TinyAnswer")
         );
     }
 }
@@ -5877,9 +7880,22 @@ mod game_tests {
         let bundle = std::env::var("POMEHLE_ARM64_APP_BUNDLE")
             .expect("set POMEHLE_ARM64_APP_BUNDLE to Fieldrunners.app");
         let documents = "/tmp/pomehle-arm64-strict-docs";
-        let _ = std::fs::remove_dir_all(documents);
-        std::fs::create_dir_all(documents).unwrap();
-        std::env::set_var("POMEHLE_ARM64_DOCUMENTS", documents);
+        // Tests normally wipe and recreate their own isolated save. When the
+        // harness supplies POMEHLE_ARM64_TEST_DOCUMENTS, use that directory
+        // as-is so deep-on/deep-off runs can compare two copies of the same
+        // clean baseline without sharing state.
+        let documents = match std::env::var("POMEHLE_ARM64_TEST_DOCUMENTS") {
+            Ok(path) if !path.is_empty() => {
+                std::fs::create_dir_all(&path).unwrap();
+                path
+            }
+            _ => {
+                let _ = std::fs::remove_dir_all(documents);
+                std::fs::create_dir_all(documents).unwrap();
+                documents.to_string()
+            }
+        };
+        std::env::set_var("POMEHLE_ARM64_DOCUMENTS", &documents);
         let mut session = Arm64Session::boot_app(std::path::Path::new(&bundle)).expect("boot game");
         session.run_main().expect("run main");
         advance(&mut session, 12.0);
@@ -6554,9 +8570,18 @@ mod game_tests {
         std::env::set_var("POMEHLE_ARM64_EXPERIMENTAL", "1");
         let bundle = std::env::var("POMEHLE_ARM64_APP_BUNDLE")
             .expect("set POMEHLE_ARM64_APP_BUNDLE to Fieldrunners.app");
-        let _ = std::fs::remove_dir_all(documents);
-        std::fs::create_dir_all(documents).unwrap();
-        std::env::set_var("POMEHLE_ARM64_DOCUMENTS", documents);
+        let documents = match std::env::var("POMEHLE_ARM64_TEST_DOCUMENTS") {
+            Ok(path) if !path.is_empty() => {
+                std::fs::create_dir_all(&path).unwrap();
+                path
+            }
+            _ => {
+                let _ = std::fs::remove_dir_all(documents);
+                std::fs::create_dir_all(documents).unwrap();
+                documents.to_string()
+            }
+        };
+        std::env::set_var("POMEHLE_ARM64_DOCUMENTS", &documents);
         let bundle_path = std::path::Path::new(&bundle);
         let (_, screen_size, interface_orientation) =
             crate::arm64_window::bundle_orientation(bundle_path);

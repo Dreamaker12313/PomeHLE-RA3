@@ -1,0 +1,10 @@
+PomeHLE::frameworks::opengles::gles_guest: [FOGSET] #1 Fogf pname=0xb65 value=9729.000000
+PomeHLE::frameworks::opengles::gles_guest: [FOGSET] #2 Fogf pname=0xb63 value=4000.000000
+PomeHLE::frameworks::opengles::gles_guest: [FOGSET] #3 Fogf pname=0xb64 value=5000.000000
+PomeHLE::frameworks::opengles::gles_guest: [FOGSET] #4 Fogf pname=0xb62 value=0.000000
+PomeHLE::frameworks::opengles::gles_guest: [FOGSET] #5 Fogfv pname=0xb66 value=[0.56078, 0.66667, 0.78039, 3e-45]
+PomeHLE::frameworks::opengles::gles_guest: [FOGSET] #6 Fogf pname=0xb65 value=9729.000000
+PomeHLE::frameworks::opengles::gles_guest: [FOGSET] #7 Fogf pname=0xb63 value=3400.000000
+PomeHLE::frameworks::opengles::gles_guest: [FOGSET] #8 Fogf pname=0xb64 value=3600.000000
+PomeHLE::frameworks::opengles::gles_guest: [FOGSET] #9 Fogf pname=0xb62 value=1.000000
+PomeHLE::frameworks::opengles::gles_guest: [FOGSET] #10 Fogfv pname=0xb66 value=[0.0, 0.0, 0.0, 4e-45]

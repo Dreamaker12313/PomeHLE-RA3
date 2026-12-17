@@ -202,7 +202,7 @@ This fork includes AI-assisted code. Upstream touchHLE does not accept AI-genera
 
 touchHLE © 2023–2026 touchHLE project contributors. This fork retains upstream and dependency copyright and license notices.
 
-touchHLE's own source code is licensed under the **Mozilla Public License 2.0**. Due to dependency license compatibility requirements, distributed binaries are licensed under the **GNU GPL v3 or later**. Bundled libraries and fonts have their own terms; see [PomeHLE_dylibs](PomeHLE_dylibs/) and [PomeHLE_fonts](PomeHLE_fonts/). Dependency copyright information is available in the app's settings or through `--copyright`.
+touchHLE's own source code is licensed under the **Mozilla Public License 2.0**. Due to dependency license compatibility requirements, distributed binaries are licensed under the **GNU GPL v3 or later**. Bundled libraries have their own terms; see [PomeHLE_dylibs](PomeHLE_dylibs/). PomeHLE bundles no fonts: text is drawn with fonts the app itself provides or with fonts the host operating system already has installed. Dependency copyright information is available in the app's settings or through `--copyright`.
 
 Thanks to upstream touchHLE and all the contributors below, as well as dynarmic, SDL, OpenAL Soft, Symphonia, the Rust ecosystem, all other open-source dependencies, and everyone who helps test the fork and report issues.
 

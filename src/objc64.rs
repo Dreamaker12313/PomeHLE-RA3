@@ -120,6 +120,8 @@ pub enum NativeMethod {
     StringAppendTo,
     StringAppendFormatTo,
     StringSet,
+    StringInsertAt,
+    StringStandardizingPath,
     StringCopy,
     StringDescription,
     NumberBool,
@@ -133,6 +135,10 @@ pub enum NativeMethod {
     NumberDescription,
     NumberInitU64,
     DictWithObjects,
+    DictWithObjectsArrays,
+    DictAddEntries,
+    DictCopy,
+    DictSetValues,
     DictEmpty,
     DictGet,
     DictSet,
@@ -215,6 +221,12 @@ pub enum NativeMethod {
     ShouldAutorotate,
     SystemName,
     LocaleIdentifier,
+    LocaleObjectForKey,
+    BundlePreferredLocalizations,
+    ThreadCurrent,
+    DateFormatterStringFromDate,
+    JsonIsValidObject,
+    JsonDataWithObject,
     ObjectEnumerator,
     KeyEnumerator,
     NextObject,
@@ -307,6 +319,13 @@ pub enum NativeMethod {
     NotificationAddObserverBlock,
     StringTrimCharactersInSet,
     ApplicationState,
+    ArrayObjectAtIndexedSubscript,
+    ArrayWithArray,
+    ArrayWithObjectsCount,
+    ArrayEnumerateUsingBlock,
+    StringInitDataEncoding,
+    ThreadDictionary,
+    FileManagerContentsOfURL,
 }
 
 /// Side effects the prototype UIKit layer reports to its host, so tests can
@@ -436,6 +455,8 @@ pub struct Objc64Runtime {
     invocations: HashMap<u64, InvocationInfo>,
     urls: HashMap<u64, String>,
     bundle_path: Option<String>,
+    /// Per-NSBundle-instance directory paths created by `bundleWithPath:`.
+    bundle_paths: HashMap<u64, String>,
     /// Parsed `.strings` tables, keyed by table name. `None` records a table
     /// that could not be found or parsed, so it is only looked up once.
     strings_tables: HashMap<String, Option<HashMap<String, String>>>,
@@ -458,6 +479,13 @@ pub struct Objc64Runtime {
     /// Whether the Foundation/UIKit selectors that were added after the first
     /// verified launch path answer at all. See `is_deep_foundation_method`.
     deep_foundation: bool,
+    /// Addresses of exported data symbols (Foundation string constants, etc.)
+    /// bound into the guest image. Each value is a guest pointer slot holding
+    /// a string object. Only populated for the deep foundation layer so the
+    /// verified launch path keeps its original bindings.
+    data_symbols: HashMap<String, u64>,
+    /// Per-NSThread `-threadDictionary` objects.
+    thread_dictionaries: HashMap<u64, u64>,
 }
 
 /// The selectors that were implemented after the first verified launch path.
@@ -492,6 +520,15 @@ fn is_deep_foundation_method(method: NativeMethod) -> bool {
             | NativeMethod::NotificationAddObserverBlock
             | NativeMethod::StringTrimCharactersInSet
             | NativeMethod::ApplicationState
+            | NativeMethod::ArrayObjectAtIndexedSubscript
+            | NativeMethod::ArrayWithArray
+            | NativeMethod::ArrayWithObjectsCount
+            | NativeMethod::ArrayEnumerateUsingBlock
+            | NativeMethod::StringInitDataEncoding
+            | NativeMethod::ThreadDictionary
+            | NativeMethod::FileManagerContentsOfURL
+            | NativeMethod::DictCopy
+            | NativeMethod::DictSetValues
     )
 }
 
@@ -829,6 +866,7 @@ impl Objc64Runtime {
             invocations: HashMap::new(),
             urls: HashMap::new(),
             bundle_path: None,
+            bundle_paths: HashMap::new(),
             strings_tables: HashMap::new(),
             views: HashMap::new(),
             windows: Vec::new(),
@@ -846,6 +884,8 @@ impl Objc64Runtime {
             data_pointers: HashMap::new(),
             fast_enum_mutations: 0,
             deep_foundation: std::env::var("POMEHLE_ARM64_DEEP_FOUNDATION").as_deref() == Ok("1"),
+            data_symbols: HashMap::new(),
+            thread_dictionaries: HashMap::new(),
         })
     }
 
@@ -956,6 +996,23 @@ impl Objc64Runtime {
                     (name.to_string(), selector.to_string(), true),
                     NativeMethod::ClassMethod,
                 );
+            }
+            if self.deep_foundation {
+                for selector in [
+                    "addObserver:forKeyPath:options:context:",
+                    "removeObserver:forKeyPath:",
+                    "removeObserver:forKeyPath:context:",
+                ] {
+                    class.instance_methods.push(Method64 {
+                        name: selector.to_string(),
+                        types: String::new(),
+                        imp: 0,
+                    });
+                    self.native.insert(
+                        (name.to_string(), selector.to_string(), false),
+                        NativeMethod::Noop,
+                    );
+                }
             }
         }
         self.class_by_address
@@ -1086,7 +1143,16 @@ impl Objc64Runtime {
             "NSThread" => {
                 self.install_native(name, "sleepForTimeInterval:", true, NativeMethod::Noop);
                 self.install_native(name, "mainThread", true, NativeMethod::MainThread);
+                if self.deep_foundation {
+                    self.install_native(name, "currentThread", true, NativeMethod::ThreadCurrent);
+                }
                 self.install_native(name, "isMainThread", true, NativeMethod::ThreadIsMainThread);
+                self.install_native(
+                    name,
+                    "threadDictionary",
+                    false,
+                    NativeMethod::ThreadDictionary,
+                );
                 self.install_native(
                     name,
                     "detachNewThreadSelector:toTarget:withObject:",
@@ -1244,11 +1310,25 @@ impl Objc64Runtime {
                 );
                 self.install_native(
                     name,
+                    "initWithData:encoding:",
+                    false,
+                    NativeMethod::StringInitDataEncoding,
+                );
+                self.install_native(
+                    name,
                     "getBytes:maxLength:usedLength:encoding:options:range:remainingRange:",
                     false,
                     NativeMethod::StringGetBytes,
                 );
                 self.install_native(name, "length", false, NativeMethod::StringLength);
+                if self.deep_foundation {
+                    self.install_native(
+                        name,
+                        "stringByStandardizingPath",
+                        false,
+                        NativeMethod::StringStandardizingPath,
+                    );
+                }
                 self.install_native(name, "UTF8String", false, NativeMethod::StringUtf8Ptr);
                 self.install_native(name, "cString", false, NativeMethod::StringUtf8Ptr);
                 self.install_native(
@@ -1428,6 +1508,27 @@ impl Objc64Runtime {
                     true,
                     NativeMethod::DictWithObjects,
                 );
+                if self.deep_foundation {
+                    self.install_native(
+                        name,
+                        "dictionaryWithObjects:forKeys:count:",
+                        true,
+                        NativeMethod::DictWithObjectsArrays,
+                    );
+                    self.install_native(
+                        name,
+                        "addEntriesFromDictionary:",
+                        false,
+                        NativeMethod::DictAddEntries,
+                    );
+                    self.install_native(
+                        name,
+                        "setValuesForKeysWithDictionary:",
+                        false,
+                        NativeMethod::DictSetValues,
+                    );
+                    self.install_native(name, "copy", false, NativeMethod::DictCopy);
+                }
                 self.install_native(name, "dictionary", true, NativeMethod::DictEmpty);
                 self.install_native(
                     name,
@@ -1627,6 +1728,25 @@ impl Objc64Runtime {
                     NativeMethod::ArrayRemoveObjectsInArray,
                 );
                 self.install_native(name, "firstObject", false, NativeMethod::ArrayFirstObject);
+                self.install_native(
+                    name,
+                    "objectAtIndexedSubscript:",
+                    false,
+                    NativeMethod::ArrayObjectAtIndexedSubscript,
+                );
+                self.install_native(name, "arrayWithArray:", true, NativeMethod::ArrayWithArray);
+                self.install_native(
+                    name,
+                    "arrayWithObjects:count:",
+                    true,
+                    NativeMethod::ArrayWithObjectsCount,
+                );
+                self.install_native(
+                    name,
+                    "enumerateObjectsUsingBlock:",
+                    false,
+                    NativeMethod::ArrayEnumerateUsingBlock,
+                );
             }
             "CXMLDocument" => {
                 self.install_native(
@@ -1690,6 +1810,12 @@ impl Objc64Runtime {
                 self.install_native(name, "bundleWithPath:", true, NativeMethod::BundleMain);
                 self.install_native(name, "bundleForClass:", true, NativeMethod::BundleMain);
                 self.install_native(name, "bundlePath", false, NativeMethod::BundlePath);
+                // Real loading is interposed by Arm64Session, which owns the
+                // multi-image dyld state. The native fallbacks answer NO/nil
+                // rather than pretending a framework was loaded.
+                self.install_native(name, "isLoaded", false, NativeMethod::Zero);
+                self.install_native(name, "load", false, NativeMethod::Zero);
+                self.install_native(name, "principalClass", false, NativeMethod::Zero);
                 self.install_native(name, "resourcePath", false, NativeMethod::BundlePath);
                 self.install_native(
                     name,
@@ -1752,6 +1878,12 @@ impl Objc64Runtime {
                     NativeMethod::FileAttributes,
                 );
                 self.install_native(name, "contentsAtPath:", false, NativeMethod::FileContents);
+                self.install_native(
+                    name,
+                    "contentsOfDirectoryAtURL:includingPropertiesForKeys:options:error:",
+                    false,
+                    NativeMethod::FileManagerContentsOfURL,
+                );
                 self.install_native(
                     name,
                     "createDirectoryAtPath:withIntermediateDirectories:attributes:error:",
@@ -1966,6 +2098,14 @@ impl Objc64Runtime {
                     false,
                     NativeMethod::LocaleIdentifier,
                 );
+                if self.deep_foundation {
+                    self.install_native(
+                        name,
+                        "objectForKey:",
+                        false,
+                        NativeMethod::LocaleObjectForKey,
+                    );
+                }
                 self.install_native(name, "initWithLocaleIdentifier:", false, NativeMethod::Init);
             }
             "NSData" => {
@@ -2009,6 +2149,12 @@ impl Objc64Runtime {
                     NativeMethod::StringAppendFormatTo,
                 );
                 self.install_native(name, "setString:", false, NativeMethod::StringSet);
+                self.install_native(
+                    name,
+                    "insertString:atIndex:",
+                    false,
+                    NativeMethod::StringInsertAt,
+                );
             }
             "NSMutableData" => {
                 self.install_native(name, "data", true, NativeMethod::DataEmpty);
@@ -2117,6 +2263,26 @@ impl Objc64Runtime {
                 for selector in ["setLocale:", "setDateFormat:", "setTimeZone:"] {
                     self.install_native(name, selector, false, NativeMethod::Noop);
                 }
+                self.install_native(
+                    name,
+                    "stringFromDate:",
+                    false,
+                    NativeMethod::DateFormatterStringFromDate,
+                );
+            }
+            "NSJSONSerialization" => {
+                self.install_native(
+                    name,
+                    "isValidJSONObject:",
+                    true,
+                    NativeMethod::JsonIsValidObject,
+                );
+                self.install_native(
+                    name,
+                    "dataWithJSONObject:options:error:",
+                    true,
+                    NativeMethod::JsonDataWithObject,
+                );
             }
             "UIFont" => {
                 self.install_native(name, "fontName", false, NativeMethod::FontName);
@@ -2234,10 +2400,200 @@ impl Objc64Runtime {
     /// Resolve ObjC class symbols during dyld binding. Classes the image
     /// imports but nobody implements become stubs, so messages to them return
     /// nil instead of turning the class pointer into a trampoline.
+    /// Allocate guest storage for exported data symbols (NSString *const
+    /// constants) used by the deep foundation layer. A caller binds the
+    /// returned slot address, because guest code loads the variable and then
+    /// dereferences it (`ldr x8, _NSLocaleIdentifier; ldr x2, [x8]`).
+    pub fn prepare_deep_data_symbols(&mut self, mem: &mut Mem64) -> Result<(), String> {
+        if !self.deep_foundation {
+            return Ok(());
+        }
+        let constants: &[(&str, &str)] = &[
+            ("_NSLocaleIdentifier", "NSLocaleIdentifier"),
+            ("_NSLocaleLanguageCode", "NSLocaleLanguageCode"),
+            ("_NSLocaleCountryCode", "NSLocaleCountryCode"),
+            ("_NSDefaultRunLoopMode", "NSDefaultRunLoopMode"),
+            ("_NSLocalizedDescriptionKey", "NSLocalizedDescriptionKey"),
+            (
+                "_NSLocalizedFailureReasonErrorKey",
+                "NSLocalizedFailureReasonErrorKey",
+            ),
+            ("_NSUnderlyingErrorKey", "NSUnderlyingErrorKey"),
+            ("_NSPOSIXErrorDomain", "NSPOSIXErrorDomain"),
+            ("_NSOSStatusErrorDomain", "NSOSStatusErrorDomain"),
+            ("_NSMachErrorDomain", "NSMachErrorDomain"),
+            ("_NSURLErrorDomain", "NSURLErrorDomain"),
+            (
+                "_NSURLAuthenticationMethodDefault",
+                "NSURLAuthenticationMethodDefault",
+            ),
+            ("_NSHTTPCookieDomain", "NSHTTPCookieDomain"),
+            ("_NSHTTPCookieName", "NSHTTPCookieName"),
+            ("_NSHTTPCookiePath", "NSHTTPCookiePath"),
+            ("_NSHTTPCookieValue", "NSHTTPCookieValue"),
+            (
+                "_NSURLIsExcludedFromBackupKey",
+                "NSURLIsExcludedFromBackupKey",
+            ),
+            ("_NSURLNameKey", "NSURLNameKey"),
+            ("_NSFileType", "NSFileType"),
+            ("_NSFileSize", "NSFileSize"),
+            ("_NSFilePosixPermissions", "NSFilePosixPermissions"),
+            ("_NSFileTypeRegular", "NSFileTypeRegular"),
+            ("_NSFileSystemSize", "NSFileSystemSize"),
+            ("_NSFileSystemFreeSize", "NSFileSystemFreeSize"),
+            ("_kCFBundleIdentifierKey", "CFBundleIdentifier"),
+            ("_kCFBundleVersionKey", "CFBundleVersion"),
+            ("_kCFRunLoopDefaultMode", "kCFRunLoopDefaultMode"),
+            ("_kCFRunLoopCommonModes", "kCFRunLoopCommonModes"),
+            ("_kSecAttrAccessible", "kSecAttrAccessible"),
+            (
+                "_kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly",
+                "kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly",
+            ),
+            ("_kSecAttrAccessibleAlways", "kSecAttrAccessibleAlways"),
+            (
+                "_kSecAttrAccessibleAlwaysThisDeviceOnly",
+                "kSecAttrAccessibleAlwaysThisDeviceOnly",
+            ),
+            (
+                "_kSecAttrAccessibleWhenUnlocked",
+                "kSecAttrAccessibleWhenUnlocked",
+            ),
+            ("_kSecAttrAccount", "kSecAttrAccount"),
+            ("_kSecAttrAuthenticationType", "kSecAttrAuthenticationType"),
+            (
+                "_kSecAttrAuthenticationTypeDefault",
+                "kSecAttrAuthenticationTypeDefault",
+            ),
+            ("_kSecAttrGeneric", "kSecAttrGeneric"),
+            ("_kSecAttrLabel", "kSecAttrLabel"),
+            ("_kSecAttrSecurityDomain", "kSecAttrSecurityDomain"),
+            ("_kSecAttrServer", "kSecAttrServer"),
+            ("_kSecAttrService", "kSecAttrService"),
+            ("_kSecAttrType", "kSecAttrType"),
+            ("_kSecClass", "kSecClass"),
+            ("_kSecClassGenericPassword", "kSecClassGenericPassword"),
+            ("_kSecClassInternetPassword", "kSecClassInternetPassword"),
+            ("_kSecMatchLimit", "kSecMatchLimit"),
+            ("_kSecMatchLimitOne", "kSecMatchLimitOne"),
+            ("_kSecReturnAttributes", "kSecReturnAttributes"),
+            ("_kSecReturnData", "kSecReturnData"),
+            ("_kSecValueData", "kSecValueData"),
+            (
+                "_UIApplicationDidBecomeActiveNotification",
+                "UIApplicationDidBecomeActiveNotification",
+            ),
+            (
+                "_UIApplicationDidEnterBackgroundNotification",
+                "UIApplicationDidEnterBackgroundNotification",
+            ),
+            (
+                "_UIApplicationDidReceiveMemoryWarningNotification",
+                "UIApplicationDidReceiveMemoryWarningNotification",
+            ),
+            (
+                "_UIApplicationUserDidTakeScreenshotNotification",
+                "UIApplicationUserDidTakeScreenshotNotification",
+            ),
+            (
+                "_UIApplicationWillEnterForegroundNotification",
+                "UIApplicationWillEnterForegroundNotification",
+            ),
+            (
+                "_UIApplicationWillResignActiveNotification",
+                "UIApplicationWillResignActiveNotification",
+            ),
+            (
+                "_UIApplicationWillTerminateNotification",
+                "UIApplicationWillTerminateNotification",
+            ),
+            (
+                "_UIDeviceOrientationDidChangeNotification",
+                "UIDeviceOrientationDidChangeNotification",
+            ),
+            (
+                "_UIKeyboardDidShowNotification",
+                "UIKeyboardDidShowNotification",
+            ),
+            (
+                "_UIKeyboardDidHideNotification",
+                "UIKeyboardDidHideNotification",
+            ),
+            (
+                "_UIKeyboardWillShowNotification",
+                "UIKeyboardWillShowNotification",
+            ),
+            (
+                "_UIKeyboardWillHideNotification",
+                "UIKeyboardWillHideNotification",
+            ),
+            (
+                "_UIKeyboardBoundsUserInfoKey",
+                "UIKeyboardBoundsUserInfoKey",
+            ),
+            (
+                "_UIKeyboardFrameBeginUserInfoKey",
+                "UIKeyboardFrameBeginUserInfoKey",
+            ),
+            (
+                "_UIImagePickerControllerEditedImage",
+                "UIImagePickerControllerEditedImage",
+            ),
+            (
+                "_UIImagePickerControllerOriginalImage",
+                "UIImagePickerControllerOriginalImage",
+            ),
+            ("_NSFontAttributeName", "NSFontAttributeName"),
+            ("_kCTFontAttributeName", "NSFontNameAttribute"),
+            (
+                "_kCTForegroundColorAttributeName",
+                "NSForegroundColorAttributeName",
+            ),
+            (
+                "_kCTForegroundColorFromContextAttributeName",
+                "NSForegroundColorFromContextAttributeName",
+            ),
+            (
+                "_kCTParagraphStyleAttributeName",
+                "NSParagraphStyleAttributeName",
+            ),
+            ("_kCTSuperscriptAttributeName", "NSSuperscriptAttributeName"),
+            (
+                "_kCTUnderlineStyleAttributeName",
+                "NSUnderlineStyleAttributeName",
+            ),
+        ];
+        for (symbol, value) in constants {
+            if self.data_symbols.contains_key(*symbol) {
+                continue;
+            }
+            let object = self.alloc_string(mem, value)?;
+            let slot = self.alloc(8, 8)?;
+            write_u64(mem, slot, object)?;
+            self.data_symbols.insert((*symbol).to_string(), slot);
+        }
+        Ok(())
+    }
+
     pub fn resolve_symbol(&mut self, symbol: &str) -> Option<u64> {
+        if let Some(&slot) = self.data_symbols.get(symbol) {
+            return Some(slot);
+        }
         // Constant CFStrings store this class reference in their isa slot.
         if symbol == "___CFConstantStringClassReference" {
             return self.class_address("__NSCFConstantString");
+        }
+        // libobjc exports the empty cache/vtable constants as zeroed data.
+        // Give imports a stable writable zero slot, matching the 32-bit HLE's
+        // NullPtr host constant instead of treating them as missing symbols.
+        if symbol == "__objc_empty_cache" || symbol == "__objc_empty_vtable" {
+            if let Some(&slot) = self.data_symbols.get(symbol) {
+                return Some(slot);
+            }
+            let slot = self.alloc(8, 8).ok()?;
+            self.data_symbols.insert(symbol.to_string(), slot);
+            return Some(slot);
         }
         if let Some(name) = symbol.strip_prefix("_OBJC_CLASS_$_") {
             if let Some(address) = self.class_address(name) {
@@ -2410,15 +2766,35 @@ impl Objc64Runtime {
     /// [`Self::refresh_superclasses`] afterwards to pick up bound superclass
     /// pointers.
     pub fn load_image(&mut self, image: &LoadedImage64, mem: &Mem64) -> Result<usize, String> {
-        let section = image
+        self.load_image_names(image, mem).map(|names| names.len())
+    }
+
+    /// Like [`Self::load_image`], but returns the names of the classes that
+    /// were registered in class-list order. The framework loader uses this
+    /// list for `+load` dispatch and principal-class validation.
+    pub fn load_image_names(
+        &mut self,
+        image: &LoadedImage64,
+        mem: &Mem64,
+    ) -> Result<Vec<String>, String> {
+        // A valid image can contain no Objective-C classes at all, for
+        // example a small Objective-C launcher whose classes live in an
+        // embedded framework. Treat a missing section as an empty class list.
+        let Some(section) = image
             .sections
             .iter()
             .find(|section| section.sectname == "__objc_classlist")
-            .ok_or("Image has no __objc_classlist section")?;
+        else {
+            log!(
+                "ObjC64 image {:?} has no __objc_classlist section; loading 0 classes",
+                image.name
+            );
+            return Ok(Vec::new());
+        };
         if section.size % 8 != 0 {
             return Err("__objc_classlist size is not a multiple of 8".into());
         }
-        let mut count = 0;
+        let mut names = Vec::new();
         for i in 0..section.size / 8 {
             let entry = section.addr + i * 8;
             let class_address = read_u64(mem, entry)?;
@@ -2426,10 +2802,7 @@ impl Objc64Runtime {
                 continue;
             }
             match self.parse_class(class_address, mem) {
-                Ok(name) => {
-                    count += 1;
-                    let _ = name;
-                }
+                Ok(name) => names.push(name),
                 Err(e) => {
                     // One malformed class must not hide the rest; report it
                     // and keep going, like a real runtime skipping a category
@@ -2438,7 +2811,32 @@ impl Objc64Runtime {
                 }
             }
         }
-        Ok(count)
+        Ok(names)
+    }
+
+    /// Guest `+load` implementation for a class registered from an image, if
+    /// the class has an Objective-C `+load` method. Returns `(class_t, imp)`.
+    pub fn class_method_guest_imp(&self, class_name: &str, selector: &str) -> Option<(u64, u64)> {
+        let class = self.classes.get(class_name)?;
+        let method = class
+            .class_methods
+            .iter()
+            .find(|method| method.name == selector && method.imp != 0)?;
+        Some((class.address, method.imp))
+    }
+
+    /// Register a new NSBundle instance object for a framework/bundle path.
+    pub fn register_bundle_object(&mut self, mem: &mut Mem64, path: &str) -> Result<u64, String> {
+        let class = self
+            .class_address("NSBundle")
+            .ok_or("NSBundle is not registered")?;
+        let object = self.alloc_for_class(mem, class)?;
+        self.bundle_paths.insert(object, path.to_string());
+        Ok(object)
+    }
+
+    pub fn bundle_object_path(&self, object: u64) -> Option<&str> {
+        self.bundle_paths.get(&object).map(String::as_str)
     }
 
     /// Parse one 64-bit `class_t`. Public so tests can build metadata by hand.
@@ -4045,6 +4443,13 @@ impl Objc64Runtime {
                 self.write_string_object(mem, receiver, &text)?;
                 Ok(receiver)
             }
+            NativeMethod::StringInitDataEncoding => {
+                let data = args.first().copied().unwrap_or(0);
+                let bytes = self.datas.get(&data).cloned().unwrap_or_default();
+                let text = String::from_utf8_lossy(&bytes).into_owned();
+                self.write_string_object(mem, receiver, &text)?;
+                Ok(receiver)
+            }
             NativeMethod::StringGetBytes => {
                 let destination = args.first().copied().unwrap_or(0);
                 let max_length = args.get(1).copied().unwrap_or(0) as usize;
@@ -4138,6 +4543,44 @@ impl Objc64Runtime {
                 self.write_string_object(mem, receiver, &text)?;
                 Ok(receiver)
             }
+            NativeMethod::StringInsertAt => {
+                let left = self.read_string_object(mem, receiver)?.unwrap_or_default();
+                let insert = self
+                    .read_string_object(mem, args.first().copied().unwrap_or(0))?
+                    .unwrap_or_default();
+                let index = args.get(1).copied().unwrap_or(0) as usize;
+                let chars: Vec<char> = left.chars().collect();
+                let at = index.min(chars.len());
+                let mut result: String = chars[..at].iter().collect();
+                result.push_str(&insert);
+                result.extend(chars[at..].iter());
+                self.write_string_object(mem, receiver, &result)?;
+                Ok(receiver)
+            }
+            NativeMethod::StringStandardizingPath => {
+                let text = self.read_string_object(mem, receiver)?.unwrap_or_default();
+                let normalized = if text.starts_with('/') {
+                    let mut parts: Vec<&str> = Vec::new();
+                    for part in text.split('/') {
+                        match part {
+                            "" | "." => {}
+                            ".." => {
+                                parts.pop();
+                            }
+                            other => parts.push(other),
+                        }
+                    }
+                    let mut result = String::from("/");
+                    result.push_str(&parts.join("/"));
+                    if result.len() > 1 && text.ends_with('/') {
+                        result.push('/');
+                    }
+                    result
+                } else {
+                    text
+                };
+                self.alloc_string(mem, &normalized)
+            }
             NativeMethod::StringDescription => {
                 let text = self.read_string_object(mem, receiver)?.unwrap_or_default();
                 self.alloc_string(mem, &text)
@@ -4210,6 +4653,41 @@ impl Objc64Runtime {
                     self.dict_set(dictionary, pair[1], pair[0]);
                 }
                 Ok(dictionary)
+            }
+            NativeMethod::DictWithObjectsArrays => {
+                let objects_ptr = args.first().copied().unwrap_or(0);
+                let keys_ptr = args.get(1).copied().unwrap_or(0);
+                let count = args.get(2).copied().unwrap_or(0).min(4096);
+                let dictionary = self.alloc_dictionary(mem)?;
+                for index in 0..count {
+                    let object = read_u64(mem, objects_ptr.wrapping_add(index * 8))?;
+                    let key = read_u64(mem, keys_ptr.wrapping_add(index * 8))?;
+                    if key != 0 && object != 0 {
+                        self.dict_set(dictionary, key, object);
+                    }
+                }
+                Ok(dictionary)
+            }
+            NativeMethod::DictAddEntries | NativeMethod::DictSetValues => {
+                let source = args.first().copied().unwrap_or(0);
+                let entries = self.dictionaries.get(&source).cloned().unwrap_or_default();
+                for (key, value) in entries {
+                    self.dict_set(receiver, key, value);
+                }
+                Ok(0)
+            }
+            NativeMethod::DictCopy => {
+                let entries = self
+                    .dictionaries
+                    .get(&receiver)
+                    .cloned()
+                    .unwrap_or_default();
+                let class = self
+                    .class_address("NSDictionary")
+                    .ok_or("NSDictionary is not registered")?;
+                let copy = self.alloc_for_class(mem, class)?;
+                self.dictionaries.insert(copy, entries);
+                Ok(copy)
             }
             NativeMethod::DictEmpty => self.alloc_dictionary(mem),
             NativeMethod::DictGet => {
@@ -4332,7 +4810,7 @@ impl Objc64Runtime {
                 .arrays
                 .get(&receiver)
                 .map_or(0, |objects| objects.len() as u64)),
-            NativeMethod::ArrayObjectAt => {
+            NativeMethod::ArrayObjectAt | NativeMethod::ArrayObjectAtIndexedSubscript => {
                 let index = args.first().copied().unwrap_or(0) as usize;
                 Ok(self
                     .arrays
@@ -4341,6 +4819,21 @@ impl Objc64Runtime {
                     .copied()
                     .unwrap_or(0))
             }
+            NativeMethod::ArrayWithArray => {
+                let source = args.first().copied().unwrap_or(0);
+                let objects = self.arrays.get(&source).cloned().unwrap_or_default();
+                self.alloc_array_from(mem, objects)
+            }
+            NativeMethod::ArrayWithObjectsCount => {
+                let pointer = args.first().copied().unwrap_or(0);
+                let count = args.get(1).copied().unwrap_or(0).min(0x10000) as usize;
+                let mut objects = Vec::with_capacity(count);
+                for index in 0..count {
+                    objects.push(read_u64(mem, pointer + (index as u64) * 8)?);
+                }
+                self.alloc_array_from(mem, objects)
+            }
+            NativeMethod::ArrayEnumerateUsingBlock => Ok(0),
             NativeMethod::ArrayLastObject => Ok(self
                 .arrays
                 .get(&receiver)
@@ -4447,7 +4940,10 @@ impl Objc64Runtime {
                 .unwrap_or(0)),
             NativeMethod::BundleMain => {
                 if class_method {
-                    self.singleton(mem, "NSBundle")
+                    let path = self.bundle_path();
+                    let object = self.singleton(mem, "NSBundle")?;
+                    self.bundle_paths.entry(object).or_insert(path);
+                    Ok(object)
                 } else {
                     Ok(receiver)
                 }
@@ -4457,7 +4953,11 @@ impl Objc64Runtime {
                     let text = self.urls.get(&receiver).cloned().unwrap_or_default();
                     return self.alloc_string(mem, &text);
                 }
-                let text = self.bundle_path();
+                let text = self
+                    .bundle_paths
+                    .get(&receiver)
+                    .cloned()
+                    .unwrap_or_else(|| self.bundle_path());
                 self.alloc_string(mem, &text)
             }
             NativeMethod::BundleLocalizedString => {
@@ -4595,6 +5095,31 @@ impl Objc64Runtime {
                 log!("NSFileManager fileAttributesAtPath: {path} size={size}");
                 Ok(dictionary)
             }
+            NativeMethod::FileManagerContentsOfURL => {
+                let url = args.first().copied().unwrap_or(0);
+                let path = self
+                    .urls
+                    .get(&url)
+                    .cloned()
+                    .unwrap_or_default()
+                    .strip_prefix("file://")
+                    .unwrap_or_default()
+                    .to_string();
+                let mut urls = Vec::new();
+                if let Ok(entries) = std::fs::read_dir(&path) {
+                    let mut names: Vec<String> = entries
+                        .filter_map(|entry| entry.ok())
+                        .filter_map(|entry| entry.file_name().into_string().ok())
+                        .collect();
+                    names.sort();
+                    for name in names {
+                        let child = std::path::Path::new(&path).join(name);
+                        let child = child.to_string_lossy().into_owned();
+                        urls.push(self.alloc_file_url(mem, &child)?);
+                    }
+                }
+                self.alloc_array_from(mem, urls)
+            }
             NativeMethod::FileContents => {
                 let path = self
                     .read_string_object(mem, args.first().copied().unwrap_or(0))?
@@ -4693,7 +5218,17 @@ impl Objc64Runtime {
                 let isa = read_u64(mem, receiver).unwrap_or(0);
                 Ok(self.class_is_subclass_of(isa, target) as u64)
             }
-            NativeMethod::KeyedUnarchive => self.alloc_dictionary(mem),
+            NativeMethod::KeyedUnarchive => {
+                if self.deep_foundation {
+                    // Archive writes are no-ops here, so a fresh run has no
+                    // saved archive to unarchive. Returning a dictionary for
+                    // an archived NSData confuses callers that then send
+                    // `-data` / `-addObject:`; nil matches the fresh state.
+                    Ok(0)
+                } else {
+                    self.alloc_dictionary(mem)
+                }
+            }
             NativeMethod::KeyedArchive => self.alloc_data(mem, Vec::new()),
             NativeMethod::ObjectEnumerator => {
                 let (class, objects) = self.enumerator_source(receiver);
@@ -4972,6 +5507,38 @@ impl Objc64Runtime {
             }
             NativeMethod::CurrentLocale => self.singleton(mem, "NSLocale"),
             NativeMethod::LocaleIdentifier => self.alloc_string(mem, "en_US"),
+            NativeMethod::LocaleObjectForKey => {
+                let key = self
+                    .read_string_object(mem, args.first().copied().unwrap_or(0))?
+                    .unwrap_or_default();
+                let key_lower = key.to_lowercase();
+                let value = if key_lower.contains("language") {
+                    "en"
+                } else if key_lower.contains("country") {
+                    "US"
+                } else if key_lower.contains("identifier") || key_lower == "locale" {
+                    "en_US"
+                } else {
+                    "en"
+                };
+                self.alloc_string(mem, value)
+            }
+            NativeMethod::BundlePreferredLocalizations => {
+                let localized = self.alloc_string(mem, "en")?;
+                let array = self.alloc_array(mem)?;
+                self.arrays.entry(array).or_default().push(localized);
+                Ok(array)
+            }
+            NativeMethod::DateFormatterStringFromDate => {
+                let date = args.first().copied().unwrap_or(0);
+                let timestamp = self.dates.get(&date).copied().unwrap_or(0.0);
+                self.alloc_string(mem, &format!("{timestamp:.3}"))
+            }
+            NativeMethod::JsonIsValidObject => Ok(1),
+            NativeMethod::JsonDataWithObject => {
+                let data = self.alloc_data(mem, Vec::new())?;
+                Ok(data)
+            }
             NativeMethod::DataWithData => {
                 if class_method {
                     Ok(args.first().copied().unwrap_or(0))
@@ -4979,7 +5546,17 @@ impl Objc64Runtime {
                     Ok(receiver)
                 }
             }
-            NativeMethod::MainThread => self.singleton(mem, "NSThread"),
+            NativeMethod::MainThread | NativeMethod::ThreadCurrent => {
+                self.singleton(mem, "NSThread")
+            }
+            NativeMethod::ThreadDictionary => {
+                if let Some(dictionary) = self.thread_dictionaries.get(&receiver).copied() {
+                    return Ok(dictionary);
+                }
+                let dictionary = self.alloc_dictionary(mem)?;
+                self.thread_dictionaries.insert(receiver, dictionary);
+                Ok(dictionary)
+            }
             NativeMethod::InitWithDictionary => self.alloc_dictionary(mem),
             NativeMethod::KeyWindow => Ok(self.windows.last().copied().unwrap_or(0)),
             NativeMethod::Windows => {
@@ -5544,6 +6121,11 @@ pub fn read_u32(mem: &Mem64, address: u64) -> Result<u32, String> {
             .ok_or_else(|| format!("ObjC read at {address:#x} is unmapped"))?;
     }
     Ok(u32::from_le_bytes(bytes))
+}
+
+pub fn write_u32(mem: &mut Mem64, address: u64, value: u32) -> Result<(), String> {
+    mem.write_bytes(address, &value.to_le_bytes())
+        .ok_or_else(|| format!("could not write u32 to {address:#x}"))
 }
 
 pub fn write_u64(mem: &mut Mem64, address: u64, value: u64) -> Result<(), String> {
@@ -6516,5 +7098,26 @@ mod tests {
             .unwrap();
         assert_eq!(initialised, fresh);
         assert_eq!(objc.number_value(fresh), Some(7.0));
+    }
+
+    #[test]
+    fn image_without_objc_classlist_loads_zero_classes() {
+        let mut mem = Mem64::new();
+        let mut objc = Objc64Runtime::new(&mut mem).expect("runtime");
+        let image = LoadedImage64 {
+            name: "NoClasses".into(),
+            filetype: 6,
+            base_address: 0,
+            entry_point: 0,
+            stack_size: 0,
+            initial_sp: None,
+            all_segments: Vec::new(),
+            segments: Vec::new(),
+            dylibs: Vec::new(),
+            sections: Vec::new(),
+            dyld_info: None,
+            has_chained_fixups: false,
+        };
+        assert_eq!(objc.load_image(&image, &mem).unwrap(), 0);
     }
 }

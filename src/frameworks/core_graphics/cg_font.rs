@@ -144,6 +144,16 @@ pub const CLASSES: ClassExports = objc_classes! {
 fn CGFontCreateWithDataProvider(env: &mut Environment, provider: CGDataProviderRef) -> CGFontRef {
     let bytes = cg_data_provider::borrow_bytes(env, provider);
     let font = Font::from_vec(bytes.to_vec());
+    // An app-provided font is registered under its own names so that
+    // `UIFont`/`CTFont` lookups by name find it, and so that it keeps
+    // priority over host fonts.
+    for (tag, name_id) in [(0x6E616D65u32 /* 'name' */, 6u16), (0x6E616D65, 1)] {
+        if let Some(data) = font.table_data(tag) {
+            if let Some(name) = extract_name_from_name_table(data, name_id) {
+                crate::frameworks::uikit::ui_font::register_app_font(env, &name, font.clone());
+            }
+        }
+    }
     from_font(env, font)
 }
 
@@ -503,8 +513,10 @@ pub fn CGFontCreateWithFontName(env: &mut Environment, name: CFStringRef) -> CGF
     // treat a valid font as an unsupported foreign object, so apps that build
     // their own cmap from the 'cmap' table receive no mapping data. Wrap the
     // rasterizable font in the same host object used by CGFont data providers.
-    let font = crate::frameworks::uikit::ui_font::font_from_uifont(env, ui_font)
-        .unwrap_or_else(Font::sans_regular);
+    let Some(font) = crate::frameworks::uikit::ui_font::font_from_uifont(env, ui_font) else {
+        log!("CGFontCreateWithFontName: the host has no font for this name");
+        return Ptr::null();
+    };
     let cg_font = cg_font_with_font(env, font);
     log_dbg!(
         "CGFontCreateWithFontName({}) => {:?}",

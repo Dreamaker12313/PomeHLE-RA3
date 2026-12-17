@@ -79,6 +79,27 @@ impl Bundle {
         self.plist["CFBundleVersion"].as_string().unwrap()
     }
 
+    /// The language codes the bundle itself declares: its development
+    /// region first, then every localization. These are *guest* languages and
+    /// are what font selection falls back to when the text itself is
+    /// ambiguous (see [crate::font_policy]).
+    pub fn declared_language_codes(&self) -> Vec<String> {
+        let mut codes = Vec::new();
+        if let Some(region) = self
+            .plist
+            .get("CFBundleDevelopmentRegion")
+            .and_then(|v| v.as_string())
+        {
+            codes.push(region.to_string());
+        }
+        for value in self.bundle_localizations() {
+            if let Some(code) = value.as_string() {
+                codes.push(code.to_string());
+            }
+        }
+        codes
+    }
+
     pub fn bundle_localizations(&self) -> &[Value] {
         static EMPTY_VAL: Vec<Value> = Vec::new();
         self.plist
@@ -117,9 +138,9 @@ impl Bundle {
                 continue;
             };
             if let Some(name) = parse_strings_value(&bytes, "CFBundleDisplayName") {
-                // Skip names we couldn't display (e.g. Korean, which the
-                // bundled fonts don't cover) in favour of another language.
-                if !name.is_empty() && crate::font::bundled_fonts_can_display(&name) {
+                // Skip names the host fonts couldn't display (e.g. a script
+                // no installed font covers) in favour of another language.
+                if !name.is_empty() && crate::font::host_fonts_can_display(&name) {
                     return name;
                 }
             }
@@ -188,13 +209,170 @@ impl Bundle {
             .join(self.plist["CFBundleExecutable"].as_string().unwrap())
     }
 
-    pub fn launch_image_path(&self) -> GuestPathBuf {
-        if let Some(base_name) = self.plist.get("UILaunchImageFile") {
-            self.path
-                .join(format!("{}.png", base_name.as_string().unwrap()))
-        } else {
-            self.path.join("Default.png") // not guaranteed to exist!
+    /// Find the launch image the way iOS would for the selected device:
+    /// honour the modern `UILaunchImages` table when it declares a size
+    /// matching the screen, then fall back to the conventional
+    /// `Default.png`/`Default@2x.png`/`Default-568h@2x.png` style names.
+    /// Returns `None` if the app supplies no matching image.
+    pub fn launch_image_path(
+        &self,
+        fs: &Fs,
+        family: DeviceFamily,
+        portrait_size: (u32, u32),
+        scale: u32,
+        orientation: DeviceOrientation,
+    ) -> Option<GuestPathBuf> {
+        for name in self.launch_image_candidate_names(family, portrait_size, scale, orientation) {
+            let path = self.path.join(&name);
+            if fs.is_file(&path) {
+                return Some(path);
+            }
         }
+        None
+    }
+
+    fn launch_image_candidate_names(
+        &self,
+        family: DeviceFamily,
+        portrait_size: (u32, u32),
+        scale: u32,
+        orientation: DeviceOrientation,
+    ) -> Vec<String> {
+        let mut names = Vec::new();
+        let is_landscape = matches!(
+            orientation,
+            DeviceOrientation::LandscapeLeft | DeviceOrientation::LandscapeRight
+        );
+        let idiom = if family.is_ipad() { "~ipad" } else { "" };
+        let scale_suffixes: Vec<String> = if scale > 1 {
+            vec![format!("@{scale}x"), "@2x".into(), String::new()]
+        } else {
+            vec![String::new(), "@2x".into()]
+        };
+
+        // `UILaunchImages` entries for the relevant device idiom, with
+        // entries matching the current interface orientation preferred.
+        let keys: &[&str] = if family.is_ipad() {
+            &["UILaunchImages~ipad", "UILaunchImages"]
+        } else {
+            &["UILaunchImages~iphone", "UILaunchImages"]
+        };
+        let target = (
+            portrait_size.0.min(portrait_size.1),
+            portrait_size.0.max(portrait_size.1),
+        );
+        let mut declared: Vec<(bool, String)> = Vec::new();
+        for key in keys {
+            let Some(entries) = self.plist.get(key).and_then(Value::as_array) else {
+                continue;
+            };
+            for entry in entries {
+                let Some(dict) = entry.as_dictionary() else {
+                    continue;
+                };
+                let Some(image_name) = dict.get("UILaunchImageName").and_then(Value::as_string)
+                else {
+                    continue;
+                };
+                let Some(size) = dict.get("UILaunchImageSize").and_then(Value::as_string) else {
+                    continue;
+                };
+                let Some(size) = parse_launch_image_size(size) else {
+                    continue;
+                };
+                if size != target {
+                    continue;
+                }
+                let orientation_matches = dict
+                    .get("UILaunchImageOrientation")
+                    .and_then(Value::as_string)
+                    .map(|o| match o {
+                        "Landscape" => is_landscape,
+                        "Portrait" | "PortraitUpsideDown" => !is_landscape,
+                        _ => true,
+                    })
+                    .unwrap_or(true);
+                declared.push((orientation_matches, image_name.to_string()));
+            }
+            if !declared.is_empty() {
+                break;
+            }
+        }
+        // Stable sort: matching orientation first, plist order otherwise.
+        declared.sort_by_key(|(matches, _)| !*matches);
+
+        for (_, name) in declared {
+            for suffix in &scale_suffixes {
+                if !idiom.is_empty() {
+                    names.push(format!("{name}{suffix}{idiom}.png"));
+                }
+                names.push(format!("{name}{suffix}.png"));
+            }
+        }
+
+        // Conventional names, in the order iOS would prefer them.
+        let base = self
+            .plist
+            .get("UILaunchImageFile")
+            .and_then(Value::as_string)
+            .unwrap_or("Default");
+        let base = base.strip_suffix(".png").unwrap_or(base);
+        let mut push = |name: String| {
+            if !names.contains(&name) {
+                names.push(name);
+            }
+        };
+        let mut with_suffixes = |prefix: String, ext_suffix: &str| {
+            for suffix in &scale_suffixes {
+                if suffix.is_empty() && ext_suffix.is_empty() {
+                    push(format!("{prefix}.png"));
+                } else {
+                    push(format!("{prefix}{suffix}{ext_suffix}.png"));
+                }
+            }
+        };
+        if family.is_ipad() {
+            let orient = if is_landscape {
+                "Landscape"
+            } else {
+                "Portrait"
+            };
+            with_suffixes(format!("{base}-700-{orient}"), "~ipad");
+            with_suffixes(format!("{base}-{orient}"), "~ipad");
+            with_suffixes(base.to_string(), "~ipad");
+            if base != "Default" {
+                let orient = if is_landscape {
+                    "Landscape"
+                } else {
+                    "Portrait"
+                };
+                with_suffixes(format!("Default-{orient}"), "~ipad");
+            }
+        } else {
+            let short = target.0;
+            let long = target.1;
+            if (short, long) == (320, 568) {
+                with_suffixes(format!("{base}-700-568h"), "");
+                with_suffixes(format!("{base}-568h"), "");
+                if base != "Default" {
+                    with_suffixes("Default-568h".into(), "");
+                }
+            } else if (short, long) == (375, 667) {
+                with_suffixes(format!("{base}-800-667h"), "");
+            } else if (short, long) == (414, 736) {
+                if is_landscape {
+                    with_suffixes(format!("{base}-800-Landscape-736h"), "");
+                } else {
+                    with_suffixes(format!("{base}-800-Portrait-736h"), "");
+                }
+            }
+            with_suffixes(format!("{base}-700"), "");
+            with_suffixes(base.to_string(), "");
+            if base != "Default" {
+                push("Default.png".into());
+            }
+        }
+        names
     }
 
     /// Early iOS apps opt into the 568-point iPhone screen through their
@@ -583,6 +761,20 @@ fn declares_widescreen(plist: &Dictionary) -> bool {
         .any(|(short, long)| (320..=414).contains(&short) && long >= 568)
 }
 
+fn parse_launch_image_size(size: &str) -> Option<(u32, u32)> {
+    let parts = size
+        .trim_matches(|c: char| c == '{' || c == '}' || c.is_whitespace())
+        .split(',')
+        .map(|part| part.trim().parse::<u32>())
+        .collect::<Vec<_>>();
+    match parts.as_slice() {
+        [Ok(width), Ok(height)] if *width > 0 && *height > 0 => {
+            Some(((*width).min(*height), (*width).max(*height)))
+        }
+        _ => None,
+    }
+}
+
 fn launch_image_sizes(plist: &Dictionary) -> Vec<(u32, u32)> {
     let mut sizes = Vec::new();
     for key in ["UILaunchImages", "UILaunchImages~iphone"] {
@@ -704,6 +896,72 @@ mod display_support_tests {
         );
         plist
     }
+    #[test]
+    fn modern_launch_image_table_wins_for_matching_screen() {
+        let mut bundle = Bundle::new_fake_bundle();
+        bundle.plist.insert(
+            "UILaunchImageFile".into(),
+            Value::String("LaunchImage".into()),
+        );
+        let entry = |name: &str, size: &str, orientation: &str| {
+            let mut d = Dictionary::new();
+            d.insert("UILaunchImageName".into(), Value::String(name.into()));
+            d.insert("UILaunchImageSize".into(), Value::String(size.into()));
+            d.insert(
+                "UILaunchImageOrientation".into(),
+                Value::String(orientation.into()),
+            );
+            Value::Dictionary(d)
+        };
+        bundle.plist.insert(
+            "UILaunchImages".into(),
+            Value::Array(vec![
+                entry("LaunchImage-700", "{320, 480}", "Portrait"),
+                entry("LaunchImage-700-568h", "{320, 568}", "Portrait"),
+                entry("LaunchImage-700-Landscape", "{768, 1024}", "Landscape"),
+            ]),
+        );
+        let names = bundle.launch_image_candidate_names(
+            DeviceFamily::iPhone,
+            (320, 568),
+            2,
+            DeviceOrientation::LandscapeLeft,
+        );
+        assert_eq!(names.first().unwrap(), "LaunchImage-700-568h@2x.png");
+        let ipad = bundle.launch_image_candidate_names(
+            DeviceFamily::iPad,
+            (768, 1024),
+            2,
+            DeviceOrientation::LandscapeLeft,
+        );
+        assert_eq!(
+            ipad.first().unwrap(),
+            "LaunchImage-700-Landscape@2x~ipad.png"
+        );
+    }
+
+    #[test]
+    fn legacy_launch_image_fallbacks_prefer_retina_and_screen_size() {
+        let bundle = Bundle::new_fake_bundle();
+        let names = bundle.launch_image_candidate_names(
+            DeviceFamily::iPhone,
+            (320, 568),
+            2,
+            DeviceOrientation::LandscapeRight,
+        );
+        let pos = |needle: &str| names.iter().position(|n| n == needle).unwrap();
+        assert!(pos("Default-568h@2x.png") < pos("Default@2x.png"));
+        assert!(pos("Default@2x.png") < pos("Default.png"));
+        let ipad = bundle.launch_image_candidate_names(
+            DeviceFamily::iPad,
+            (768, 1024),
+            2,
+            DeviceOrientation::LandscapeLeft,
+        );
+        assert_eq!(ipad[0], "Default-700-Landscape@2x~ipad.png");
+        assert_eq!(ipad[1], "Default-700-Landscape~ipad.png");
+    }
+
     #[test]
     fn large_phone_sizes_are_parsed_without_confusing_tablets() {
         assert_eq!(launch_image_sizes(&declaration("{375, 667}")), [(375, 667)]);

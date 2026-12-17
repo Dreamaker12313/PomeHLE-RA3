@@ -6,10 +6,14 @@
 //! The Core Text framework.
 //!
 //! Only enough of `CTFont` to draw individual glyphs into a `CGContext`, which
-//! is how some games render text into textures. Every font is substituted
-//! with the bundled Noto Sans fonts: Japanese and Simplified Chinese (which
-//! both cover Latin text). Glyphs missing from the first are taken from the
-//! second; their glyph IDs are marked with [FALLBACK_GLYPH].
+//! is how some games render text into textures.
+//!
+//! A `CTFont` has a main face — the app's own font when it provides one,
+//! otherwise a host font chosen for the guest's font name — plus any host
+//! fallback fonts that have been attached for the text drawn so far. Because
+//! the guest is handed a single glyph ID per character, glyphs that belong to
+//! a fallback font get a synthetic *alias* ID that maps back to the font and
+//! the real glyph ID, so an arbitrary number of host fonts can take part.
 
 use crate::dyld::{export_c_func, FunctionExports, HostConstant, HostDylib};
 use crate::font::Font;
@@ -35,12 +39,12 @@ use crate::frameworks::foundation::{ns_array, ns_string, unichar, NSRange, NSUIn
 use crate::frameworks::uikit::ui_font::font_for_text;
 use crate::frameworks::uikit::ui_font::is_uifont;
 use crate::mem::ConstVoidPtr;
-use crate::mem::Ptr;
 use crate::mem::{guest_size_of, ConstPtr, GuestUSize, MutPtr};
 use crate::objc::autorelease;
 use crate::objc::msg_class;
 use crate::objc::{id, msg, nil, objc_classes, release, retain, ClassExports, HostObject};
 use crate::Environment;
+use std::collections::HashMap;
 
 pub const DYLIB: HostDylib = HostDylib {
     path: "/System/Library/Frameworks/CoreText.framework/CoreText",
@@ -84,14 +88,71 @@ type CTFontRef = CFTypeRef;
 type CTFontOrientation = u32;
 
 struct CTFontHostObject {
-    /// `CGFontRef`s, retained: the main font and the fallback font.
-    cg_fonts: [CGFontRef; 2],
+    /// `CGFontRef`s, retained: the main font first, then every host fallback
+    /// font attached for text so far.
+    cg_fonts: Vec<CGFontRef>,
     size: CGFloat,
-    uses_fallback: bool,
     /// How much to enlarge narrow glyphs, see [narrow_glyph_scale_for_app].
     narrow_glyph_scale: CGFloat,
     /// The `UIFont` this was created from, if any.
     font: id,
+    /// Glyph IDs handed to the guest for glyphs that belong to a font other
+    /// than the main one: alias ID → (index into `cg_fonts`, real glyph ID).
+    aliases: HashMap<CGGlyph, (u32, CGGlyph)>,
+    /// The next alias ID to try. Aliases are allocated downwards from the top
+    /// of the glyph ID space and never collide with the main font's own IDs.
+    next_alias: CGGlyph,
+    /// How many glyphs the main font has; alias IDs must stay above this.
+    main_glyph_count: u32,
+    /// Set once no further alias ID can be allocated.
+    aliases_exhausted: bool,
+    /// Host font matches already attached, so the same host font is never
+    /// attached twice.
+    attached: Vec<(String, u32)>,
+}
+
+/// The most fonts one `CTFont` will attach. A host with many fonts for one
+/// script must not grow this without bound.
+const MAX_CT_FONTS: usize = 16;
+
+impl CTFontHostObject {
+    fn new(
+        env: &mut Environment,
+        main: Font,
+        size: CGFloat,
+        narrow_glyph_scale: CGFloat,
+        font: id,
+    ) -> CTFontHostObject {
+        let main_glyph_count = main.number_of_glyphs() as u32;
+        let cg_main = from_font(env, main);
+        CTFontHostObject {
+            cg_fonts: vec![cg_main],
+            size,
+            narrow_glyph_scale,
+            font,
+            aliases: HashMap::new(),
+            next_alias: 0xFFFF,
+            main_glyph_count,
+            aliases_exhausted: false,
+            attached: Vec::new(),
+        }
+    }
+
+    /// A `CTFont` that only wraps one already-created `CGFont`, used for the
+    /// per-font runs of a `CTLine`.
+    fn single(cg_font: CGFontRef, size: CGFloat) -> CTFontHostObject {
+        CTFontHostObject {
+            cg_fonts: vec![cg_font],
+            size,
+            narrow_glyph_scale: 1.0,
+            font: nil,
+            aliases: HashMap::new(),
+            next_alias: 0xFFFF,
+            main_glyph_count: 0,
+            aliases_exhausted: true,
+            attached: Vec::new(),
+        }
+    }
 }
 
 struct CTLineHostObject {
@@ -116,9 +177,6 @@ struct CTTypesetterHostObject {
 }
 impl HostObject for CTTypesetterHostObject {}
 
-/// Bit set in glyph IDs from the fallback font. Both fonts have fewer than
-/// 0x8000 glyphs.
-const FALLBACK_GLYPH: CGGlyph = 0x8000;
 impl HostObject for CTFontHostObject {}
 
 /// Opaque CoreText font descriptor reference.
@@ -171,11 +229,19 @@ fn alloc_descriptor(env: &mut Environment, attrs: id) -> CTFontDescriptorRef {
 }
 
 fn alloc_font(env: &mut Environment, font: id) -> CTFontRef {
-    let name: id = msg![env; font fontName];
     let size: CGFloat = msg![env; font pointSize];
-    let ct_font = CTFontCreateWithName(env, name, size, Ptr::null());
-    env.objc.borrow_mut::<CTFontHostObject>(ct_font).font = font;
-    ct_font
+    let narrow_glyph_scale = narrow_glyph_scale_for_app(env);
+    // The app's own font, if this `UIFont` has one; otherwise the host font
+    // for its kind. Fallbacks are attached lazily, per text.
+    let Some(main) = crate::frameworks::uikit::ui_font::font_from_uifont(env, font) else {
+        log!("CTFont: the host has no font for this UIFont");
+        return nil;
+    };
+    let host_object =
+        CTFontHostObject::new(env, main.with_em_size(), size, narrow_glyph_scale, font);
+    let class = env.objc.get_known_class("_PomeHLE_CTFont", &mut env.mem);
+    env.objc
+        .alloc_object(class, Box::new(host_object), &mut env.mem)
 }
 
 fn alloc_frame(env: &mut Environment, line: id, range: CFRange, origin: CGPoint) -> CTFrameRef {
@@ -312,47 +378,6 @@ fn string_and_font_from_attr_string(
     (string, font, attrs)
 }
 
-/// The file in `/System/Library/Fonts/Cache` (see `fs.rs`) that stands in for
-/// a font with this name or family and style. PomeHLE ships the metric
-/// compatible Liberation fonts, plus Arial and a bold Helvetica.
-fn system_font_file(name: &str, style: &str) -> &'static str {
-    let name = name.to_ascii_lowercase();
-    let style = style.to_ascii_lowercase();
-    let bold = name.contains("bold") || style.contains("bold");
-    let italic = ["italic", "oblique"]
-        .iter()
-        .any(|word| name.contains(word) || style.contains(word));
-    let family = if name.contains("courier") || name.contains("mono") {
-        "LiberationMono"
-    } else if ["times", "georgia", "serif"]
-        .iter()
-        .any(|word| name.contains(word))
-        && !name.contains("sans")
-    {
-        "LiberationSerif"
-    } else if name.contains("helvetica") && bold && !italic {
-        return "helvetica-bold.ttf";
-    } else if name.contains("arial") && !bold && !italic {
-        return "Arial.ttf";
-    } else {
-        "LiberationSans"
-    };
-    match (family, bold, italic) {
-        ("LiberationMono", false, false) => "LiberationMono-Regular.ttf",
-        ("LiberationMono", true, false) => "LiberationMono-Bold.ttf",
-        ("LiberationMono", false, true) => "LiberationMono-Italic.ttf",
-        ("LiberationMono", true, true) => "LiberationMono-BoldItalic.ttf",
-        ("LiberationSerif", false, false) => "LiberationSerif-Regular.ttf",
-        ("LiberationSerif", true, false) => "LiberationSerif-Bold.ttf",
-        ("LiberationSerif", false, true) => "LiberationSerif-Italic.ttf",
-        ("LiberationSerif", true, true) => "LiberationSerif-BoldItalic.ttf",
-        (_, false, false) => "LiberationSans-Regular.ttf",
-        (_, true, false) => "LiberationSans-Bold.ttf",
-        (_, false, true) => "LiberationSans-Italic.ttf",
-        (_, true, true) => "LiberationSans-BoldItalic.ttf",
-    }
-}
-
 /// Resolve a `CTFontRef` to the `UIFont` backing it. Also accepts a bare
 /// `UIFont`, which some apps pass where a `CTFontRef` is expected.
 fn ui_font_for_ct_font(env: &mut Environment, font: CTFontRef) -> id {
@@ -449,7 +474,7 @@ pub const CLASSES: ClassExports = objc_classes! {
 }
 
 - (())dealloc {
-    let cg_fonts = env.objc.borrow::<CTFontHostObject>(this).cg_fonts;
+    let cg_fonts = env.objc.borrow::<CTFontHostObject>(this).cg_fonts.clone();
     for cg_font in cg_fonts {
         CFRelease(env, cg_font);
     }
@@ -510,8 +535,136 @@ pub const CLASSES: ClassExports = objc_classes! {
 };
 
 fn font_and_size(env: &Environment, font: CTFontRef) -> (&Font, CGFloat) {
-    let &CTFontHostObject { cg_fonts, size, .. } = env.objc.borrow(font);
-    (&env.objc.borrow::<CGFontHostObject>(cg_fonts[0]).font, size)
+    let host = env.objc.borrow::<CTFontHostObject>(font);
+    let size = host.size;
+    let cg_main = host.cg_fonts[0];
+    (&env.objc.borrow::<CGFontHostObject>(cg_main).font, size)
+}
+
+/// What a guest font name asks the host for: a family role and a style.
+fn host_request_for_font_name(
+    name: &str,
+) -> (
+    crate::host_fonts::GenericFamily,
+    crate::host_fonts::FontStyle,
+) {
+    use crate::host_fonts::{FontStyle, GenericFamily};
+    let lower = name.to_ascii_lowercase();
+    let bold = lower.contains("bold") || lower.contains("w6") || lower.contains("w8");
+    let italic = lower.contains("italic") || lower.contains("oblique");
+    let family = if lower.contains("courier") || lower.contains("mono") {
+        GenericFamily::Mono
+    } else if ["times", "georgia", "serif"]
+        .iter()
+        .any(|word| lower.contains(word))
+        && !lower.contains("sans")
+    {
+        GenericFamily::Serif
+    } else {
+        GenericFamily::Sans
+    };
+    let style = match (bold, italic) {
+        (true, true) => FontStyle::BOLD_ITALIC,
+        (true, false) => FontStyle::BOLD,
+        (false, true) => FontStyle::ITALIC,
+        (false, false) => FontStyle::REGULAR,
+    };
+    (family, style)
+}
+
+/// Attach host fallback fonts for the characters `text` has that the main
+/// font cannot draw. This is what lets a Latin-only app font (or a host font
+/// without CJK) still render Chinese or Japanese text.
+fn ensure_fallbacks(env: &mut Environment, font: CTFontRef, text: &str) {
+    if text.is_empty() || font.is_null() {
+        return;
+    }
+    let missing: String = {
+        let host = env.objc.borrow::<CTFontHostObject>(font);
+        if host.cg_fonts.len() >= MAX_CT_FONTS {
+            return;
+        }
+        let main = env.objc.borrow::<CGFontHostObject>(host.cg_fonts[0]);
+        text.chars()
+            .filter(|&c| !c.is_whitespace() && !c.is_control() && !main.font.has_glyph(c))
+            .collect()
+    };
+    if missing.is_empty() {
+        return;
+    }
+    let language_tags = crate::font_policy::language_tags_for_text(env, &missing, None);
+    let request = crate::host_fonts::HostFontRequest {
+        family: crate::host_fonts::GenericFamily::Sans,
+        style: crate::host_fonts::FontStyle::REGULAR,
+        language_tags,
+        text: missing,
+    };
+    for run in crate::host_fonts::resolve_runs(&request) {
+        let key = (run.matched.path.clone(), run.matched.index);
+        let skip = {
+            let host = env.objc.borrow::<CTFontHostObject>(font);
+            host.attached.contains(&key) || host.cg_fonts.len() >= MAX_CT_FONTS
+        };
+        if skip {
+            continue;
+        }
+        let cg_font = from_font(env, run.font.with_em_size());
+        let host = env.objc.borrow_mut::<CTFontHostObject>(font);
+        host.attached.push(key);
+        host.cg_fonts.push(cg_font);
+    }
+}
+
+/// The font index and real glyph ID to use for a UTF-16 code unit: the main
+/// font if it has the glyph, otherwise the first attached fallback that does.
+fn select_for_unit(env: &Environment, font: CTFontRef, unit: unichar) -> (usize, CGGlyph) {
+    let host = env.objc.borrow::<CTFontHostObject>(font);
+    for (index, &cg_font) in host.cg_fonts.iter().enumerate() {
+        let face = &env.objc.borrow::<CGFontHostObject>(cg_font).font;
+        let glyph = face.glyph_id_for_char(unit).0;
+        if glyph != 0 {
+            return (index, glyph);
+        }
+    }
+    (0, 0)
+}
+
+/// The alias glyph ID to hand the guest for a fallback font's glyph, if one
+/// can still be allocated.
+fn alias_for(
+    env: &mut Environment,
+    font: CTFontRef,
+    font_index: usize,
+    glyph: CGGlyph,
+) -> Option<CGGlyph> {
+    let host = env.objc.borrow_mut::<CTFontHostObject>(font);
+    if let Some((&alias, _)) = host
+        .aliases
+        .iter()
+        .find(|(_, &(index, real))| index as usize == font_index && real == glyph)
+    {
+        return Some(alias);
+    }
+    if host.aliases_exhausted {
+        return None;
+    }
+    let mut candidate = host.next_alias;
+    loop {
+        if candidate == 0 || (candidate as u32) < host.main_glyph_count {
+            host.aliases_exhausted = true;
+            log!(
+                "CoreText: no alias glyph ID left for a fallback font; the guest will see a missing glyph"
+            );
+            return None;
+        }
+        if !host.aliases.contains_key(&candidate) {
+            break;
+        }
+        candidate -= 1;
+    }
+    host.next_alias = candidate - 1;
+    host.aliases.insert(candidate, (font_index as u32, glyph));
+    Some(candidate)
 }
 
 /// The font to use for a glyph ID, and the glyph ID in that font.
@@ -561,12 +714,12 @@ fn glyph_size(env: &Environment, font: CTFontRef, cg_font: CGFontRef, glyph: CGG
 
 fn font_for_glyph(env: &Environment, font: CTFontRef, glyph: CGGlyph) -> (CGFontRef, CGGlyph) {
     let host = env.objc.borrow::<CTFontHostObject>(font);
-    let cg_fonts = host.cg_fonts;
-    if host.uses_fallback && glyph & FALLBACK_GLYPH != 0 {
-        (cg_fonts[1], glyph & !FALLBACK_GLYPH)
-    } else {
-        (cg_fonts[0], glyph)
+    if let Some(&(index, real)) = host.aliases.get(&glyph) {
+        if let Some(&cg_font) = host.cg_fonts.get(index as usize) {
+            return (cg_font, real);
+        }
     }
+    (host.cg_fonts[0], glyph)
 }
 
 fn CTFontCreateWithName(
@@ -585,40 +738,25 @@ fn CTFontCreateWithName(
     }
     // Size 0 means the default size.
     let size = if size == 0.0 { 12.0 } else { size };
-    let bold = name.contains("Bold") || name.contains("W6") || name.contains("W8");
+    let (family, style) = host_request_for_font_name(&name);
+    let language_tags = crate::font_policy::language_tags_for_text(env, "", None);
+    let Some((font, matched)) = crate::host_fonts::primary_font(family, style, &language_tags)
+    else {
+        log!("CTFontCreateWithName({name:?}): the host has no font for this name");
+        return nil;
+    };
     log!(
-        "CTFontCreateWithName({:?}, {}): using Noto Sans{}",
+        "CTFontCreateWithName({:?}, {}): using host font {}",
         name,
         size,
-        if bold { " Bold" } else { "" }
+        matched.describe()
     );
-    let (ja, sc) = if bold {
-        (Font::sans_bold_ja(), Font::sans_bold_sc())
-    } else {
-        (Font::sans_regular_ja(), Font::sans_regular_sc())
-    };
-    assert!(ja.number_of_glyphs() < FALLBACK_GLYPH && sc.number_of_glyphs() < FALLBACK_GLYPH);
-    // Han characters look different in Chinese and Japanese, so prefer the
-    // user's language.
-    let chinese = env.window.is_some()
-        && crate::window::get_preferred_language_codes(env)
-            .first()
-            .is_some_and(|language| language.starts_with("zh"));
-    let (main, fallback) = if chinese { (sc, ja) } else { (ja, sc) };
-    let cg_fonts = [
-        from_font(env, main.with_em_size()),
-        from_font(env, fallback.with_em_size()),
-    ];
     let narrow_glyph_scale = narrow_glyph_scale_for_app(env);
-    let host_object = Box::new(CTFontHostObject {
-        cg_fonts,
-        size,
-        uses_fallback: true,
-        narrow_glyph_scale,
-        font: nil,
-    });
+    let host_object =
+        CTFontHostObject::new(env, font.with_em_size(), size, narrow_glyph_scale, nil);
     let class = env.objc.get_known_class("_PomeHLE_CTFont", &mut env.mem);
-    env.objc.alloc_object(class, host_object, &mut env.mem)
+    env.objc
+        .alloc_object(class, Box::new(host_object), &mut env.mem)
 }
 
 fn CTFontGetSize(env: &mut Environment, font: CTFontRef) -> CGFloat {
@@ -751,70 +889,58 @@ fn CTLineGetGlyphRuns(env: &mut Environment, line: id) -> id {
     let (text, font, attributes) = (host.text, host.font, host.attributes);
     let mut units = Vec::new();
     ns_string::for_each_code_unit(env, text, |_, unit| units.push(unit));
-    let (fonts, size, uses_fallback) = {
+    ensure_fallbacks(env, font, &String::from_utf16_lossy(&units));
+    let (fonts, size) = {
         let host = env.objc.borrow::<CTFontHostObject>(font);
-        (host.cg_fonts, host.size, host.uses_fallback)
+        (host.cg_fonts.clone(), host.size)
     };
 
-    // Split runs by backing font (main vs fallback), matching Apple Core Text:
-    // each CTRun carries raw glyph IDs belonging to the CTFont stored under
+    // Split runs by backing font, matching Apple Core Text: each CTRun
+    // carries raw glyph IDs belonging to the CTFont stored under
     // kCTFontAttributeName in that run's attributes dictionary.
-    let mut run_specs: Vec<(bool, Vec<CGGlyph>, Vec<CGPoint>)> = Vec::new();
+    let mut run_specs: Vec<(usize, Vec<CGGlyph>, Vec<CGPoint>)> = Vec::new();
     let mut x = 0.0;
     for unit in units {
-        let mut glyph = if (0xd800..=0xdfff).contains(&unit) {
-            0
+        let (font_index, glyph) = if (0xd800..=0xdfff).contains(&unit) {
+            (0, 0)
         } else {
-            env.objc
-                .borrow::<CGFontHostObject>(fonts[0])
-                .font
-                .glyph_id_for_char(unit)
-                .0
+            select_for_unit(env, font, unit)
         };
-        let mut is_fallback = false;
-        let mut selected = fonts[0];
-        if glyph == 0 && uses_fallback && !(0xd800..=0xdfff).contains(&unit) {
-            let fallback = &env.objc.borrow::<CGFontHostObject>(fonts[1]).font;
-            let id = fallback.glyph_id_for_char(unit).0;
-            if id != 0 {
-                glyph = id;
-                selected = fonts[1];
-                is_fallback = true;
-            }
-        }
+        let selected = fonts[font_index];
         let face = &env.objc.borrow::<CGFontHostObject>(selected).font;
         let advance = face.glyph_hor_advance(glyph).unwrap_or(0) as CGFloat * size
             / face.units_per_em() as CGFloat;
-        if let Some(last) = run_specs.last_mut().filter(|r| r.0 == is_fallback) {
+        if let Some(last) = run_specs.last_mut().filter(|r| r.0 == font_index) {
             last.1.push(glyph);
             last.2.push(CGPoint { x, y: 0.0 });
         } else {
-            run_specs.push((is_fallback, vec![glyph], vec![CGPoint { x, y: 0.0 }]));
+            run_specs.push((font_index, vec![glyph], vec![CGPoint { x, y: 0.0 }]));
         }
         x += advance;
     }
 
-    let mut fallback_ct_font: CTFontRef = nil;
+    let mut fallback_ct_fonts: Vec<(usize, CTFontRef)> = Vec::new();
     let mut entries = Vec::with_capacity(run_specs.len());
     let run_class = env.objc.get_known_class("_PomeHLE_CTRun", &mut env.mem);
-    for (is_fallback, glyphs, positions) in run_specs {
-        let run_attrs = if is_fallback {
-            if fallback_ct_font == nil {
-                let fb_cg = CGFontRetain(env, fonts[1]);
-                let fb_cg2 = CGFontRetain(env, fonts[1]);
-                let ct_class = env.objc.get_known_class("_PomeHLE_CTFont", &mut env.mem);
-                fallback_ct_font = env.objc.alloc_object(
-                    ct_class,
-                    Box::new(CTFontHostObject {
-                        cg_fonts: [fb_cg, fb_cg2],
-                        size,
-                        uses_fallback: false,
-                        narrow_glyph_scale: 1.0,
-                        font: nil,
-                    }),
-                    &mut env.mem,
-                );
-            }
+    for (font_index, glyphs, positions) in run_specs {
+        let run_attrs = if font_index != 0 {
+            let ct_font = match fallback_ct_fonts
+                .iter()
+                .find(|(index, _)| *index == font_index)
+            {
+                Some((_, ct_font)) => *ct_font,
+                None => {
+                    let cg_font = CGFontRetain(env, fonts[font_index]);
+                    let ct_class = env.objc.get_known_class("_PomeHLE_CTFont", &mut env.mem);
+                    let ct_font = env.objc.alloc_object(
+                        ct_class,
+                        Box::new(CTFontHostObject::single(cg_font, size)),
+                        &mut env.mem,
+                    );
+                    fallback_ct_fonts.push((font_index, ct_font));
+                    ct_font
+                }
+            };
             let dict: id = if attributes != nil {
                 msg![env; attributes mutableCopy]
             } else {
@@ -822,7 +948,7 @@ fn CTLineGetGlyphRuns(env: &mut Environment, line: id) -> id {
                 msg![env; d init]
             };
             let font_key = ns_string::get_static_str(env, "NSFont");
-            () = msg![env; dict setObject:fallback_ct_font forKey:font_key];
+            () = msg![env; dict setObject:ct_font forKey:font_key];
             dict
         } else if attributes != nil {
             retain(env, attributes)
@@ -846,8 +972,8 @@ fn CTLineGetGlyphRuns(env: &mut Environment, line: id) -> id {
         );
         entries.push(run);
     }
-    if fallback_ct_font != nil {
-        release(env, fallback_ct_font);
+    for (_, ct_font) in fallback_ct_fonts {
+        release(env, ct_font);
     }
     let runs = ns_array::from_vec(env, entries);
     env.objc.borrow_mut::<CTLineHostObject>(line).runs = runs;
@@ -968,22 +1094,18 @@ fn CTLineGetTypographicBounds(
     }
     let mut units = Vec::new();
     ns_string::for_each_code_unit(env, text, |_, unit| units.push(unit));
-    let size = env.objc.borrow::<CTFontHostObject>(font).size;
-    let fonts = env.objc.borrow::<CTFontHostObject>(font).cg_fonts;
+    ensure_fallbacks(env, font, &String::from_utf16_lossy(&units));
+    let (size, fonts) = {
+        let host = env.objc.borrow::<CTFontHostObject>(font);
+        (host.size, host.cg_fonts.clone())
+    };
     let mut total = 0.0f64;
     for unit in units {
         if (0xd800..=0xdfff).contains(&unit) {
             continue;
         }
-        let first = &env.objc.borrow::<CGFontHostObject>(fonts[0]).font;
-        let mut glyph = first.glyph_id_for_char(unit).0;
-        let mut selected = fonts[0];
-        if glyph == 0 {
-            let fallback = &env.objc.borrow::<CGFontHostObject>(fonts[1]).font;
-            glyph = fallback.glyph_id_for_char(unit).0;
-            selected = fonts[1];
-        }
-        let face = &env.objc.borrow::<CGFontHostObject>(selected).font;
+        let (font_index, glyph) = select_for_unit(env, font, unit);
+        let face = &env.objc.borrow::<CGFontHostObject>(fonts[font_index]).font;
         total += face.glyph_hor_advance(glyph).unwrap_or(0) as f64 * size as f64
             / face.units_per_em() as f64;
     }
@@ -996,8 +1118,13 @@ fn CTLineDraw(env: &mut Environment, line: id, context: CGContextRef) {
     }
     let host = env.objc.borrow::<CTLineHostObject>(line);
     let (text, font, attributes) = (host.text, host.font, host.attributes);
-    let font_host = env.objc.borrow::<CTFontHostObject>(font);
-    let (fonts, size) = (font_host.cg_fonts, font_host.size);
+    let mut units = Vec::new();
+    ns_string::for_each_code_unit(env, text, |_, unit| units.push(unit));
+    ensure_fallbacks(env, font, &String::from_utf16_lossy(&units));
+    let (fonts, size) = {
+        let font_host = env.objc.borrow::<CTFontHostObject>(font);
+        (font_host.cg_fonts.clone(), font_host.size)
+    };
     let mut fg_color = nil;
     if attributes != nil {
         let key = get_static_str(env, "CTForegroundColor");
@@ -1007,8 +1134,6 @@ fn CTLineDraw(env: &mut Environment, line: id, context: CGContextRef) {
         CGContextSaveGState(env, context);
         CGContextSetFillColorWithColor(env, context, fg_color);
     }
-    let mut units = Vec::new();
-    ns_string::for_each_code_unit(env, text, |_, unit| units.push(unit));
     let glyph_ptr: MutPtr<CGGlyph> = env.mem.alloc_and_write(0);
     let position: MutPtr<CGPoint> = env.mem.alloc_and_write(CGPoint { x: 0.0, y: 0.0 });
     let mut x = 0.0;
@@ -1016,14 +1141,8 @@ fn CTLineDraw(env: &mut Environment, line: id, context: CGContextRef) {
         if (0xd800..=0xdfff).contains(&unit) {
             continue;
         }
-        let first = &env.objc.borrow::<CGFontHostObject>(fonts[0]).font;
-        let mut glyph = first.glyph_id_for_char(unit).0;
-        let mut selected = fonts[0];
-        if glyph == 0 {
-            let fallback = &env.objc.borrow::<CGFontHostObject>(fonts[1]).font;
-            glyph = fallback.glyph_id_for_char(unit).0;
-            selected = fonts[1];
-        }
+        let (font_index, glyph) = select_for_unit(env, font, unit);
+        let selected = fonts[font_index];
         let face = &env.objc.borrow::<CGFontHostObject>(selected).font;
         let advance = face.glyph_hor_advance(glyph).unwrap_or(0) as CGFloat * size
             / face.units_per_em() as CGFloat;
@@ -1062,19 +1181,6 @@ fn CTFontCopyGraphicsFont(
     CGFontRetain(env, main)
 }
 
-fn cached_cjk_fallback_font(prefer_ja: bool) -> Font {
-    use std::sync::OnceLock;
-    if prefer_ja {
-        static JA: OnceLock<Font> = OnceLock::new();
-        JA.get_or_init(|| Font::sans_regular_ja().with_em_size())
-            .clone()
-    } else {
-        static SC: OnceLock<Font> = OnceLock::new();
-        SC.get_or_init(|| Font::sans_regular_sc().with_em_size())
-            .clone()
-    }
-}
-
 fn CTFontCreateWithGraphicsFont(
     env: &mut Environment,
     graphics_font: CGFontRef,
@@ -1099,32 +1205,13 @@ fn CTFontCreateWithGraphicsFont(
         .font
         .clone()
         .with_em_size();
-    // Attach a bundled CJK fallback font so Latin-only game fonts (e.g. Real
-    // Racing 3's Eurostile / HelveticaNeue) fall back cleanly for Chinese and
-    // Japanese text instead of drawing .notdef tofu boxes.
-    let prefer_ja = env.window.is_some()
-        && crate::window::get_preferred_language_codes(env)
-            .iter()
-            .find(|lang| lang.starts_with("zh") || lang.starts_with("ja"))
-            .is_some_and(|lang| lang.starts_with("ja"));
-    let fallback_face = cached_cjk_fallback_font(prefer_ja);
-    let uses_fallback = face.number_of_glyphs() < FALLBACK_GLYPH
-        && fallback_face.number_of_glyphs() < FALLBACK_GLYPH;
-    let main = from_font(env, face);
-    let fallback = from_font(env, fallback_face);
-    let cg_fonts = [main, fallback];
+    // Host fallback fonts are attached lazily, per text, so a Latin-only app
+    // font (e.g. Real Racing 3's Eurostile) still renders Chinese and Japanese
+    // text instead of drawing .notdef tofu boxes.
+    let host_object = CTFontHostObject::new(env, face, size, 1.0, nil);
     let class = env.objc.get_known_class("_PomeHLE_CTFont", &mut env.mem);
-    env.objc.alloc_object(
-        class,
-        Box::new(CTFontHostObject {
-            cg_fonts,
-            size,
-            uses_fallback,
-            narrow_glyph_scale: 1.0,
-            font: nil,
-        }),
-        &mut env.mem,
-    )
+    env.objc
+        .alloc_object(class, Box::new(host_object), &mut env.mem)
 }
 
 fn CTFontGetGlyphsForCharacters(
@@ -1135,24 +1222,24 @@ fn CTFontGetGlyphsForCharacters(
     count: CFIndex,
 ) -> bool {
     let count: GuestUSize = count.try_into().unwrap();
-    let mut all_found = true;
-    let (cg_fonts, uses_fallback) = {
-        let host = env.objc.borrow::<CTFontHostObject>(font);
-        (host.cg_fonts, host.uses_fallback)
-    };
+    let mut units = Vec::with_capacity(count as usize);
     for i in 0..count {
-        let c = env.mem.read(characters + i);
-        let main = &env.objc.borrow::<CGFontHostObject>(cg_fonts[0]).font;
-        let mut glyph = main.glyph_id_for_char(c).0;
-        if glyph == 0 && uses_fallback {
-            let fallback = &env.objc.borrow::<CGFontHostObject>(cg_fonts[1]).font;
-            let fallback_glyph = fallback.glyph_id_for_char(c).0;
-            if fallback_glyph != 0 {
-                glyph = fallback_glyph | FALLBACK_GLYPH;
-            }
-        }
-        all_found &= glyph != 0;
-        env.mem.write(glyphs + i, glyph);
+        units.push(env.mem.read(characters + i));
+    }
+    ensure_fallbacks(env, font, &String::from_utf16_lossy(&units));
+    let mut all_found = true;
+    for (i, &c) in units.iter().enumerate() {
+        let i = i as GuestUSize;
+        let (font_index, glyph) = select_for_unit(env, font, c);
+        // A glyph from a fallback font is handed to the guest as an alias ID,
+        // so any number of host fonts can take part in one `CTFont`.
+        let out = if font_index == 0 {
+            glyph
+        } else {
+            alias_for(env, font, font_index, glyph).unwrap_or(0)
+        };
+        all_found &= out != 0;
+        env.mem.write(glyphs + i, out);
     }
     all_found
 }
@@ -1398,11 +1485,17 @@ fn CTFontDescriptorCopyAttribute(
         .or_else(|| attr_string("NSFontFamilyAttribute"))
         .unwrap_or_default();
     let style = attr_string("NSFontFaceAttribute").unwrap_or_default();
-    let path = format!(
-        "/System/Library/Fonts/Cache/{}",
-        system_font_file(&name, &style)
-    );
-    let path = from_rust_string(env, path);
+    // The font file is the host's: engines that load it themselves get the
+    // real file, which the guest filesystem serves once PomeHLE has loaded
+    // that font (see `host_fonts::is_loaded_host_font`).
+    let (family, font_style) = host_request_for_font_name(&format!("{name} {style}"));
+    let language_tags = crate::font_policy::language_tags_for_text(env, "", None);
+    let Some((_, matched)) = crate::host_fonts::primary_font(family, font_style, &language_tags)
+    else {
+        log!("CTFontDescriptorCopyAttribute: the host has no font for {name:?} {style:?}");
+        return nil;
+    };
+    let path = from_rust_string(env, matched.path.clone());
     let url: id = msg_class![env; NSURL fileURLWithPath:path];
     release(env, path);
     retain(env, url)
@@ -1653,27 +1746,30 @@ fn CTFramesetterCreateWithAttributedString(
 /// single-/multi-line labels the apps in the corpus lay out.
 ///
 /// Reference: <https://developer.apple.com/documentation/coretext/ctframesettersuggestframesizewithconstraints(_:_:_:_:_:)>
-fn font_obj_for_text(env: &mut Environment, font: id, text: &str) -> Font {
-    if let Some(host) = env
+/// The fonts that should measure and draw `text` for `font`, which may be a
+/// `CTFont` or a `UIFont`. Measuring, wrapping and drawing all use this one
+/// plan, so they can never disagree about which font a character comes from.
+fn plan_for_text(env: &mut Environment, font: id, text: &str) -> Option<crate::font::FontPlan> {
+    if env
         .objc
         .get_host_object(font)
         .and_then(|host| host.as_any().downcast_ref::<CTFontHostObject>())
+        .is_some()
     {
-        let main = &env.objc.borrow::<CGFontHostObject>(host.cg_fonts[0]).font;
-        if host.uses_fallback
-            && text
-                .chars()
-                .any(|c| !c.is_whitespace() && !main.has_glyph(c))
-        {
-            return env
-                .objc
-                .borrow::<CGFontHostObject>(host.cg_fonts[1])
-                .font
-                .clone();
+        ensure_fallbacks(env, font, text);
+        let fonts: Vec<Font> = {
+            let host = env.objc.borrow::<CTFontHostObject>(font);
+            host.cg_fonts
+                .iter()
+                .map(|&cg_font| env.objc.borrow::<CGFontHostObject>(cg_font).font.clone())
+                .collect()
+        };
+        if fonts.is_empty() {
+            return None;
         }
-        return main.clone();
+        return Some(crate::font::FontPlan::new(fonts));
     }
-    font_for_text(env, font, text).unwrap_or_else(Font::sans_regular)
+    font_for_text(env, font, text)
 }
 
 fn CTFramesetterSuggestFrameSizeWithConstraints(
@@ -1706,14 +1802,28 @@ fn CTFramesetterSuggestFrameSizeWithConstraints(
     let (text, font, _) = string_and_font_from_attr_string(env, attr_string);
     let size: CGFloat = msg![env; font pointSize];
     let text_str = to_rust_string(env, text).into_owned();
-    let font_obj = font_obj_for_text(env, font, &text_str);
+    let Some(plan) = plan_for_text(env, font, &text_str) else {
+        if !fit_range.is_null() {
+            env.mem.write(
+                fit_range,
+                CFRange {
+                    location: 0,
+                    length: 0,
+                },
+            );
+        }
+        return CGSize {
+            width: 0.0,
+            height: 0.0,
+        };
+    };
 
     let wrap = if constraints.width.is_finite() && constraints.width > 0.0 {
         Some((constraints.width, WrapMode::Word))
     } else {
         None
     };
-    let (w, h) = font_obj.calculate_text_size(size, &text_str, wrap);
+    let (w, h) = plan.calculate_text_size(size, &text_str, wrap);
 
     let full_len = {
         let len: NSUInteger = msg![env; text length];
@@ -1750,8 +1860,10 @@ fn CTLineGetImageBounds(env: &mut Environment, line: CTLineRef, _context: id) ->
     let size: CGFloat = msg![env; font pointSize];
     let descent_val = CTFontGetDescent(env, font);
     let text_str = to_rust_string(env, text).into_owned();
-    let font_obj = font_obj_for_text(env, font, &text_str);
-    let (w, h) = font_obj.calculate_text_size(size, &text_str, None);
+    let (w, h) = match plan_for_text(env, font, &text_str) {
+        Some(plan) => plan.calculate_text_size(size, &text_str, None),
+        None => (0.0, 0.0),
+    };
     CGRect {
         origin: CGPoint {
             x: 0.0,

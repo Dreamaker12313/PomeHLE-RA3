@@ -6,7 +6,7 @@
 
 Default: inspect the release executable without launching it.
 --native-fixture builds a temporary ARM guest and uses readiness handshakes;
-it adds --system-version=7.0 and checks UIDevice.systemVersion.floatValue
+it uses --fixture-os (default 7.0) and checks UIDevice.systemVersion.floatValue
 before requesting GameController, matching P2G discovery. It returns 0 only
 after guest assertions and a clean guest exit. The injector
 requests foreground activation once before sending input; leave other windows
@@ -59,6 +59,7 @@ import json
 
 ROOT = Path(__file__).resolve().parents[1]
 FUNCTIONS = {
+    "GetKeyboardFocus": "void *(*)(void)",
     "WasInit": "unsigned int (*)(unsigned int)",
     "LockJoysticks": "void (*)(void)",
     "UnlockJoysticks": "void (*)(void)",
@@ -130,6 +131,8 @@ ready:
         else LOG("requested test app foreground activation");
     }
     sleep(2);
+    if (!GetKeyboardFocus()) LOG("ERROR SDL window unfocused before A down");
+    else LOG("SDL keyboard focus confirmed before A down");
     LOG("A down");
     LockJoysticks(); failed |= JoystickSetVirtualButton(pad, 0, 1); UnlockJoysticks();
     sleep(1);
@@ -195,13 +198,25 @@ ready:
     sleep(1);
     LockJoysticks(); failed |= JoystickSetVirtualButton(pad, 6, 0); UnlockJoysticks();
     LOG("Start second up");
+    if (!GetKeyboardFocus()) LOG("ERROR SDL window unfocused at end of input");
     sleep(2); // Guest keeps pumping to detect repeated/incorrect release callbacks.
     LockJoysticks();
     JoystickClose(pad);
     failed |= JoystickDetachVirtual(index);
+    UnlockJoysticks();
+    if (@RECONNECT@) {
+        sleep(1);
+        LockJoysticks();
+        index = JoystickAttachVirtual(1, 6, 15, 0);
+        if (index < 0) failed = 1;
+        UnlockJoysticks();
+        sleep(1);
+        LockJoysticks();
+        if (index >= 0) failed |= JoystickDetachVirtual(index);
+        UnlockJoysticks();
+    }
     if (failed) LOG("ERROR SDL rejected an input or detach");
     else LOG("sequence complete (injection only)");
-    UnlockJoysticks();
     return NULL;
 }
 __attribute__((constructor)) static void begin(void) {
@@ -288,6 +303,8 @@ static unsigned seen, profiles, pressed;
 static int bad;
 static unsigned right_y, lt, rt, shoulder, shoulder_pressed, pauses, trigger_phase;
 static unsigned connects, disconnects;
+static int supports_pressed;
+extern Class NSClassFromString(NSString *);
 extern NSString *GCControllerDidConnectNotification;
 extern NSString *GCControllerDidDisconnectNotification;
 @interface SmokeControllerObserver : NSObject
@@ -311,7 +328,10 @@ static void install(GCController *controller, GCExtendedGamepad *profile) {
         seen |= down ? 1 : 2;
         printf("GUEST A value=%f pressed=%d cookie=%x\n", value, down, cookie);
     }];
-    [[profile buttonA] setPressedChangedHandler:^(id b, float value, BOOL down) {
+    supports_pressed = [[profile buttonA] respondsToSelector:@selector(setPressedChangedHandler:)];
+    if (supports_pressed != ([[[UIDevice currentDevice] systemVersion] floatValue] >= 8.0f)) bad = 1;
+    printf("GUEST pressedChangedHandler available=%d\n", supports_pressed);
+    if (supports_pressed) [[profile buttonA] setPressedChangedHandler:^(id b, float value, BOOL down) {
         if (cookie != 0x1234 || value != [(GCControllerButtonInput *)b value]) bad = 1;
         pressed |= down ? 1 : 2;
     }];
@@ -360,7 +380,7 @@ static void install(GCController *controller, GCExtendedGamepad *profile) {
         ++shoulder;
         printf("GUEST RightShoulder value=%f pauses=%u cookie=%x\n", value, pauses, cookie);
     }];
-    [[profile rightShoulder] setPressedChangedHandler:^(id b, float value, BOOL down) {
+    if (supports_pressed) [[profile rightShoulder] setPressedChangedHandler:^(id b, float value, BOOL down) {
         if (cookie != 0x1234 || ![NSThread isMainThread] ||
             value != [(GCControllerButtonInput *)b value] || !!down != (value > 0.5f)) bad = 1;
         ++shoulder_pressed;
@@ -398,10 +418,13 @@ int main(void) {
     puts("GUEST Objective-C block copy/retain/release PASS");
     // P2G checks this public version gate before requesting native controllers.
     float version = [[[UIDevice currentDevice] systemVersion] floatValue];
-    if (version != 7.0f) {
-        printf("GUEST FAIL: UIDevice version gate expected=7.0 actual=%f\n", version); return 1;
+    printf("GUEST runtime=%.1f\n", version);
+    if (version < 7.0f) {
+        if (NSClassFromString([NSString stringWithUTF8String:"GCController"]) || [GCController controllers]) {
+            puts("GUEST FAIL: GameController below iOS 7"); return 1;
+        }
+        puts("GUEST PASS: GameController unavailable"); return 0;
     }
-    puts("GUEST version gate PASS: UIDevice.systemVersion.floatValue=7.0 before GameController");
     // Do not query GCController until a connect notification arrives. This
     // catches bridges that wait for enumeration before sending notifications.
     id observer = [SmokeControllerObserver new];
@@ -432,6 +455,10 @@ int main(void) {
             install(controller, profile);
             puts("GUEST enumerated: handlers installed");
         }
+        if (connects == 2 && [all count]) {
+            if ([all count] != 1 || [all objectAtIndex:0] == controller || [controller isAttached]) bad = 1;
+            continue;
+        }
         if (controller && [all count] != 0) {
             // Observe whole snapshots as well as individual callbacks. Each phase
             // holds the OTHER trigger unchanged, proving independent normalization.
@@ -446,11 +473,13 @@ int main(void) {
             }
         }
         if (controller && [all count] == 0) {
-            if (![controller isAttached] && seen == 63 && pressed == 3 && profiles >= 16 && right_y == 3 && lt == 3 && rt == 2 &&
-                trigger_phase == 5 && shoulder == 2 && shoulder_pressed == 2 && pauses == 2 &&
-                connects == 1 && disconnects == 1 && !bad) {
+            if (disconnects == 1) continue;
+            if (![controller isAttached] && seen == 63 && pressed == (supports_pressed ? 3 : 0) && profiles >= 16 && right_y == 3 && lt == 3 && rt == 2 &&
+                trigger_phase == 5 && shoulder == 2 && shoulder_pressed == (supports_pressed ? 2 : 0) && pauses == 2 &&
+                connects == 2 && disconnects == 2 && !bad) {
                 printf("GUEST coverage rightY=%u LT=%u RT=%u mixed=%u shoulder=%u pressed=%u pauses=%u\n",
                        right_y, lt, rt, trigger_phase, shoulder, shoulder_pressed, pauses);
+                puts("GUEST reconnect PASS: 2 connects, 2 disconnects");
                 puts("GUEST PASS: enumeration values copied-block callbacks removal"); return 0;
             }
             printf("GUEST FAIL: seen=%u pressed=%u profiles=%u bad=%d attached=%d\n",
@@ -464,7 +493,7 @@ int main(void) {
 '''
 
 
-def build_guest(directory, binary):
+def build_guest(directory, binary, identifier):
     # Reuse stub generation/startup only; never modify base TestApp.
     spec = importlib.util.spec_from_file_location("macos_fixture_builder", ROOT / "dev-scripts/macos-integration-tests.py")
     builder = importlib.util.module_from_spec(spec)
@@ -476,7 +505,7 @@ def build_guest(directory, binary):
     app = directory / "ControllerSmoke.app"
     app.mkdir()
     (app / "Info.plist").write_bytes(plistlib.dumps({
-        "CFBundleIdentifier": "org.pomehle.controller-smoke",
+        "CFBundleIdentifier": identifier,
         "CFBundleExecutable": "ControllerSmoke", "CFBundleName": "ControllerSmoke",
         "CFBundleVersion": "1", "CFBundlePackageType": "APPL",
     }))
@@ -503,6 +532,9 @@ def main():
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--app", type=Path)
     mode.add_argument("--native-fixture", action="store_true", help="build and assert an ARM guest using public GameController APIs")
+    parser.add_argument("--isolated-options", action="store_true", help="omit per-app defaults for an isolated comparison")
+    parser.add_argument("--fixture-id", default="org.pomehle.controller-smoke")
+    parser.add_argument("--fixture-os", choices=["6.1", "7.0", "8.0"], default="7.0")
     parser.add_argument("--delay", type=float, default=8)
     parser.add_argument("--timeout", type=float, default=55)
     parser.add_argument("--log", type=Path, default=ROOT / "target/controller-smoke-test.log")
@@ -537,7 +569,8 @@ def main():
     if any(option == "--headless" or option.startswith("--dump") for option in options):
         parser.error("controller tests require the real window/event loop")
     if args.native_fixture:
-        options = [*options, "--system-version=7.0"]
+        options = [*options, "--system-version=" + args.fixture_os]
+    legacy = args.native_fixture and args.fixture_os == "6.1"
     expectations = [re.compile(pattern, re.M) for pattern in args.expect]
     args.log.parent.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(prefix="controller-smoke-") as directory:
@@ -560,10 +593,11 @@ def main():
         if FUNCTIONS.keys() - symbols.keys():
             parser.error("snapshot is missing required SDL symbols")
         if args.native_fixture:
-            app = build_guest(Path(directory), snapshot)
+            app = build_guest(Path(directory), snapshot, args.fixture_id)
             expectations = [
-                re.compile(r"^GUEST version gate PASS: UIDevice.systemVersion.floatValue=7.0 before GameController$", re.M),
-                re.compile(r"^GUEST PASS: enumeration values copied-block callbacks removal$", re.M),
+                re.compile(r"^GUEST runtime=" + re.escape(args.fixture_os) + "$", re.M),
+                re.compile(r"^GUEST PASS: GameController unavailable$" if legacy else
+                           r"^GUEST PASS: enumeration values copied-block callbacks removal$", re.M),
             ]
         ready = args.ready_file.resolve() if args.ready_file else Path(directory) / "ready"
         handlers = Path(directory) / "handlers"
@@ -574,7 +608,10 @@ def main():
         for name, signature in FUNCTIONS.items():
             declarations.append("static " + signature.replace("(*)", "(*" + name + ")") + ";")
             assignments.append(f"{name} = ({signature})(slide + 0x{symbols[name]:x});")
-        source.write_text(SOURCE.replace("@FUNCTIONS@", "\n".join(declarations))
+        # Short holds still span many guest polls and avoid keeping a GUI
+        # fixture in the foreground for half a minute on each boundary run.
+        driver = SOURCE.replace("sleep(1);", "usleep(160000);") if args.native_fixture else SOURCE
+        source.write_text(driver.replace("@RECONNECT@", str(int(args.native_fixture))).replace("@FUNCTIONS@", "\n".join(declarations))
                           .replace("@ASSIGN@", "\n".join(assignments))
                           .replace("@DELAY@", str(int(args.delay * 1000000)))
                           .replace("@GATE_POLLS@", str(int(max(1, args.timeout - 45) * 20)) if args.ready_file else "600")
@@ -584,11 +621,22 @@ def main():
         environment = os.environ.copy()
         # SDL_DYNAMIC_API would route host input to a different SDL instance.
         environment.pop("SDL_DYNAMIC_API", None)
-        environment["DYLD_INSERT_LIBRARIES"] = str(dylib)
+        if not legacy:
+            environment["DYLD_INSERT_LIBRARIES"] = str(dylib)
+        # Each run gets independent defaults, user preferences and saves.
+        work = Path(directory) / "runtime"
+        work.mkdir()
+        for resource in ("PomeHLE_default_options.txt", "PomeHLE_dylibs", "res"):
+            if args.isolated_options and resource == "PomeHLE_default_options.txt":
+                (work / resource).touch()
+            else:
+                (work / resource).symlink_to(ROOT / resource)
         with args.log.open("w") as log:
             log.write(f"binary={binary}\nhost={host.parent}\nsha256={digest}\napp={app}\noptions={options!r}\n")
+            if args.native_fixture:
+                log.write("guest_sha256=" + hashlib.sha256((app / "ControllerSmoke").read_bytes()).hexdigest() + "\n")
             log.flush()
-            process = subprocess.Popen([str(snapshot), str(app), *options], cwd=ROOT,
+            process = subprocess.Popen([str(snapshot), str(app), *options], cwd=work,
                                        env=environment, stdout=log, stderr=subprocess.STDOUT,
                                        start_new_session=True)
             timed_out = False
@@ -618,7 +666,7 @@ def main():
                 return 130
         output = args.log.read_text(errors="replace")
         print("Log: " + str(args.log.resolve()))
-        complete = "[controller-smoke] sequence complete (injection only)" in output
+        complete = legacy or "[controller-smoke] sequence complete (injection only)" in output
         if not complete or "[controller-smoke] ERROR" in output or (not timed_out and process.returncode):
             print(f"FAIL: incomplete injection or emulator failure (exit={process.returncode}, timeout={timed_out}); inspect log")
             return 1
@@ -633,7 +681,7 @@ def main():
         if not all(pattern.search(guest) for pattern in expectations):
             print("FAIL: required guest evidence missing")
             return 1
-        print("PASS: native guest values, copied-block callbacks, enumeration and removal" if args.native_fixture
+        print("PASS: pre-iOS 7 class unavailable" if legacy else "PASS: native guest values, copied-block callbacks, enumeration and removal" if args.native_fixture
               else "PASS: injection completed and supplied evidence matched (review expectation quality)")
         return 0
 

@@ -1,0 +1,119 @@
+warning: PomeHLE_version@0.3.0: Cargo.toml version (v0.3.0) is not a prefix of `git describe` version (v1.4.0-21-gca1a279a)!
+warning: unreachable statement
+    --> src/arm64_session.rs:6924:9
+     |
+6923 |         return;
+     |         ------ any code following this expression is unreachable
+6924 |         println!("trace timer: {:?}", session.last_timer_fire());
+     |         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ unreachable statement
+     |
+     = note: `#[warn(unreachable_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: variable does not need to be mutable
+    --> src/arm64_session.rs:8637:13
+     |
+8637 |         let mut probe = |session: &mut Arm64Session, label: &str, tile: (u64, u64)| {
+     |             ----^^^^^
+     |             |
+     |             help: remove this `mut`
+     |
+     = note: `#[warn(unused_mut)]` (part of `#[warn(unused)]`) on by default
+
+warning: value assigned to `projectile_list` is never read
+    --> src/arm64_session.rs:8955:35
+     |
+8955 |         let mut projectile_list = read_u64(&session.mem, map + 88).unwrap_or(0);
+     |                                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ this value is reassigned later and never used
+...
+9006 |             projectile_list = read_u64(&session.mem, map + 88).unwrap_or(0);
+     |             --------------------------------------------------------------- `projectile_list` is overwritten here before the previous value is read
+     |
+     = note: `#[warn(unused_assignments)]` (part of `#[warn(unused)]`) on by default
+
+warning: `PomeHLE` (lib test) generated 3 warnings (run `cargo fix --lib -p PomeHLE --tests` to apply 1 suggestion)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.07s
+     Running unittests src/lib.rs (target/debug/deps/PomeHLE-c0b0ce2013f1931f)
+
+running 1 test
+PomeHLE::arm64_session: ARM64 guest: using thin image (52096 bytes)
+PomeHLE::arm64_session: [NSBundle] +bundleWithPath: "tests/arm64_framework_app/build/FrameworkTestApp.app/Frameworks/Tiny.framework" -> bundle object 0x600001090 path="/Users/wesley/Documents/PomeHLE/tests/arm64_framework_app/build/FrameworkTestApp.app/Frameworks/Tiny.framework"
+PomeHLE::arm64_session: [NSBundle] -isLoaded path="/Users/wesley/Documents/PomeHLE/tests/arm64_framework_app/build/FrameworkTestApp.app/Frameworks/Tiny.framework" receiver=0x600001090 -> NO
+PomeHLE::arm64_session: [NSBundle] -principalClass path="/Users/wesley/Documents/PomeHLE/tests/arm64_framework_app/build/FrameworkTestApp.app/Frameworks/Tiny.framework" -> ""@0x0
+PomeHLE::arm64_session: [arm64-image] framework /Users/wesley/Documents/PomeHLE/tests/arm64_framework_app/build/FrameworkTestApp.app/Frameworks/Tiny.framework: using thin image (49968 bytes)
+PomeHLE::arm64_session: [arm64-image] mapped framework path=/Users/wesley/Documents/PomeHLE/tests/arm64_framework_app/build/FrameworkTestApp.app/Frameworks/Tiny.framework executable=/Users/wesley/Documents/PomeHLE/tests/arm64_framework_app/build/FrameworkTestApp.app/Frameworks/Tiny.framework/Tiny load_address=0x200000000 slide=0x200000000 segments=3
+PomeHLE::arm64_session: [arm64-image] bound framework path=/Users/wesley/Documents/PomeHLE/tests/arm64_framework_app/build/FrameworkTestApp.app/Frameworks/Tiny.framework classes=1 bound=5 direct=5 unresolved=0 first_missing=None
+PomeHLE::arm64_session: [arm64-image] running +[TinyAnswer load] imp=0x200004014 for /Users/wesley/Documents/PomeHLE/tests/arm64_framework_app/build/FrameworkTestApp.app/Frameworks/Tiny.framework
+PomeHLE::arm64_session: [arm64-image] running module initializer #1 at 0x200004000 for /Users/wesley/Documents/PomeHLE/tests/arm64_framework_app/build/FrameworkTestApp.app/Frameworks/Tiny.framework
+PomeHLE::arm64_session: [arm64-image] loaded framework path=/Users/wesley/Documents/PomeHLE/tests/arm64_framework_app/build/FrameworkTestApp.app/Frameworks/Tiny.framework load_address=0x200000000 slide=0x200000000 rebased=21 objc_classes=1 bound=5 direct=5 first_missing=None +load=1 module_initializers=1 principal="TinyAnswer"@0x200008140
+PomeHLE::arm64_session: [NSBundle] -isLoaded path="/Users/wesley/Documents/PomeHLE/tests/arm64_framework_app/build/FrameworkTestApp.app/Frameworks/Tiny.framework" receiver=0x600001090 -> YES
+PomeHLE::arm64_session: [NSBundle] -principalClass path="/Users/wesley/Documents/PomeHLE/tests/arm64_framework_app/build/FrameworkTestApp.app/Frameworks/Tiny.framework" -> "TinyAnswer"@0x200008140
+PomeHLE::arm64_session: [NSBundle] -load path="/Users/wesley/Documents/PomeHLE/tests/arm64_framework_app/build/FrameworkTestApp.app/Frameworks/Tiny.framework" -> YES (already loaded, skipped mapping/initializers, load_calls=2)
+PomeHLE::arm64_session: [NSBundle] +bundleWithPath: "tests/arm64_framework_app/build/FrameworkTestApp.app/Frameworks/Missing.framework" failed: No such file or directory (os error 2)
+PomeHLE::arm64_session: [NSBundle] +bundleWithPath: "tests/arm64_framework_app/build/FrameworkTestApp.app/Frameworks/Bad.framework" -> bundle object 0x6000011a0 path="/Users/wesley/Documents/PomeHLE/tests/arm64_framework_app/build/FrameworkTestApp.app/Frameworks/Bad.framework"
+PomeHLE::arm64_session: [arm64-image] framework /Users/wesley/Documents/PomeHLE/tests/arm64_framework_app/build/FrameworkTestApp.app/Frameworks/Bad.framework: using thin image (24 bytes)
+PomeHLE::arm64_session: [arm64-image] framework load failed path=/Users/wesley/Documents/PomeHLE/tests/arm64_framework_app/build/FrameworkTestApp.app/Frameworks/Bad.framework: Could not parse ARM64 Mach-O file
+PomeHLE::arm64_session: [arm64-image] failed image record kind=framework path=/Users/wesley/Documents/PomeHLE/tests/arm64_framework_app/build/FrameworkTestApp.app/Frameworks/Bad.framework mapped=false load_address=0x0 slide=0x0 objc_classes=0 bound=0 direct=0 first_missing=None module_initializers=0 error=Could not parse ARM64 Mach-O file
+PomeHLE::arm64_session: [NSBundle] -load path="/Users/wesley/Documents/PomeHLE/tests/arm64_framework_app/build/FrameworkTestApp.app/Frameworks/Bad.framework" -> NO (Could not parse ARM64 Mach-O file)
+PomeHLE::arm64_session: [NSBundle] -isLoaded path="/Users/wesley/Documents/PomeHLE/tests/arm64_framework_app/build/FrameworkTestApp.app/Frameworks/Bad.framework" receiver=0x6000011a0 -> NO
+PomeHLE::arm64_session: [NSBundle] -principalClass path="/Users/wesley/Documents/PomeHLE/tests/arm64_framework_app/build/FrameworkTestApp.app/Frameworks/Bad.framework" -> ""@0x0
+image records: [
+    GuestImageRecord {
+        path: "tests/arm64_framework_app/build/FrameworkTestApp.app/FrameworkTestApp",
+        executable_path: "tests/arm64_framework_app/build/FrameworkTestApp.app/FrameworkTestApp",
+        kind: "main",
+        mapped: true,
+        load_address: 4294967296,
+        slide: 0,
+        objc_classes: 1,
+        class_names: [],
+        bound_symbols: 13,
+        direct_bindings: 9,
+        first_missing_symbol: None,
+        module_initializers: 0,
+        load_methods: 0,
+        load_calls: 1,
+        error: None,
+    },
+    GuestImageRecord {
+        path: "/Users/wesley/Documents/PomeHLE/tests/arm64_framework_app/build/FrameworkTestApp.app/Frameworks/Tiny.framework",
+        executable_path: "/Users/wesley/Documents/PomeHLE/tests/arm64_framework_app/build/FrameworkTestApp.app/Frameworks/Tiny.framework/Tiny",
+        kind: "framework",
+        mapped: true,
+        load_address: 8589934592,
+        slide: 8589934592,
+        objc_classes: 1,
+        class_names: [
+            "TinyAnswer",
+        ],
+        bound_symbols: 5,
+        direct_bindings: 5,
+        first_missing_symbol: None,
+        module_initializers: 1,
+        load_methods: 1,
+        load_calls: 2,
+        error: None,
+    },
+    GuestImageRecord {
+        path: "/Users/wesley/Documents/PomeHLE/tests/arm64_framework_app/build/FrameworkTestApp.app/Frameworks/Bad.framework",
+        executable_path: "",
+        kind: "framework",
+        mapped: false,
+        load_address: 0,
+        slide: 0,
+        objc_classes: 0,
+        class_names: [],
+        bound_symbols: 0,
+        direct_bindings: 0,
+        first_missing_symbol: None,
+        module_initializers: 0,
+        load_methods: 0,
+        load_calls: 0,
+        error: Some(
+            "Could not parse ARM64 Mach-O file",
+        ),
+    },
+]
+test arm64_session::tests::arm64_embedded_framework_loads_tiny_framework ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 434 filtered out; finished in 0.31s
+

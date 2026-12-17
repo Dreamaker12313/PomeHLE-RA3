@@ -411,6 +411,13 @@ pub const CLASSES: ClassExports = objc_classes! {
 
 - (id)hitTest:(CGPoint)point
     withEvent:(id)event { // UIEvent* (possibly nil)
+    // Respect the same visibility/interaction gate as UIView.
+    let hidden: bool = msg![env; this isHidden];
+    let alpha: CGFloat = msg![env; this alpha];
+    let interactible: bool = msg![env; this isUserInteractionEnabled];
+    if !crate::frameworks::uikit::ui_view::allows_hit_test(hidden, alpha, interactible) {
+        return nil;
+    }
     // Hide subviews from hit testing so event goes straight to this control
     if msg![env; this pointInside:point withEvent:event] {
         this

@@ -1,0 +1,476 @@
+warning: PomeHLE_version@0.3.0: Cargo.toml version (v0.3.0) is not a prefix of `git describe` version (v1.4.0-21-gca1a279a)!
+warning: unreachable statement
+    --> src/arm64_session.rs:7052:9
+     |
+7051 |         return;
+     |         ------ any code following this expression is unreachable
+7052 |         println!("trace timer: {:?}", session.last_timer_fire());
+     |         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ unreachable statement
+     |
+     = note: `#[warn(unreachable_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: variable does not need to be mutable
+    --> src/arm64_session.rs:8765:13
+     |
+8765 |         let mut probe = |session: &mut Arm64Session, label: &str, tile: (u64, u64)| {
+     |             ----^^^^^
+     |             |
+     |             help: remove this `mut`
+     |
+     = note: `#[warn(unused_mut)]` (part of `#[warn(unused)]`) on by default
+
+warning: value assigned to `projectile_list` is never read
+    --> src/arm64_session.rs:9083:35
+     |
+9083 |         let mut projectile_list = read_u64(&session.mem, map + 88).unwrap_or(0);
+     |                                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ this value is reassigned later and never used
+...
+9134 |             projectile_list = read_u64(&session.mem, map + 88).unwrap_or(0);
+     |             --------------------------------------------------------------- `projectile_list` is overwritten here before the previous value is read
+     |
+     = note: `#[warn(unused_assignments)]` (part of `#[warn(unused)]`) on by default
+
+warning: `PomeHLE` (lib test) generated 3 warnings (run `cargo fix --lib -p PomeHLE --tests` to apply 1 suggestion)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.34s
+     Running unittests src/lib.rs (target/debug/deps/PomeHLE-c0b0ce2013f1931f)
+
+running 436 tests
+test arm64_session::game_tests::arm64_fieldrunners_build_scan_probe ... ignored, requires POMEHLE_ARM64_APP_BUNDLE and a macOS build
+test arm64_session::game_tests::arm64_fieldrunners_click_probe ... ignored, requires POMEHLE_ARM64_APP_BUNDLE pointing at Fieldrunners.app
+test arm64_session::game_tests::arm64_fieldrunners_countdown_probe ... ignored, requires POMEHLE_ARM64_APP_BUNDLE and a macOS build
+test arm64_session::game_tests::arm64_fieldrunners_drop_probe ... ignored, requires POMEHLE_ARM64_APP_BUNDLE and a macOS build
+test arm64_session::game_tests::arm64_fieldrunners_strict_cold_start_reaches_map_selection ... ignored, requires POMEHLE_ARM64_APP_BUNDLE and a macOS build
+test arm64_session::game_tests::arm64_fieldrunners_strict_interaction_reaches_game_hud ... ignored, requires POMEHLE_ARM64_APP_BUNDLE and a macOS build
+test arm64_session::game_tests::arm64_fieldrunners_strict_start_draws_visible_map ... ignored, requires POMEHLE_ARM64_APP_BUNDLE and a macOS build
+test arm64_session::game_tests::arm64_fieldrunners_strict_tower_placement ... ignored, requires POMEHLE_ARM64_APP_BUNDLE and a macOS build
+test arm64_session::game_tests::arm64_fieldrunners_strict_tower_rejection ... ignored, requires POMEHLE_ARM64_APP_BUNDLE and a macOS build
+test arm64_session::game_tests::arm64_fieldrunners_text_probe ... ignored, requires POMEHLE_ARM64_APP_BUNDLE and a macOS build
+test arm64_session::game_tests::arm64_fieldrunners_title_probe ... ignored, requires POMEHLE_ARM64_APP_BUNDLE and a macOS build
+test arm64_session::game_tests::arm64_fieldrunners_tower_drag_probe ... ignored, requires POMEHLE_ARM64_APP_BUNDLE and a macOS build
+test arm64_session::game_tests::arm64_fieldrunners_tower_watch_probe ... ignored, requires POMEHLE_ARM64_APP_BUNDLE and a macOS build
+test arm64_session::game_tests::arm64_fieldrunners_wave_probe ... ignored, requires POMEHLE_ARM64_APP_BUNDLE and a macOS build
+test arm64_session::game_tests::arm64_fieldrunners_xml_trace_probe ... ignored, requires POMEHLE_ARM64_APP_BUNDLE and a macOS build
+test arm64_session::game_tests::real_arm64_game_reports_first_blocker ... ignored, requires POMEHLE_ARM64_GAME pointing at a thin arm64 executable
+test arch::tests::pointer_widths_are_not_host_widths ... ok
+test android_jni::tests::resolves_through_the_function_table ... ok
+test android_jni::tests::rejects_null_env_and_null_table ... ok
+test android_jni::tests::indexing_the_env_struct_is_not_indexing_the_table ... ok
+test arm64_session::tests::minimal_arm64_ios11_app_launches_and_handles_touch ... ignored, requires tests/arm64_app/build/TestApp.app/TestApp (run tests/arm64_app/build.sh)
+test abi::variadic_tests::wide_argument_crosses_saved_register_and_stack ... ok
+test abi::variadic_tests::register_save_area_survives_nested_calls ... ok
+test abi::variadic_tests::seventeen_byte_constructor_arguments_cross_into_the_stack_in_order ... ok
+test audio::metadata_tests::caf_metadata_handles_truncated_and_unbounded_chunks ... ok
+test audio::metadata_tests::aiff_big_endian_samples_decode_to_little_endian_pcm ... ok
+test audio::metadata_tests::caf_markers_survive_decoding_without_byte_swapping ... ok
+test audio::metadata_tests::aac_decodes_packet_table_valid_frames_and_rejects_corruption ... ok
+test audio::sound_test::tests::half_volume_does_not_wrap_negative_full_scale ... ok
+test audio::sound_test::tests::original_and_non_effect_audio_are_unchanged ... ok
+test audio::metadata_tests::synthetic_tone_aac_produces_nonzero_stereo_pcm ... ok
+test audio::sound_test::tests::ramps_zero_both_edges_without_changing_middle_length_or_sign ... ok
+test audio::sound_trace::tests::metadata_is_bounded_and_handles_empty_data ... ok
+test audio::sound_trace::tests::bounded_history_keeps_recent_events_and_follow_up_expires ... ok
+test audio::sound_trace::tests::pcm_history_is_bounded_by_time_and_bytes ... ok
+test audio::metadata_tests::mp3_packets_parse_with_id3_and_decode_frame_by_frame ... ok
+test bundle::display_support_tests::large_phone_sizes_are_parsed_without_confusing_tablets ... ok
+test bundle::display_support_tests::explicit_tall_phone_declarations_are_orientation_independent ... ok
+test bundle::display_support_tests::startup_orientation_uses_legacy_declaration_when_modern_array_is_empty ... ok
+test bundle::test_parse_strings_value ... ok
+test audio::metadata_tests::large_id3_tag_does_not_hide_mp3_audio ... ok
+test cpu::arm64::tests::stack_pointer_round_trips_beyond_four_gib ... ok
+test cpu::arm64::tests::unmapped_code_faults_instead_of_reading_low_memory ... ok
+test arm64_session::tests::arm64_text_rasteriser_writes_one_byte_per_pixel ... ok
+test arm64_session::tests::arm64_text_rasteriser_honours_flipped_ctm ... ok
+test arm64_session::tests::arm64_text_rasteriser_clips_without_squashing ... ok
+test device_profiles::large_phone_tests::auto_keeps_efficient_profile_for_equivalent_sixteen_nine_shapes ... ok
+test device_profiles::large_phone_tests::older_games_use_two_x_compatibility_canvas_on_plus ... ok
+test device_profiles::large_phone_tests::six_and_plus_resolve_native_points_and_pixel_multipliers ... ok
+test device_profiles::tests::android_hosts_pick_their_own_family_and_retina ... ok
+test device_profiles::tests::auto_matches_phone_and_tablet_shapes_without_stretching ... ok
+test device_profiles::tests::apply_preserves_non_display_options ... ok
+test device_profiles::tests::family_overrides_and_headless_have_deterministic_fallbacks ... ok
+test device_profiles::tests::manual_choice_controls_identity_retina_and_geometry ... ok
+test device_profiles::tests::old_phone_apps_keep_compatible_size_and_pinned_identity ... ok
+test dyld64::tests::chained_fixups_are_rejected_clearly ... ok
+test dyld64::tests::real_arm64_sample_binds_and_reports_first_calls ... ignored, requires POMEHLE_ARM64_SAMPLE pointing at a thin arm64 Mach-O
+test dyld64::tests::bind_offset_outside_segment_is_rejected ... ok
+test dyld64::tests::unknown_symbol_is_bound_but_reported ... ok
+test dyld::dylib_list::tests::no_duplicate_constants ... ok
+test dyld::dylib_list::tests::no_duplicate_classes ... ok
+test dyld::dylib_list::tests::no_duplicate_functions ... ok
+test dyld::symbol_visibility_tests::bundled_cxx_runtime_is_used_only_when_complete ... ok
+test dyld::symbol_visibility_tests::complete_cxx_runtime_wins_over_host_guard_in_nonlazy_linking ... ok
+test dyld::symbol_visibility_tests::guest_typeinfo_vtables_resolve_at_base_and_address_point ... ok
+test dyld::symbol_visibility_tests::private_names_cannot_capture_nonlazy_or_external_relocations ... ok
+test dyld::symbol_visibility_tests::self_local_names_remain_visible_only_to_their_owner ... ok
+test environment::dylib_sorting_tests::alias_dependency_edge_uses_loaded_bin ... ok
+test environment::dylib_sorting_tests::test_complex_dependency_graph ... ok
+test environment::dylib_sorting_tests::test_cycle ... ok
+test environment::dylib_sorting_tests::test_diamond_dependencies ... ok
+test environment::dylib_sorting_tests::test_linear_dependencies ... ok
+test environment::dylib_sorting_tests::test_no_dependencies ... ok
+test environment::dylib_sorting_tests::test_self_dependency ... ok
+test environment::dylib_sorting_tests::test_single_bin ... ok
+test environment::dylib_sorting_tests::test_with_external_dependencies ... ok
+test environment::dylib_sorting_tests::test_with_isolated_nodes ... ok
+test frameworks::audio_toolbox::audio_converter::tests::signed_24_bit_little_endian_and_unsigned_endpoints ... ok
+test frameworks::audio_toolbox::audio_converter::tests::stereo_downmix_and_identical_format_copy ... ok
+test frameworks::audio_toolbox::audio_file::format_list_tests::channel_layout_tags ... ok
+test frameworks::audio_toolbox::audio_file::format_list_tests::format_list_item_matches_the_ios_layout ... ok
+test frameworks::audio_toolbox::audio_file::output_file_tests::caf_output_roundtrips_pcm ... ok
+test frameworks::audio_toolbox::audio_file::output_file_tests::converted_wave_keeps_its_container ... ok
+test frameworks::audio_toolbox::audio_file::output_file_tests::wave_output_roundtrips_pcm ... ok
+test frameworks::audio_toolbox::audio_queue::float_pcm_conversion_handles_clipping_and_nan ... ok
+test frameworks::audio_toolbox::audio_queue::mono_pcm32_decodes_to_mono16 ... ok
+test frameworks::audio_toolbox::audio_queue::planar_stereo_is_not_misidentified_as_interleaved ... ok
+test frameworks::audio_toolbox::audio_queue::signed_pcm32_conversion_preserves_sample_sign ... ok
+test frameworks::audio_toolbox::audio_queue::timeline_tests::audio_device_sample_rate_property_is_a_guest_float64 ... ok
+test frameworks::audio_toolbox::audio_queue::timeline_tests::converts_decoded_sample_rate_to_queue_sample_rate ... ok
+test frameworks::audio_toolbox::audio_queue::timeline_tests::reports_real_buffer_progress_and_natural_exhaustion ... ok
+test frameworks::audio_toolbox::audio_unit::mixer_frame_count_tracks_playback_rate_and_caps ... ok
+test frameworks::audio_toolbox::audio_unit::planar_float_audio_interleaves_channels ... ok
+test frameworks::audio_toolbox::audio_unit::planar_int32_audio_interleaves_channels ... ok
+test frameworks::core_animation::ca_eagl_layer::tests::test_quarter_turns ... ok
+test frameworks::core_animation::ca_layer::opacity_is_clamped_to_the_core_animation_range ... ok
+test frameworks::core_animation::ca_media_timing_function::tests::test_ease_in_ease_out_solve_for_input ... ok
+test frameworks::core_animation::ca_media_timing_function::tests::test_linear_solve_for_input ... ok
+test frameworks::core_animation::ca_transform3d::tests::affine_round_trips ... ok
+test frameworks::core_animation::ca_transform3d::tests::identity_is_identity ... ok
+test frameworks::core_animation::ca_transform3d::tests::invert_round_trips ... ok
+test frameworks::core_animation::ca_transform3d::tests::singular_invert_returns_input ... ok
+test frameworks::core_animation::ca_transform3d::tests::translate_method_matches_apple_semantics ... ok
+test frameworks::core_animation::ca_transform3d::tests::translate_then_scale_is_consistent ... ok
+test frameworks::core_animation::scale2x::tests::test_scale2x ... ok
+test frameworks::core_foundation::cf_binary_heap::tests::remove_minimum_value_removes_first_value ... ok
+test frameworks::core_foundation::cf_url::tests::test_percent_escapes ... ok
+test frameworks::core_foundation::cf_uuid::tests::aggregate_returns_write_sixteen_bytes_and_preserve_canaries ... ok
+test frameworks::core_foundation::cf_uuid::tests::bytes_have_the_real_layout_and_preserve_all_register_bits ... ok
+test frameworks::core_foundation::cf_uuid::tests::parser_handles_limits_and_partial_input_without_out_of_bounds_reads ... ok
+test frameworks::core_foundation::cf_uuid::tests::parser_matches_recorded_native_cf_cases ... ok
+test frameworks::core_graphics::cg_affine_transform::tests::make_rotation_snaps_exact_quarter_turns ... ok
+test frameworks::core_graphics::cg_bitmap_context::image_draw_writes_skipped_rgb_byte_in_bitmap_order ... ok
+test cpu::arm64::tests::executes_above_four_gib_and_keeps_64_bit_registers ... ok
+test frameworks::core_graphics::cg_bitmap_context::test_bitmap_image_alpha_metadata ... ok
+test cpu::arm64::tests::svc_halts_with_hle_index_and_preserves_arguments ... ok
+test frameworks::core_graphics::cg_bitmap_context::test_iter_transformed_pixels ... ok
+test frameworks::core_graphics::cg_bitmap_context::test_rect_clip_limits_drawing ... ok
+test frameworks::core_graphics::cg_path::tests::test_distance_to_segment ... ok
+test frameworks::core_graphics::cg_path::tests::test_rounded_rect ... ok
+test frameworks::core_graphics::path_geometry::tests::curves_are_tessellated ... ok
+test frameworks::core_graphics::path_geometry::tests::stroke_caps_and_miter_limit ... ok
+test frameworks::core_graphics::path_geometry::tests::subpaths_and_even_odd_holes ... ok
+test frameworks::core_graphics::path_geometry::tests::triangle_is_not_its_bounding_box ... ok
+test dyld::symbol_visibility_tests::lazy_stub_uses_external_symbol_and_preserves_thumb_bit ... ok
+test frameworks::core_image::pipeline::tests::color_controls_desaturates ... ok
+test dyld64::tests::lazy_bind_points_stub_at_hle_trampoline ... ok
+test frameworks::core_image::pipeline::tests::gaussian_spreads_impulse_and_expands_extent ... ok
+test frameworks::core_image::pipeline::tests::invert_preserves_alpha_and_is_not_passthrough ... ok
+test frameworks::core_image::pipeline::tests::image_round_trip_and_crop_orientation ... ok
+test frameworks::foundation::_nib_archive_decoder::test_decode_geometry ... ok
+test frameworks::foundation::ns_calendar::tests::test_civil_days ... ok
+test frameworks::foundation::ns_bundle::strings::tests::malformed_tables_return_failure ... ok
+test frameworks::foundation::ns_bundle::strings::tests::parses_empty_escaped_unicode_and_comments ... ok
+test frameworks::foundation::ns_keyed_unarchiver::keyed_string_decode_tests::decodes_mutable_string_from_ns_string_field ... ok
+test frameworks::foundation::ns_keyed_unarchiver::keyed_string_decode_tests::prefers_ns_bytes_when_both_string_fields_exist ... ok
+test frameworks::foundation::ns_keyed_unarchiver::keyed_string_decode_tests::rejects_missing_or_wrongly_typed_string_fields ... ok
+test frameworks::foundation::ns_date_formatter::tests::parses_numeric_dates_and_rejects_invalid_values ... ok
+test frameworks::foundation::ns_data::tests::base64_line_length_options ... ok
+test frameworks::foundation::ns_keyed_unarchiver::keyed_string_decode_tests::uses_ns_string_when_ns_bytes_has_the_wrong_type ... ok
+test frameworks::foundation::ns_regular_expression::tests::ascii_range_matches_byte_range ... ok
+test frameworks::foundation::ns_regular_expression::tests::non_ascii_does_not_panic ... ok
+test frameworks::foundation::ns_regular_expression::tests::out_of_bounds_returns_none ... ok
+test frameworks::foundation::ns_regular_expression::tests::surrogate_pair_counted_as_two_units ... ok
+test frameworks::foundation::ns_scanner::hex_tests::scans_prefix_and_saturates_like_foundation ... ok
+test frameworks::foundation::ns_number_formatter::tests::decimal_style_groups_and_trims ... ok
+test frameworks::foundation::ns_scanner::scan_up_to_requires_progress ... ok
+test frameworks::foundation::ns_string::decimal_tests::parse_float_prefix_handles_version_strings_and_exponents ... ok
+test frameworks::foundation::ns_string::decimal_tests::decimal_prefix_value_matches_long_long_value ... ok
+test frameworks::foundation::ns_string::forced_ordering_tests::forced_ordering_preserves_equal_and_orders_case_ties ... ok
+test frameworks::foundation::ns_string::forced_ordering_tests::numeric_ties_use_leading_zero_count_and_keep_earliest_tie_break ... ok
+test frameworks::foundation::ns_string::ns_string_tests::linerange_tests ... ok
+test frameworks::foundation::ns_string::path_algorithms::tests::test_split_last_path_component ... ok
+test frameworks::foundation::ns_string::path_algorithms::tests::test_split_path_components ... ok
+test frameworks::foundation::ns_string::path_algorithms::tests::test_split_path_extension ... ok
+test frameworks::foundation::ns_string::percent_escape_tests::escapes_url_illegal_characters_and_utf8_bytes ... ok
+test frameworks::foundation::ns_string::path_algorithms::tests::test_string_by_appending_path_component ... ok
+test frameworks::foundation::ns_url::resolve::tests::resolves_paths_queries_and_fragments_independently ... ok
+test frameworks::foundation::ns_url::tests::test_split_url ... ok
+test frameworks::foundation::ns_string::percent_escape_tests::honors_requested_encoding_and_rejects_unrepresentable_input ... ok
+test frameworks::foundation::url_loading::tests::disabled_access_returns_the_documented_url_error ... ok
+test frameworks::foundation::ns_scanner::scan_decimal_prefix_matches_foundation ... ok
+test frameworks::foundation::url_loading::tests::non_success_http_status_is_a_response_not_a_transport_error ... ok
+test frameworks::foundation::url_loading::tests::rejects_non_http_schemes_before_opening_a_connection ... ok
+test frameworks::foundation::url_loading::tests::executes_http_get_and_preserves_response_body ... ok
+test frameworks::game_controller::tests::xbox_snapshot_uses_apple_axis_directions_and_independent_triggers ... ok
+test frameworks::game_controller::tests::opposite_dpad_buttons_cancel_and_release_is_neutral ... ok
+test frameworks::foundation::url_loading::tests::asynchronous_requests_return_worker_results ... ok
+test frameworks::game_kit::rooms::tests::automatic_mode_picks_the_same_room_everywhere ... ok
+test frameworks::game_kit::rooms::tests::discovery_requires_unambiguous_compatible_available_room ... ok
+test frameworks::game_kit::rooms::tests::selected_room_identity_cannot_be_silently_replaced ... ok
+test frameworks::gl_kit::tests::glk_matrix4_invert_handles_identity_and_translation ... ok
+test frameworks::gl_kit::tests::glk_matrix4_invert_reports_singular_matrices ... ok
+test frameworks::game_kit::local_network::tests::specs_and_aliases_are_bounded_and_deterministic ... ok
+test frameworks::game_kit::route::tests::route_is_not_peer_availability ... ok
+test frameworks::media_player::movie_decoder::tests::odd_width_padding_is_removed_row_by_row ... ok
+test frameworks::media_player::movie_decoder::tests::other_frame_sizes_are_unchanged ... ok
+test frameworks::media_player::movie_decoder::tests::test_boxes ... ok
+test frameworks::media_player::movie_decoder::tests::test_decode_movie ... ignored
+test frameworks::media_player::movie_decoder::tests::test_presentation_times ... ok
+test frameworks::media_toolbox::cmtime_tests::cm_time_guest_argument_round_trip ... ok
+test frameworks::media_toolbox::cmtime_tests::cm_time_seconds_and_flags ... ok
+test frameworks::metal::sampler_tests::descriptor_defaults_match_metal ... ok
+test frameworks::metal::sampler_tests::sampler_state_keeps_descriptor_snapshot_and_device ... ok
+test frameworks::libxml2::document_mirror_tests::new_document_root_and_child_refresh_public_links ... ok
+test frameworks::opengles::gles_guest::pvrtc_subimage_matching_tests::accepts_only_a_full_update_of_the_tracked_pvrtc_level ... ok
+test frameworks::opengles::gles_guest::reversed_attrib_location_tests::reverses_driver_order_into_locations_below_the_count ... ok
+test frameworks::opengles::gles_guest::shader_extension_hoisting_tests::does_not_misfire_on_extension_identifiers ... ok
+test frameworks::opengles::gles_guest::shader_extension_hoisting_tests::hoists_late_extension_before_code ... ok
+test frameworks::opengles::gles_guest::shader_extension_hoisting_tests::keeps_version_first_and_normalizes_whitespace ... ok
+test frameworks::opengles::gles_guest::shader_extension_hoisting_tests::leaves_sources_without_extensions_untouched ... ok
+test frameworks::opengles::gles_guest::shader_preprocessor_normalization_tests::does_not_touch_comments_in_body_code ... ok
+test frameworks::opengles::gles_guest::shader_preprocessor_normalization_tests::inserts_space_before_block_comment_on_directive ... ok
+test frameworks::opengles::gles_guest::shader_preprocessor_normalization_tests::inserts_space_before_comment_on_endif ... ok
+test frameworks::opengles::gles_guest::shader_preprocessor_normalization_tests::inserts_space_before_comment_on_if ... ok
+test frameworks::opengles::gles_guest::shader_preprocessor_normalization_tests::leaves_already_spaced_directives_unchanged ... ok
+test frameworks::opengles::gles_guest::shader_preprocessor_normalization_tests::normalizes_asphalt8_multiline_and_numeric_shader_tokens ... ok
+test frameworks::opengles::gles_guest::shader_preprocessor_normalization_tests::normalizes_directive_spanning_concatenated_source_strings ... ok
+test frameworks::libxml2::document_mirror_tests::parsed_document_private_identity_siblings_and_cleanup ... ok
+test frameworks::opengles::gles_guest::shader_preprocessor_normalization_tests::strips_stray_carriage_returns ... ok
+test frameworks::opengles::gles_guest::uniform_array_reconciliation_tests::fragment_varying_link_errors_are_parsed_for_angle_and_mesa ... ok
+test frameworks::opengles::gles_guest::uniform_array_reconciliation_tests::parses_array_sizes_and_rewrites_both_stages_to_max ... ok
+test frameworks::opengles::gles_guest::uniform_array_reconciliation_tests::non_array_uniforms_and_commented_ones_are_ignored ... ok
+test frameworks::opengles::gles_guest::uniform_array_reconciliation_tests::macro_sized_and_unsized_arrays_are_resolved ... ok
+test frameworks::opengles::gles_guest::uniform_array_reconciliation_tests::struct_definitions_are_parsed_and_merged ... ok
+test frameworks::opengles::gles_guest::uniform_array_reconciliation_tests::struct_spans_cover_braces_for_replacement ... ok
+test frameworks::opengles::gles_guest::uniform_array_reconciliation_tests::unrelated_link_errors_do_not_trigger_varying_repair ... ok
+test frameworks::opengles::gles_guest::varying_declaration_parsing_tests::commented_out_varyings_are_ignored ... ok
+test frameworks::opengles::gles_guest::varying_declaration_parsing_tests::multiple_declarations_per_line_and_mid_line ... ok
+test frameworks::opengles::gles_guest::varying_declaration_parsing_tests::parses_precision_and_declarator_lists ... ok
+test frameworks::opengles::gles_guest::varying_declaration_parsing_tests::fragment_only_varyings_detected_as_missing ... ok
+test frameworks::opengles::p2g_wide::tests::depth_texture_matches_color_without_expanding_shadow_or_image_textures ... ok
+test frameworks::opengles::p2g_wide::tests::ui_keeps_size_and_world_gains_sides ... ok
+test frameworks::opengles::software_vao::tests::client_state_tracks_the_right_array ... ok
+test frameworks::opengles::p2g_wide::tests::perspective_gains_horizontal_fov_without_losing_vertical_content ... ok
+test frameworks::opengles::p2g_wide::tests::glare_filter_preserves_hud_and_full_screen_fades ... ok
+test frameworks::opengles::software_vao::tests::rebinding_a_vao_restores_its_arrays ... ok
+test frameworks::opengles::software_vao::tests::states_are_independent_per_vao ... ok
+test frameworks::uikit::ui_bezier_path::tests::dashes_continue_across_segments_and_restart_at_subpaths ... ok
+test frameworks::uikit::ui_geometry::tests::edge_insets_return_in_guest_memory ... ok
+test frameworks::uikit::ui_gesture_recognizer::long_press_tests::defaults_and_motion_threshold ... ok
+test frameworks::uikit::ui_screen::tests::native_screen_bounds_are_in_pixels ... ok
+test frameworks::uikit::ui_image::tests::high_res_names_keep_extension_and_directory ... ok
+test frameworks::uikit::ui_screen::tests::trait_size_classes_follow_device_and_orientation ... ok
+test frameworks::uikit::ui_touch::tests::other_apps_keep_normal_outside_touch_coordinates ... ok
+test frameworks::uikit::ui_touch::tests::p2g_drag_stays_captured_in_letterbox_and_expanded_margins ... ok
+test frameworks::uikit::ui_touch::tests::p2g_drag_uses_selected_screen_bounds ... ok
+test frameworks::uikit::ui_view::ui_window::autorotation_version_boundary_tests::ios_6x_vs_70_autorotation_boundary ... ok
+test fs::bundle::sound_library_repair_tests::repair_preserves_prefix_and_suffix_and_requires_expected_bytes ... ok
+test fs::bundle::sound_library_repair_tests::unrelated_or_differently_sized_libraries_are_unchanged ... ok
+test gles64::tests::color_array_enable_controls_color_source ... ok
+test fs::resource_name_tests::aliases_share_one_resource_identity ... ok
+test gles64::tests::column_major_translation_moves_origin ... ok
+test gles64::tests::frustum_projects_unit_quad_into_viewport ... ok
+test gles::gles1_on_gl2::matrix_palette_tests::identity_multiply_is_noop ... ok
+test gles::gles1_on_gl2::matrix_palette_tests::identity_transform_is_noop ... ok
+test gles64::tests::resize_switches_drawable_to_landscape ... ok
+test gles::gles1_on_gl2::matrix_palette_tests::multiply_then_transform_equals_sequential_transforms ... ok
+test gles::gles1_on_gl2::matrix_palette_tests::translation_transform_matches_gl_convention ... ok
+test gles::gles1_on_gl2::matrix_palette_tests::weighted_blend_of_two_matrices ... ok
+test gles::gles2_glsl::tests::emulates_shadow_sampler_when_the_host_lacks_the_extension ... ok
+test gles::gles2_glsl::tests::emulates_shadow_samplers_in_vertex_shaders_too ... ok
+test gles::gles2_glsl::tests::hoists_extension_directives ... ok
+test gles::gles2_glsl::tests::keeps_declarations_after_precision_statements ... ok
+test gles::gles2_glsl::tests::patches_shadow_sampler_extension_by_shader_stage ... ok
+test gles::gles2_glsl::tests::preserves_ifdef_and_defined_gl_es_in_desktop_conditionals ... ok
+test gles::gles2_glsl::tests::preserves_non_qualifier_identifiers ... ok
+test gles::gles2_glsl::tests::rewrites_gl_es_macros_in_desktop_conditionals ... ok
+test gles::gles2_glsl::tests::rewrites_version_directive ... ok
+test gles::gles2_glsl::tests::strips_inline_qualifiers ... ok
+test gles::gles2_glsl::tests::strips_precision_lines ... ok
+test gles::gles2_glsl::tests::strips_texture_lod_ext_extension_and_replaces_calls ... ok
+test gles::gles2_glsl::tests::translates_es_100_to_120_for_desktop ... ok
+test gles::gles2_glsl::tests::translates_es_100_to_330_core ... ok
+test gles::gles2_native::tests::does_not_inject_texture_3d_extension_when_unsupported ... ok
+test gles::gles2_native::tests::does_not_duplicate_existing_texture_3d_extension ... ok
+test gles::gles2_native::tests::does_not_inject_when_not_requested ... ok
+test gles::gles2_native::tests::emits_precision_after_leading_conditional_extension_block ... ok
+test gles::gles2_native::tests::hoists_extension_directives_before_body_code ... ok
+test gles::gles2_native::tests::hoists_extension_past_conditional_precision ... ok
+test gles::gles2_native::tests::ignores_float_precision_inside_comments ... ok
+test gles::gles2_native::tests::injects_default_float_precision_when_missing ... ok
+test gles::gles2_native::tests::injects_texture_3d_extension_when_supported ... ok
+test gles::gles2_native::tests::inlines_verified_shadow_uniform_initializers ... ok
+test gles::gles2_native::tests::keeps_conditional_precision_in_its_branch ... ok
+test gles::gles2_native::tests::keeps_existing_float_precision ... ok
+test gles::gles2_native::tests::lifts_guest_body_extension_above_precision ... ok
+test gles::gles2_native::tests::patches_shadow_sampler_extension_by_shader_stage ... ok
+test gles::gles2_native::tests::preserves_complete_directives_before_conditional_declarations ... ok
+test gles::gles2_native::tests::strip_glsl_comments_keeps_line_numbers ... ok
+test gles::gles_generic::tests::fixed_function_point_state_is_safe_when_backend_does_not_support_it ... ok
+test gles::gles_generic::tests::diagnostic_profile_identifies_guest_gles_version ... ok
+test gles::util::paletted_tests::data_without_a_full_palette_is_rejected ... ok
+test gles::gles_generic::tests::guest_call_guard_tracks_nested_calls_and_restores_state ... ok
+test gles::util::paletted_tests::missing_indices_of_a_1x1_texture_are_zero ... ok
+test gles::util::pvrtc_payload_size_tests::computes_full_size_for_pvrtc_formats ... ok
+test gles::util::pvrtc_payload_size_tests::enforces_pvrtc_minimum_block_dimensions ... ok
+test gles::util::pvrtc_payload_size_tests::rejects_non_pvrtc_formats_and_negative_dimensions ... ok
+test image::tests::decoded_source_alpha_presence_is_preserved ... ok
+test ios_version::tests::both_missing_or_invalid_fall_back_to_global_default ... ok
+test fs::bundle::unpack_tests::unpacks_bundle_files_only_and_replaces_old_bundle ... ok
+test ios_version::tests::credible_upper_bound_and_min_os_conflicts ... ok
+test ios_version::tests::dt_platform_version_takes_priority_over_dt_sdk_name ... ok
+test ios_version::tests::explicit_override_takes_precedence_and_validates_min_os ... ok
+test ios_version::tests::ios_11_2_profile_selected_for_sdk_11_2 ... ok
+test ios_version::tests::ios_6x_vs_70_branch_boundary ... ok
+test ios_version::tests::libcxx_availability_boundary_at_ios_5_0 ... ok
+test ios_version::tests::major_only_minimum_os_version_is_enforced ... ok
+test ios_version::tests::missing_or_invalid_platform_version_falls_back_to_dt_sdk_name ... ok
+test ios_version::tests::parsed_sdk_version_is_not_truncated_by_lower_global_default ... ok
+test ios_version::tests::unimplemented_sdk_version_records_explicit_fallback ... ok
+test ios_version::tests::ios_9_profile_selected_for_sdk_9_0 ... ok
+test lan::discovery::tests::datagrams_validate_lengths_versions_utf8_and_fields ... ok
+test lan::cli::tests::console_requires_permission_and_manual_join_needs_valid_address ... ok
+test lan::discovery::tests::goodbye_removes_only_known_endpoint_and_table_is_bounded ... ok
+test lan::discovery::tests::table_deduplicates_updates_multiple_interfaces_and_expires ... ok
+test lan::tests::manual_address_is_numeric_explicit_and_independent_of_discovery ... ok
+test libc::crypto::tests::aes_128_known_answer ... ok
+test libc::crypto::tests::cbc_pkcs7_round_trip ... ok
+test libc::crypto::tests::rc4_known_answer_and_round_trip ... ok
+test libc::ctype::tests::inlined_case_conversion_matches_function_calls ... ok
+test libc::cxxabi::dynamic_cast_tests::private_base_does_not_downcast ... ok
+test libc::cxxabi::dynamic_cast_tests::ambiguous_public_sibling_targets_fail ... ok
+test libc::cxxabi::dynamic_cast_tests::public_base_downcasts_to_derived ... ok
+test libc::cxxabi::dynamic_cast_tests::public_sibling_base_crosscasts ... ok
+test libc::errno::error_buffer_tests::zero_and_short_buffers_preserve_boundaries_and_darwin_error_priority ... ok
+test libc::errno::thread_storage_tests::exiting_threads_release_errno_storage_without_changing_other_threads ... ok
+test libc::errno::error_buffer_tests::known_and_unknown_messages_share_the_existing_darwin_text_table ... ok
+test libc::fnmatch::fnmatch_tests::fnmatch_inner_tests ... ok
+test libc::mach::mach_port::tests::namespace_is_environment_local_and_names_are_not_reused ... ok
+test libc::posix_io::modern_combat_archive_retry_is_limited_to_expected_paths ... ok
+test libc::posix_io::nova3_archive_retry_requires_the_matching_bundle ... ok
+test libc::stdio::printf::decimal_sign_tests::minimum_integer_and_left_justification_preserve_sign ... ok
+test arm64_session::tests::arm64_cpp_guard_acquire_release_abort_match_guest_abi ... ok
+test libc::semaphore::name_tests::names_are_byte_strings_with_darwin_length_bounds ... ok
+test libc::stdio::printf::decimal_sign_tests::shop_resistances_include_sign_with_space_width_and_zero ... ok
+test libc::stdio::printf::decimal_sign_tests::sign_precedes_zero_padding_and_precision_counts_digits ... ok
+test libc::string::boundary_tests::bounded_end_copy_stops_at_the_limit_and_preserves_destination_canaries ... ok
+test libc::string::boundary_tests::bounded_reads_stop_at_the_end_of_guest_address_space ... ok
+test libc::string::boundary_tests::bounded_binary_search_preserves_end_of_address_space_and_zero_limits ... ok
+test libc::string::boundary_tests::fallible_allocation_rejects_rounding_overflow_without_poisoning_heap ... ok
+test libc::string::boundary_tests::zero_limits_do_not_access_string_or_destination ... ok
+test libc::string::shuffle::tests::injected_stream_drives_swaps_without_changing_the_multiset ... ok
+test libc::string::shuffle::tests::rejection_sampling_handles_non_powers_of_two_and_maximum_limit ... ok
+test libc::string::shuffle::tests::short_strings_need_no_entropy_and_source_failures_are_not_success ... ok
+test libc::string::version::tests::arbitrarily_long_numbers_and_non_utf8_bytes ... ok
+test libc::string::version::tests::leading_zero_order_and_non_digit_transitions ... ok
+test libc::string::boundary_tests::fortified_failures_do_not_modify_destination_or_adjacent_canaries ... ok
+test libc::sys::mman::tests::anonymous_fixed_remap_requires_existing_mapping_for_every_page ... ok
+test libc::sys::socket::socket_alias_tests::aliases_share_socket_state_and_survive_original_close ... ok
+test libc::string::version::tests::matches_pinned_gnu_reference_fixtures ... ok
+test libc::sysctl::tests::hw_byteorder_is_little_endian ... ok
+test libc::sysctl::tests::hw_machine_arch_is_arm ... ok
+test libc::sysctl::tests::if_link_record_matches_darwin_if_msghdr_layout ... ok
+test libc::sysctl::tests::kern_boottime_is_registered ... ok
+test libc::time::test_calendar_date_to_timestamp ... ok
+test libc::time::test_calendar_date_to_timestamp_known_dates ... ok
+test libc::time::test_timestamp_to_calendar_date ... ok
+test licenses::test_external_files_license_text ... ok
+test mach_o64::tests::arm32_image_is_rejected_by_the_arm64_loader ... ok
+test libc::unistd::tests::access_accepts_every_combination_of_permission_bits ... ok
+test mach_o64::tests::entry_outside_mapped_segments_is_rejected ... ok
+test mach_o64::tests::real_arm64_sample_maps_and_reports_metadata ... ignored, requires POMEHLE_ARM64_SAMPLE pointing at a thin arm64 Mach-O
+test mach_o::segment_tests::arm64_selection_rejects_arm64e_and_wrong_width ... ok
+test mach_o::segment_tests::arm64_selection_is_separate_from_the_arm32_default ... ok
+test mach_o::segment_tests::fat_ranks_supported_slices_instead_of_file_order ... ok
+test mach_o::segment_tests::fat_falls_back_past_bad_contents_and_truncated_ranges ... ok
+test mach_o::segment_tests::invalid_fat_directories_never_select_nested_or_overflowing_slices ... ok
+test mach_o::segment_tests::legacy_gnu_ctor_dtor_wrapper_filter_is_conservative ... ok
+test mach_o::segment_tests::loader_rejects_truncated_segment_before_mapping ... ok
+test mach_o::segment_tests::segment_bounds_and_virtual_tail ... ok
+test mach_o::segment_tests::symbol_table_preserves_local_and_external_thumb_names ... ok
+test mach_o::segment_tests::thin_arch_detection_uses_magic_not_host_width ... ok
+test mach_o::segment_tests::unsupported_subtypes_and_capabilities_are_rejected ... ok
+test mem64::tests::addresses_above_four_gib_are_not_truncated ... ok
+test mem64::tests::null_guard_and_overlap_are_rejected ... ok
+test mem64::tests::unaligned_segment_mapping_keeps_exact_bytes ... ok
+test mem::allocation_tests::aligned_allocations_preserve_heap_and_vm_zeroing_policies ... ok
+test frameworks::core_graphics::cg_bitmap_context::test_axis_aligned_coverage_matches_iter_transformed_pixels ... ok
+test mem::allocation_tests::aligned_pointers_support_resize_and_free_without_hidden_headers ... ok
+test mem::allocation_tests::failed_resize_keeps_the_old_allocation_and_contents ... ok
+test mem::allocation_tests::fallible_heap_growth_preserves_existing_allocations ... ok
+test mem::allocation_tests::fallible_heap_initialization_can_fail_and_recover ... ok
+test arm64_session::tests::arm64_embedded_framework_loads_tiny_framework ... ok
+test mem::allocation_tests::fallible_page_allocation_checks_rounding_and_clears_reused_pages ... ok
+test mem::allocator::aligned_allocation_tests::alignment_padding_remains_available_and_merges_on_free ... ok
+test mem::allocation_tests::geometry_dash_large_freed_buffer_survives_until_reuse ... ok
+test mem::allocator::aligned_allocation_tests::freeing_between_two_free_chunks_restores_the_full_heap ... ok
+test mem::allocator::aligned_allocation_tests::high_alignment_and_rounding_failure_do_not_wrap_or_consume_space ... ok
+test mem::allocation_tests::gl_host_pointer_conversion_rejects_outside_memory ... ok
+test mem::allocator::aligned_allocation_tests::small_aligned_allocations_preserve_padding_without_using_a_page_each ... ok
+test mem::allocator::chunk_tests::contains ... ok
+test mem::allocator::chunk_tests::merge ... ok
+test mem::allocator::chunk_tests::difference ... ok
+test mem::allocator::chunk_tests::trisect ... ok
+test network_trace::tests::errors_are_interpreted_by_actual_return_convention ... ok
+test network_trace::tests::filters_network_apis_without_audio_and_controller_noise ... ok
+test mem::allocator::chunk_tests::merge_non_adjacent - should panic ... ok
+test mem::allocator::aligned_allocation_tests::interleaved_aligned_allocations_never_overlap_and_release_all_padding ... ok
+test cpu::tests::test_unimplemented_asimd_fallback ... ok
+test objc64::tests::arm64_strings_table_reads_binary_plist ... ok
+test objc64::tests::arm64_strings_table_reads_text_format ... ok
+test objc64::tests::arm64_strings_table_rejects_garbage ... ok
+test objc64::tests::alloc_init_release_dispatch_through_superclass_chain ... ok
+test image::tests::pvrtc_parallel_decode_matches_single_thread ... ok
+test objc64::tests::foundation_string_format_components_and_dictionary ... ok
+test objc64::tests::arm64_format_string_honours_width_flags_and_precision ... ok
+test objc64::tests::foundation_gap_selectors_report_real_values ... ok
+test objc64::tests::image_without_objc_classlist_loads_zero_classes ... ok
+test objc64::tests::mutable_array_inherits_native_array_enumeration ... ok
+test objc64::tests::copy_object_keeps_the_value_alive ... ok
+test objc64::tests::ns_mutable_string_append_string_mutates_receiver ... ok
+test objc64::tests::nil_receiver_returns_zero_and_is_recorded ... ok
+test objc64::tests::mutating_array_and_number_accessors_are_installed ... ok
+test objc64::tests::parses_64_bit_class_and_metaclass_methods ... ok
+test objc::type_encoding::tests::counts_arguments ... ok
+test objc::classes::class_list_dedup_tests::distinct_descriptors_sharing_a_name_are_not_deduplicated ... ok
+test objc::type_encoding::tests::extracts_types ... ok
+test objc::classes::class_list_dedup_tests::exact_duplicate_class_descriptors_are_registered_once ... ok
+test options::controller_mapping_tests::gamekit_room_modes_are_explicit_and_mutually_exclusive ... ok
+test options::controller_mapping_tests::gta_gestures_are_opt_in_and_camera_modes_are_exclusive ... ok
+test options::controller_mapping_tests::extended_buttons_and_camera_region_parse ... ok
+test options::controller_mapping_tests::network_trace_is_opt_in_and_independent_from_network_access ... ok
+test options::device_geometry_options_tests::mapping_reference_requires_positive_integer_pair ... ok
+test options::controller_mapping_tests::local_gamekit_is_explicit_and_never_enables_network_permission ... ok
+test options::device_geometry_options_tests::profile_selection_does_not_resolve_runtime_geometry ... ok
+test options::system_version_tests::accepts_one_to_three_u16_components ... ok
+test options::system_version_tests::rejects_invalid_versions_without_changing_previous_value ... ok
+test options::system_version_tests::resolves_effective_version_without_faking_conflicts ... ok
+test performance::tests::frame_percentiles_and_resets_are_deterministic ... ok
+test performance::tests::modes_change_only_the_two_comparison_variables ... ok
+test transport::tests::rejects_invalid_configuration_without_starting_network ... ok
+test objc64::tests::realize_class_layout_slides_subclass_ivars_past_guest_superclass ... ok
+test transport::tests::caller_queue_is_bounded_and_unreliable_is_never_faked ... ok
+test mach_o64::tests::minimal_arm64_image_loads_and_runs_above_four_gib ... ok
+test transport::wire::tests::rejects_bad_headers_before_allocating_payload ... ok
+test transport::wire::tests::roster_validates_size_ids_and_ports ... ok
+test window::controller_input_tests::axes_have_bounded_endpoints_and_rescaled_deadzone ... ok
+test window::controller_input_tests::camera_swipe_caps_time_and_reseeds_without_backwards_move ... ok
+test window::controller_input_tests::camera_swipe_seeds_moves_continuously_and_releases ... ok
+test window::controller_input_tests::focus_loss_neutralizes_input_without_disconnect ... ok
+test window::controller_input_tests::resume_keeps_controller_releases_before_new_input ... ok
+test window::controller_input_tests::trigger_hysteresis_releases_without_repeated_edges ... ok
+test window::selected_screen_geometry_tests::expanded_scene_preserves_original_button_touch_positions ... ok
+test window::selected_screen_geometry_tests::selected_portrait_size_drives_rotation_and_scale ... ok
+test window::selected_screen_geometry_tests::legacy_mapping_and_physical_input_reach_same_tall_screen_points ... ok
+test window::selected_screen_geometry_tests::tall_viewport_uses_selected_aspect_instead_of_legacy_aspect ... ok
+test window::test_compute_viewport ... ok
+test window::test_snap_to_screen_edge ... ok
+test objc64::tests::super_lookup_starts_at_the_given_superclass ... ok
+test transport::wire::tests::fragmented_and_coalesced_binary_frames_preserve_boundaries ... ok
+test mach_o::segment_tests::legacy_string_copy_constructor_returns_this_after_running_original ... ok
+test arm64_session::tests::arm64_cpp_basic_string_abi_matches_guest_layout ... ok
+test frameworks::core_graphics::cg_bitmap_context::test_gamma_lookup_tables_match_direct_calculation ... ok
+test stack::tests::startup_vectors_have_separate_terminators ... ok
+test bundle::display_support_tests::launcher_icon_uses_store_artwork_or_largest_valid_bundle_icon ... ok
+
+test result: ok. 416 passed; 0 failed; 20 ignored; 0 measured; 0 filtered out; finished in 0.53s
+

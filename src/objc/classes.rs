@@ -390,6 +390,13 @@ impl ClassHostObject {
                     template.instance_methods
                 })
                 .iter()
+                .filter(|(selector, _)| {
+                    crate::frameworks::game_controller::method_available(
+                        objc.runtime_os,
+                        template.name,
+                        selector,
+                    )
+                })
                 .map(|&(name, host_imp)| {
                     // The selector should already have been registered by
                     // [ObjC::register_host_selectors], so we can panic
@@ -563,7 +570,7 @@ impl ObjC {
         if let Some(class) = self.get_class(name, /* is_metaclass: */ false, mem) {
             return Some(class);
         }
-        if Self::find_template(name).is_some() {
+        if self.find_template(name).is_some() {
             return Some(self.link_class(name, /* is_metaclass: */ false, mem));
         }
         None
@@ -583,7 +590,10 @@ impl ObjC {
         })
     }
 
-    fn find_template(name: &str) -> Option<&'static ClassTemplate> {
+    fn find_template(&self, name: &str) -> Option<&'static ClassTemplate> {
+        if !crate::frameworks::game_controller::class_available(self.runtime_os, name) {
+            return None;
+        }
         crate::dyld::search_host_dylibs(|dylib| dylib.class_exports, name)
             .map(|&(_name, ref template)| template)
     }
@@ -617,16 +627,21 @@ impl ObjC {
             return class;
         };
 
+        // Unavailable weak-linked framework classes resolve to Nil, not a
+        // placeholder.
+        if !crate::frameworks::game_controller::class_available(self.runtime_os, name) {
+            return nil;
+        }
         let class_host_object: Box<dyn AnyHostObject>;
         let metaclass_host_object: Box<dyn AnyHostObject>;
-        if let Some(template) = Self::find_template(name) {
+        if let Some(template) = self.find_template(name) {
             // We have a template (host implementation) for this class, use it.
 
             if let Some(superclass_name) = template.superclass {
                 // Make sure we actually have a template for the superclass
                 // before we try to link it, else we might get an unimplemented
                 // class back and have weird problems down the line
-                assert!(Self::find_template(superclass_name).is_some());
+                assert!(self.find_template(superclass_name).is_some());
             }
 
             class_host_object = Box::new(ClassHostObject::from_template(
@@ -2185,7 +2200,7 @@ pub fn objc_begin_catch(env: &mut crate::Environment, name: ConstPtr<u8>) -> Cla
         return class;
     }
 
-    if ObjC::find_template(&name_str).is_some() {
+    if env.objc.find_template(&name_str).is_some() {
         return env.objc.link_class(&name_str, false, &mut env.mem);
     }
 
@@ -2271,7 +2286,7 @@ pub fn objc_end_catch(env: &mut crate::Environment, name: ConstPtr<u8>) -> Class
         return class;
     }
 
-    if ObjC::find_template(&name_str).is_some() {
+    if env.objc.find_template(&name_str).is_some() {
         return env.objc.link_class(&name_str, false, &mut env.mem);
     }
 

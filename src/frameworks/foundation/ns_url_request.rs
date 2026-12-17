@@ -8,7 +8,7 @@
 use super::{ns_string, NSTimeInterval, NSUInteger};
 use crate::frameworks::foundation::ns_string::to_rust_string;
 use crate::objc::{
-    autorelease, id, nil, objc_classes, release, ClassExports, HostObject, NSZonePtr,
+    autorelease, id, nil, objc_classes, release, retain, ClassExports, HostObject, NSZonePtr,
 };
 use crate::{msg, msg_class};
 
@@ -34,6 +34,8 @@ struct NSURLRequestHostObject {
     http_method: id,
     /// `NSData*`
     http_body: id,
+    /// `NSInputStream*`
+    http_body_stream: id,
     // Header fields
     /// `NSDictionary*`
     http_header_fields: id,
@@ -61,6 +63,7 @@ pub const CLASSES: ClassExports = objc_classes! {
         should_use_pipelining: false,
         http_method: ns_string::get_static_str(env, "GET"),
         http_body: nil,
+        http_body_stream: nil,
         http_header_fields,
     });
     env.objc.alloc_object(this, host_object, &mut env.mem)
@@ -150,7 +153,7 @@ pub const CLASSES: ClassExports = objc_classes! {
     env.objc.borrow::<NSURLRequestHostObject>(this).http_body
 }
 - (id)HTTPBodyStream {
-    nil
+    env.objc.borrow::<NSURLRequestHostObject>(this).http_body_stream
 }
 - (NSTimeInterval)timeoutInterval {
     env.objc.borrow::<NSURLRequestHostObject>(this).timeout_interval
@@ -179,6 +182,7 @@ pub const CLASSES: ClassExports = objc_classes! {
         should_use_pipelining,
         http_method,
         http_body,
+        http_body_stream,
         http_header_fields,
     ) = {
         let host = env.objc.borrow::<NSURLRequestHostObject>(this);
@@ -193,6 +197,7 @@ pub const CLASSES: ClassExports = objc_classes! {
             host.should_use_pipelining,
             host.http_method,
             host.http_body,
+            host.http_body_stream,
             host.http_header_fields,
         )
     };
@@ -204,6 +209,11 @@ pub const CLASSES: ClassExports = objc_classes! {
     };
     let method_copy: id = if http_method != nil { msg![env; http_method copy] } else { nil };
     let body_copy: id = if http_body != nil { msg![env; http_body copy] } else { nil };
+    let body_stream_copy: id = if http_body_stream != nil {
+        retain(env, http_body_stream)
+    } else {
+        nil
+    };
     let headers_copy: id = if http_header_fields != nil {
         msg![env; http_header_fields mutableCopy]
     } else {
@@ -221,6 +231,7 @@ pub const CLASSES: ClassExports = objc_classes! {
         dst.should_use_pipelining = should_use_pipelining;
         let old_method = std::mem::replace(&mut dst.http_method, method_copy);
         dst.http_body = body_copy;
+        dst.http_body_stream = body_stream_copy;
         let old_headers = std::mem::replace(&mut dst.http_header_fields, headers_copy);
         (old_method, old_headers)
     };
@@ -243,6 +254,7 @@ pub const CLASSES: ClassExports = objc_classes! {
         should_use_pipelining,
         http_method,
         http_body,
+        http_body_stream,
         http_header_fields,
     ) = {
         let host = env.objc.borrow::<NSURLRequestHostObject>(this);
@@ -257,6 +269,7 @@ pub const CLASSES: ClassExports = objc_classes! {
             host.should_use_pipelining,
             host.http_method,
             host.http_body,
+            host.http_body_stream,
             host.http_header_fields,
         )
     };
@@ -268,6 +281,11 @@ pub const CLASSES: ClassExports = objc_classes! {
     };
     let method_copy: id = if http_method != nil { msg![env; http_method copy] } else { nil };
     let body_copy: id = if http_body != nil { msg![env; http_body copy] } else { nil };
+    let body_stream_copy: id = if http_body_stream != nil {
+        retain(env, http_body_stream)
+    } else {
+        nil
+    };
     let headers_copy: id = if http_header_fields != nil {
         msg![env; http_header_fields mutableCopy]
     } else {
@@ -285,6 +303,7 @@ pub const CLASSES: ClassExports = objc_classes! {
         dst.should_use_pipelining = should_use_pipelining;
         let old_method = std::mem::replace(&mut dst.http_method, method_copy);
         dst.http_body = body_copy;
+        dst.http_body_stream = body_stream_copy;
         let old_headers = std::mem::replace(&mut dst.http_header_fields, headers_copy);
         (old_method, old_headers)
     };
@@ -369,6 +388,17 @@ pub const CLASSES: ClassExports = objc_classes! {
     let old_http_body = std::mem::replace(&mut host_obj.http_body, http_body_copy);
     release(env, old_http_body);
     // No need to retain http_body as we made a copy
+}
+
+- (())setHTTPBodyStream:(id)http_body_stream { // NSInputStream *
+    let new_stream = if http_body_stream != nil {
+        retain(env, http_body_stream)
+    } else {
+        nil
+    };
+    let host_obj = env.objc.borrow_mut::<NSURLRequestHostObject>(this);
+    let old_stream = std::mem::replace(&mut host_obj.http_body_stream, new_stream);
+    release(env, old_stream);
 }
 
 - (())setURL:(id)url { // NSURL *

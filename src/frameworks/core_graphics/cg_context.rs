@@ -22,7 +22,6 @@ use super::cg_image::CGImageRef;
 use super::cg_path::{self, Path};
 use super::{cg_bitmap_context, cg_color, CGFloat, CGPoint, CGRect, CGSize};
 use crate::dyld::{export_c_func, FunctionExports};
-use crate::font::Font;
 use crate::frameworks::core_foundation::{CFRelease, CFRetain, CFTypeRef};
 use crate::frameworks::uikit;
 use crate::mem::{ConstPtr, GuestUSize};
@@ -575,8 +574,8 @@ fn CGContextSelectFont(
     size: CGFloat,
     _text_encoding: CGTextEncoding,
 ) {
-    // There's no font lookup by name here yet, so pick the closest bundled
-    // font based on the name.
+    // There's no font lookup by name here yet, so pick the closest family
+    // role based on the name and let the host supply the actual font.
     let name = env
         .mem
         .cstr_at_utf8(name)
@@ -600,13 +599,23 @@ fn CGContextSelectFont(
     {
         font
     } else {
-        let font = match (family, bold) {
-            (0, true) => Font::mono_bold(),
-            (0, false) => Font::mono_regular(),
-            (1, true) => Font::serif_bold(),
-            (1, false) => Font::serif_regular(),
-            (_, true) => Font::sans_bold(),
-            (_, false) => Font::sans_regular(),
+        let generic_family = match family {
+            0 => crate::host_fonts::GenericFamily::Mono,
+            1 => crate::host_fonts::GenericFamily::Serif,
+            _ => crate::host_fonts::GenericFamily::Sans,
+        };
+        let style = if bold {
+            crate::host_fonts::FontStyle::BOLD
+        } else {
+            crate::host_fonts::FontStyle::REGULAR
+        };
+        let Some(font) = crate::font_policy::primary_font(env, generic_family, style, None) else {
+            log!(
+                "CGContextSelectFont: the host has no font for family {:?} bold={}",
+                generic_family,
+                bold
+            );
+            return;
         };
         // The cache keeps this reference forever.
         let font = cg_font::from_font(env, font);

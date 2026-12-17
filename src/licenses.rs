@@ -162,9 +162,11 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 const EXTERNAL_FILES_CAVEAT: &str = "
 The following authorship, copyright and license information relates to this
 PomeHLE executable. Please note that different licensing terms apply to source
-files and to the bundled dynamic libraries (in PomeHLE_dylibs/) and fonts (in
-PomeHLE_fonts/). Please consult the respective files/directories for more
-information.
+files and to the bundled dynamic libraries (in PomeHLE_dylibs/). Please consult
+the respective files/directories for more information.
+
+PomeHLE bundles no fonts. Text is drawn with fonts provided by the app itself
+or by the host operating system, under their own terms.
 ";
 
 // When resource files are bundled with PomeHLE in such a way that only
@@ -192,16 +194,6 @@ available under Public Domain.
 const INTERNAL_XML2_DYLIB_DESCRIPTION: &str = "
 This distribution of PomeHLE includes binaries for libxml2, available under
 the following license:
-";
-
-const INTERNAL_LIBERATION_FONTS_DESCRIPTION: &str = "
-This distribution of PomeHLE includes Liberation Sans fonts, available under
-the following license:
-";
-
-const INTERNAL_NOTO_FONTS_DESCRIPTION: &str = "
-This distribution of PomeHLE includes Noto Sans CJK fonts, available under the
-following license:
 ";
 
 fn read_bundled_file(path: &str) -> String {
@@ -303,20 +295,6 @@ fn print(
             out,
             "{}",
             read_bundled_file(&format!("{}/COPYING.libxml2", crate::paths::DYLIBS_DIR))
-        )?;
-        divider(out)?;
-        writeln!(out, "{INTERNAL_LIBERATION_FONTS_DESCRIPTION}")?;
-        writeln!(
-            out,
-            "{}",
-            read_bundled_file(&format!("{}/LICENSE.liberation", crate::paths::FONTS_DIR))
-        )?;
-        divider(out)?;
-        writeln!(out, "{INTERNAL_NOTO_FONTS_DESCRIPTION}")?;
-        writeln!(
-            out,
-            "{}",
-            read_bundled_file(&format!("{}/LICENSE.noto", crate::paths::FONTS_DIR))
         )?;
     }
     Ok(())

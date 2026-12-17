@@ -30,6 +30,11 @@ fn dlopen(env: &mut Environment, path: ConstPtr<u8>, mode: i32) -> MutVoidPtr {
     }
     // TODO: dlopen() support for real dynamic libraries.
     let path_str = env.mem.cstr_at_utf8(path).unwrap();
+    if path_str == crate::frameworks::game_controller::DYLIB.path
+        && !crate::frameworks::game_controller::available(env.options.effective_ios_version.version)
+    {
+        return Ptr::null();
+    }
     if !is_known_library(path_str) {
         log!(
             "Warning: dlopen({:?}, {:#x}) for unknown library, returning NULL",

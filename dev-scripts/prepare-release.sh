@@ -17,10 +17,6 @@ if [[ "$PHASE" = "--prepare-files" ]]; then
     pandoc -s new_release/PomeHLE_dylibs/README.md -o new_release/PomeHLE_dylibs/README.html
     rm new_release/PomeHLE_dylibs/README.md
 
-    cp -r ../PomeHLE_fonts new_release/
-    pandoc -s new_release/PomeHLE_fonts/README.md -o new_release/PomeHLE_fonts/README.html
-    rm new_release/PomeHLE_fonts/README.md
-
     mkdir new_release/PomeHLE_apps/
     cp ../PomeHLE_apps/README.txt new_release/PomeHLE_apps/
 

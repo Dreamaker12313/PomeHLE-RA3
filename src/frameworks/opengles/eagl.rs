@@ -142,7 +142,133 @@ fn effective_eagl_api(
 /// that change it. Host-side code that touches this state on the app's
 /// context (the presenter) always restores what it found, so the mirror stays
 /// valid across presents.
+/// Bidirectional mapping between texture names visible to the guest and the
+/// names the host GLES driver actually allocated.
+///
+/// Real iPhone GPUs (and the GLES-on-GL2 layer) hand out small sequential
+/// texture names, and many guest engines assume that (`glGenTextures` results
+/// are kept in signed ints, used as positive ids or direct-indexed). Some
+/// Android drivers (Huawei Maleoon) start returning names like 0xFFFFFF03
+/// once the low range is exhausted; passing those through makes the guest
+/// consider its own textures invalid, e.g. Dead Rising skips binding its UI
+/// panel texture and draws untextured white quads. Remapping also keeps the
+/// emulator's own host-side textures/framebuffers out of the guest's name
+/// space. The table is shared by EAGLContexts in the same sharegroup, like
+/// real GL texture names.
+#[derive(Default)]
+pub(super) struct TextureNameTable {
+    guest_to_host: HashMap<GLuint, GLuint>,
+    host_to_guest: HashMap<GLuint, GLuint>,
+    next_guest: GLuint,
+}
+impl TextureNameTable {
+    pub(super) fn new() -> Self {
+        Self {
+            guest_to_host: HashMap::new(),
+            host_to_guest: HashMap::new(),
+            next_guest: 1,
+        }
+    }
+    /// Guest name 0 is always "no texture"; unknown names map to `None`.
+    pub(super) fn guest_to_host(&self, guest: GLuint) -> Option<GLuint> {
+        if guest == 0 {
+            return Some(0);
+        }
+        self.guest_to_host.get(&guest).copied()
+    }
+    /// Host names that the guest never generated are not visible to it.
+    pub(super) fn host_to_guest(&self, host: GLuint) -> GLuint {
+        if host == 0 {
+            return 0;
+        }
+        self.host_to_guest.get(&host).copied().unwrap_or(0)
+    }
+    pub(super) fn insert(&mut self, guest: GLuint, host: GLuint) {
+        if guest == 0 || host == 0 {
+            return;
+        }
+        if let Some(old_host) = self.guest_to_host.insert(guest, host) {
+            self.host_to_guest.remove(&old_host);
+        }
+        if let Some(old_guest) = self.host_to_guest.insert(host, guest) {
+            self.guest_to_host.remove(&old_guest);
+        }
+    }
+    pub(super) fn remove_guest(&mut self, guest: GLuint) -> Option<GLuint> {
+        let host = self.guest_to_host.remove(&guest)?;
+        self.host_to_guest.remove(&host);
+        Some(host)
+    }
+    pub(super) fn allocate_guest(&mut self) -> GLuint {
+        loop {
+            let guest = self.next_guest;
+            self.next_guest = self.next_guest.wrapping_add(1).max(1);
+            if guest != 0 && !self.guest_to_host.contains_key(&guest) {
+                return guest;
+            }
+        }
+    }
+}
+
+#[cfg(test)]
+mod texture_name_table_tests {
+    use super::TextureNameTable;
+
+    #[test]
+    fn guest_names_stay_small_when_host_names_have_the_high_bit_set() {
+        let mut table = TextureNameTable::new();
+        // Huawei Maleoon returns 0xFFFFFF03-style names once its low range is
+        // exhausted; the guest must still only ever see 1, 2, 3, ...
+        for (expected_guest, host) in [(1, 0xFFFF_FF03), (2, 0xFFFF_FF04), (3, 0xFFFF_FF05)] {
+            let guest = table.allocate_guest();
+            assert_eq!(guest, expected_guest);
+            table.insert(guest, host);
+            assert_eq!(table.guest_to_host(guest), Some(host));
+            assert_eq!(table.host_to_guest(host), guest);
+        }
+    }
+
+    #[test]
+    fn zero_and_unknown_names_do_not_leak_host_objects() {
+        let mut table = TextureNameTable::new();
+        // 0 is always "no texture".
+        assert_eq!(table.guest_to_host(0), Some(0));
+        assert_eq!(table.host_to_guest(0), 0);
+        // Names the guest never generated are not visible to it, even if they
+        // match a host-side texture such as the presenter's.
+        assert_eq!(table.guest_to_host(42), None);
+        assert_eq!(table.host_to_guest(42), 0);
+        // Deleting a guest name removes both directions, so a later host
+        // query for that driver name can no longer resurrect it.
+        let guest = table.allocate_guest();
+        table.insert(guest, 0xFFFF_FF03);
+        assert_eq!(table.remove_guest(guest), Some(0xFFFF_FF03));
+        assert_eq!(table.guest_to_host(guest), None);
+        assert_eq!(table.host_to_guest(0xFFFF_FF03), 0);
+        assert_eq!(table.remove_guest(guest), None);
+    }
+
+    #[test]
+    fn guest_names_are_not_reused_while_mapped() {
+        let mut table = TextureNameTable::new();
+        let first = table.allocate_guest();
+        table.insert(first, 7);
+        let second = table.allocate_guest();
+        assert_ne!(first, second);
+        table.insert(second, 8);
+        // Even after deleting the second name, allocating again must not
+        // return an id that is still mapped to another host texture.
+        assert_eq!(table.remove_guest(second), Some(8));
+        let third = table.allocate_guest();
+        assert_ne!(third, first);
+        assert_eq!(table.guest_to_host(first), Some(7));
+        assert_eq!(table.host_to_guest(8), 0);
+    }
+}
+
 pub(super) struct GLShadowState {
+    /// Guest-visible <-> host texture name mapping (per sharegroup).
+    pub(super) texture_names: Rc<RefCell<TextureNameTable>>,
     /// `GL_ARRAY_BUFFER_BINDING`.
     pub(super) array_buffer: GLuint,
     /// `GL_ELEMENT_ARRAY_BUFFER_BINDING`. `None` means "unknown, ask the
@@ -186,6 +312,7 @@ pub(super) struct GLShadowState {
 impl Default for GLShadowState {
     fn default() -> Self {
         GLShadowState {
+            texture_names: Rc::new(RefCell::new(TextureNameTable::new())),
             array_buffer: 0,
             element_array_buffer: Some(0),
             fog_enabled: false,
@@ -452,7 +579,13 @@ pub(super) fn sharegroup_key(host_obj: &EAGLContextHostObject) -> usize {
 #[derive(Default, Copy, Clone)]
 pub(super) struct PresentTextureSizes {
     frame: Option<(GLsizei, GLsizei)>,
+    /// Host-only texture/framebuffer names owned by the presenter, allocated
+    /// lazily through glGenTextures/glGenFramebuffersOES instead of fixed
+    /// sentinel ids (which collided with driver-allocated guest names).
+    frame_texture: GLuint,
     upscaled: Option<(GLsizei, GLsizei)>,
+    upscaled_texture: GLuint,
+    upscaled_framebuffer: GLuint,
     /// See [read_framebuffer] (0 if none yet).
     read_framebuffer: GLuint,
 }
@@ -469,14 +602,6 @@ unsafe fn read_framebuffer(gles: &mut dyn GLES, cached: &mut GLuint) -> GLuint {
     }
     *cached
 }
-
-// Names of the objects [present_renderbuffer] keeps between frames, rather
-// than creating new ones every frame (which is slow on some GPUs). They're in
-// the app's context, so very high names are used: some apps don't call
-// glGenTextures and just use small numbers as names.
-const PRESENT_FRAME_TEXTURE: GLuint = 0xFFFF_FF01;
-const PRESENT_UPSCALED_TEXTURE: GLuint = 0xFFFF_FF02;
-const PRESENT_UPSCALED_FRAMEBUFFER: GLuint = 0xFFFF_FF03;
 
 pub const CLASSES: ClassExports = objc_classes! {
 
@@ -606,6 +731,16 @@ pub const CLASSES: ClassExports = objc_classes! {
     env.window.as_mut().unwrap().set_share_with_current_context(false);
 
     env.objc.borrow_mut::<EAGLContextHostObject>(this).renderbuffer_drawable_bindings = env.objc.borrow::<EAGLContextHostObject>(group).renderbuffer_drawable_bindings.clone();
+    let shared_texture_names = env
+        .objc
+        .borrow::<EAGLContextHostObject>(group)
+        .shadow
+        .texture_names
+        .clone();
+    env.objc
+        .borrow_mut::<EAGLContextHostObject>(this)
+        .shadow
+        .texture_names = shared_texture_names;
     let buffers = env.objc.borrow::<EAGLContextHostObject>(group).matrix_palette.as_ref().unwrap().buffers.clone();
     env.objc.borrow_mut::<EAGLContextHostObject>(this).matrix_palette.as_mut().unwrap().buffers = buffers;
     this
@@ -1671,7 +1806,13 @@ unsafe fn present_renderbuffer_inner(
         None
     };
 
-    let texture = PRESENT_FRAME_TEXTURE;
+    if sizes.frame_texture == 0 || gles.IsTexture(sizes.frame_texture) == 0 {
+        let mut texture: GLuint = 0;
+        gles.GenTextures(1, &mut texture);
+        sizes.frame_texture = texture;
+        sizes.frame = None;
+    }
+    let texture = sizes.frame_texture;
     let (width, height) = if copy {
         let renderbuffer: GLuint = get_int(gles, gles11::RENDERBUFFER_BINDING_OES) as _;
         let (width, height) = get_renderbuffer_size(gles);
@@ -1828,7 +1969,19 @@ unsafe fn present_renderbuffer_inner(
             gles11::NEAREST as _,
         );
 
-        let up_texture = PRESENT_UPSCALED_TEXTURE;
+        if sizes.upscaled_texture == 0 || gles.IsTexture(sizes.upscaled_texture) == 0 {
+            let mut up_texture: GLuint = 0;
+            gles.GenTextures(1, &mut up_texture);
+            sizes.upscaled_texture = up_texture;
+            sizes.upscaled = None;
+        }
+        if sizes.upscaled_framebuffer == 0 || gles.IsFramebufferOES(sizes.upscaled_framebuffer) == 0
+        {
+            let mut up_framebuffer: GLuint = 0;
+            gles.GenFramebuffersOES(1, &mut up_framebuffer);
+            sizes.upscaled_framebuffer = up_framebuffer;
+        }
+        let up_texture = sizes.upscaled_texture;
         let reuse =
             sizes.upscaled == Some((up_width, up_height)) && gles.IsTexture(up_texture) != 0;
         gles.BindTexture(gles11::TEXTURE_2D, up_texture);
@@ -1856,7 +2009,7 @@ unsafe fn present_renderbuffer_inner(
             gles11::TEXTURE_MAG_FILTER,
             gles11::LINEAR as _,
         );
-        gles.BindFramebufferOES(gles11::FRAMEBUFFER_OES, PRESENT_UPSCALED_FRAMEBUFFER);
+        gles.BindFramebufferOES(gles11::FRAMEBUFFER_OES, sizes.upscaled_framebuffer);
         gles.FramebufferTexture2DOES(
             gles11::FRAMEBUFFER_OES,
             gles11::COLOR_ATTACHMENT0_OES,

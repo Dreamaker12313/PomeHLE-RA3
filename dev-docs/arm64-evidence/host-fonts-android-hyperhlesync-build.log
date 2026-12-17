@@ -1,0 +1,142 @@
+> Task :app:preBuild UP-TO-DATE
+> Task :app:preReleaseBuild UP-TO-DATE
+> Task :app:configureNdkBuildRelease[arm64-v8a]
+> Task :app:buildNdkBuildRelease[arm64-v8a]
+
+> Task :app:patchSdlForNdk28
+SDL sensor already patched (ALooper_pollOnce): /Users/wesley/.cargo/git/checkouts/rust-sdl2-ea3c374813cf7148/b67f98f/sdl2-sys/SDL/src/sensor/android/SDL_androidsensor.c
+
+> Task :app:buildCargoNdkRelease
+    Building arm64-v8a (aarch64-linux-android)
+warning: stripping debug info with `rust-objcopy` failed: signal: 6 (SIGABRT)
+  |
+  = note: dyld[87739]: Library not loaded: @rpath/libLLVM.dylib
+            Referenced from: <D6B3C499-A2AF-3E42-8F77-C42BD658AAB5> /Users/wesley/.rustup/toolchains/stable-aarch64-apple-darwin/lib/rustlib/aarch64-apple-darwin/bin/rust-objcopy
+            Reason: tried: '/Users/wesley/Library/Application Support/Doubao/sandbox_runtime/bases/98670218a5f0d8bc9b9ebf3f70881304/lib/libLLVM.dylib' (no such file), '/Users/wesley/.rustup/toolchains/stable-aarch64-apple-darwin/lib/rustlib/aarch64-apple-darwin/bin/../lib/libLLVM.dylib' (no such file), '/Users/wesley/.rustup/toolchains/stable-aarch64-apple-darwin/lib/rustlib/aarch64-apple-darwin/bin/../lib/libLLVM.dylib' (no such file), '/Users/wesley/Documents/PomeHLE/target/release/deps/libLLVM.dylib' (no such file), '/Users/wesley/lib/libLLVM.dylib' (no such file), '/usr/local/lib/libLLVM.dylib' (no such file), '/usr/lib/libLLVM.dylib' (no such file, not in dyld cache)
+          
+
+warning: `PomeHLE_dynarmic_wrapper` (build script) generated 1 warning
+   Compiling PomeHLE_version v0.3.0 (/Users/wesley/Documents/PomeHLE/src/version)
+warning: PomeHLE_version@0.3.0: Cargo.toml version (v0.3.0) is not a prefix of `git describe` version (v1.4.0-21-gca1a279a)!
+   Compiling PomeHLE v0.3.0 (/Users/wesley/Documents/PomeHLE)
+warning: function `face_has_name` is never used
+   --> src/host_fonts.rs:679:4
+    |
+679 | fn face_has_name(data: &[u8], index: u32, name: &str) -> bool {
+    |    ^^^^^^^^^^^^^
+    |
+    = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: function `find_face_index` is never used
+   --> src/host_fonts.rs:689:8
+    |
+689 | pub fn find_face_index(data: &[u8], post_script_name: &str) -> Option<u32> {
+    |        ^^^^^^^^^^^^^^^
+
+warning: function `find_face_index_by_family` is never used
+   --> src/host_fonts.rs:695:8
+    |
+695 | pub fn find_face_index_by_family(data: &[u8], family: &str) -> Option<u32> {
+    |        ^^^^^^^^^^^^^^^^^^^^^^^^^
+
+warning: function `face_style` is never used
+   --> src/host_fonts.rs:739:4
+    |
+739 | fn face_style(data: &[u8], index: u32) -> Option<(u16, bool, Vec<(u32, f32, f32)>)> {
+    |    ^^^^^^^^^^
+
+warning: constant `TAG_WGHT` is never used
+   --> src/host_fonts.rs:954:7
+    |
+954 | const TAG_WGHT: u32 = u32::from_be_bytes(*b"wght");
+    |       ^^^^^^^^
+
+warning: constant `TAG_ITAL` is never used
+   --> src/host_fonts.rs:956:7
+    |
+956 | const TAG_ITAL: u32 = u32::from_be_bytes(*b"ital");
+    |       ^^^^^^^^
+
+warning: methods `set_ios8_coords` and `present_arm64_frame` are never used
+    --> src/window.rs:607:12
+     |
+ 602 | impl Window {
+     | ----------- methods in this implementation
+...
+ 607 |     pub fn set_ios8_coords(&mut self, enabled: bool) {
+     |            ^^^^^^^^^^^^^^^
+...
+2308 |     pub fn present_arm64_frame(&mut self, width: usize, height: usize, pixels: &[u8]) {
+     |            ^^^^^^^^^^^^^^^^^^^
+
+warning: `PomeHLE` (lib) generated 7 warnings
+    Finished `release` profile [optimized] target(s) in 45.35s
+
+> Task :app:mergeReleaseJniLibFolders
+> Task :app:checkReleaseDuplicateClasses UP-TO-DATE
+> Task :app:buildKotlinToolingMetadata UP-TO-DATE
+> Task :app:checkKotlinGradlePluginConfigurationErrors SKIPPED
+> Task :app:generateReleaseBuildConfig
+> Task :app:checkReleaseAarMetadata UP-TO-DATE
+> Task :app:generateReleaseResValues UP-TO-DATE
+> Task :app:mapReleaseSourceSetPaths UP-TO-DATE
+> Task :app:generateReleaseResources UP-TO-DATE
+> Task :app:mergeReleaseResources UP-TO-DATE
+> Task :app:createReleaseCompatibleScreenManifests
+> Task :app:extractDeepLinksRelease UP-TO-DATE
+> Task :app:processReleaseMainManifest
+> Task :app:processReleaseManifest
+> Task :app:javaPreCompileRelease UP-TO-DATE
+> Task :app:desugarReleaseFileDependencies UP-TO-DATE
+> Task :app:mergeReleaseStartupProfile UP-TO-DATE
+> Task :app:mergeExtDexRelease UP-TO-DATE
+> Task :app:mergeReleaseArtProfile UP-TO-DATE
+> Task :app:mergeReleaseShaders UP-TO-DATE
+> Task :app:compileReleaseShaders NO-SOURCE
+> Task :app:externalNativeBuildRelease
+> Task :app:generateReleaseAssets UP-TO-DATE
+> Task :app:mergeReleaseAssets UP-TO-DATE
+> Task :app:compressReleaseAssets UP-TO-DATE
+> Task :app:extractReleaseVersionControlInfo UP-TO-DATE
+> Task :app:extractProguardFiles UP-TO-DATE
+> Task :app:collectReleaseDependencies UP-TO-DATE
+> Task :app:sdkReleaseDependencyData UP-TO-DATE
+> Task :app:validateSigningRelease UP-TO-DATE
+> Task :app:writeReleaseAppMetadata UP-TO-DATE
+> Task :app:writeReleaseSigningConfigVersions UP-TO-DATE
+> Task :app:processReleaseManifestForPackage
+> Task :app:mergeReleaseNativeLibs
+> Task :app:processReleaseResources
+> Task :app:stripReleaseDebugSymbols
+> Task :app:extractReleaseNativeSymbolTables
+> Task :app:mergeReleaseNativeDebugMetadata NO-SOURCE
+> Task :app:optimizeReleaseResources
+> Task :app:compileReleaseKotlin
+
+> Task :app:compileReleaseJavaWithJavac
+Note: /Users/wesley/Documents/PomeHLE/android/app/src/main/java/org/pomehle/android/LauncherActivity.java uses or overrides a deprecated API.
+Note: Recompile with -Xlint:deprecation for details.
+
+> Task :app:dexBuilderRelease
+> Task :app:mergeReleaseGlobalSynthetics UP-TO-DATE
+> Task :app:generateReleaseLintVitalReportModel
+> Task :app:processReleaseJavaRes UP-TO-DATE
+> Task :app:mergeReleaseJavaResource UP-TO-DATE
+> Task :app:mergeDexRelease
+> Task :app:compileReleaseArtProfile
+> Task :app:lintVitalAnalyzeRelease
+> Task :app:lintVitalReportRelease
+> Task :app:lintVitalRelease
+> Task :app:packageRelease
+> Task :app:createReleaseApkListingFileRedirect
+> Task :app:assembleRelease
+[Incubating] Problems report is available at: file:///Users/wesley/Documents/PomeHLE/android/build/reports/problems/problems-report.html
+
+Deprecated Gradle features were used in this build, making it incompatible with Gradle 9.0.
+
+You can use '--warning-mode all' to show the individual deprecation warnings and determine if they come from your own scripts or plugins.
+
+For more on this, please refer to https://docs.gradle.org/8.11.1/userguide/command_line_interface.html#sec:command_line_warnings in the Gradle documentation.
+
+BUILD SUCCESSFUL in 52s
+53 actionable tasks: 27 executed, 26 up-to-date

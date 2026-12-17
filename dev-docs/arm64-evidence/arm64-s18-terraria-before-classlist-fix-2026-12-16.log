@@ -1,0 +1,14 @@
+PomeHLE v1.4.0-21-gca1a279a — https://github.com/shawnw67/PomeHLE
+
+PomeHLE: Base path for PomeHLE files: .
+App bundle info:
+- Display name: Terraria
+- Version: 101081
+- Identifier: com.505games.terraria
+- Internal name (canonical): Terraria.app
+- Minimum OS version: 11.0
+- Required device capabilities: arm64, metal, gamekit
+- Device family: iPhone, iPad
+
+PomeHLE::arm64_session: ARM64 guest: using thin image (70704 bytes)
+Error: "Image has no __objc_classlist section"

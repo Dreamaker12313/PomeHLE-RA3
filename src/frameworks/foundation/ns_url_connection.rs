@@ -90,9 +90,15 @@ pub const CLASSES: ClassExports = objc_classes! {
 
 @implementation NSURLConnection: NSObject
 
-+ (bool)canHandleRequest:(id)_request {
-    // This connection backend reports offline failures and cannot load URLs.
-    false
++ (bool)canHandleRequest:(id)request {
+    // This backend reports transport failures asynchronously. It still
+    // advertises the standard URL schemes it understands; returning false for
+    // every request makes callers treat HTTP(S) loads as impossible and skip
+    // creating a connection (so no failure callback is ever delivered).
+    let Some(scheme) = request_scheme(env, request) else {
+        return false;
+    };
+    can_handle_url_scheme(&scheme)
 }
 
 + (id)allocWithZone:(NSZonePtr)_zone {
@@ -217,6 +223,25 @@ pub const CLASSES: ClassExports = objc_classes! {
 
 };
 
+fn request_scheme(env: &mut Environment, request: id) -> Option<String> {
+    if request == nil {
+        return None;
+    }
+    let url: id = msg![env; request URL];
+    if url == nil {
+        return None;
+    }
+    let scheme: id = msg![env; url scheme];
+    if scheme == nil {
+        return None;
+    }
+    Some(ns_string::to_rust_string(env, scheme).to_ascii_lowercase())
+}
+
+fn can_handle_url_scheme(scheme: &str) -> bool {
+    matches!(scheme, "http" | "https" | "file")
+}
+
 fn url_string_from_request(env: &mut Environment, request: id) -> Cow<'static, str> {
     if request == nil {
         Cow::from("(null)")
@@ -224,5 +249,19 @@ fn url_string_from_request(env: &mut Environment, request: id) -> Cow<'static, s
         let url = msg![env; request URL];
         let ns_string = msg![env; url absoluteString];
         ns_string::to_rust_string(env, ns_string)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::can_handle_url_scheme;
+
+    #[test]
+    fn can_handle_standard_url_schemes() {
+        assert!(can_handle_url_scheme("http"));
+        assert!(can_handle_url_scheme("https"));
+        assert!(can_handle_url_scheme("file"));
+        assert!(!can_handle_url_scheme("about"));
+        assert!(!can_handle_url_scheme(""));
     }
 }

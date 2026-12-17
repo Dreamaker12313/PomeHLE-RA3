@@ -1,0 +1,110 @@
+### binary: 1729365d28f3320a45375304c22e966f0fea7230e955002cb134b7f558f6023d  target/debug/PomeHLE
+### cargo test --lib
+test host_fonts::tests::language_weight_and_mixed_requests_are_fully_covered ... ok
+
+test result: ok. 426 passed; 0 failed; 20 ignored; 0 measured; 0 filtered out; finished in 1.20s
+
+### arm64_fieldrunners_strict_cold_start_reaches_map_selection
+PomeHLE::objc64: UIImage imageWithContentsOfFile: /tmp/pomehle-arm64-map-selection-docs/CachedTextures/title_screen_wide.png failed
+PomeHLE::objc64: UIImage imageWithContentsOfFile: /tmp/pomehle-arm64-map-selection-docs/CachedTextures/title_frame.png failed
+PomeHLE::objc64: UIImage imageWithContentsOfFile: /tmp/pomehle-arm64-map-selection-docs/CachedTextures/title_screen_button01_selection.png failed
+PomeHLE::objc64: UIImage imageWithContentsOfFile: /tmp/pomehle-arm64-map-selection-docs/CachedTextures/title_screen_button02_selection.png failed
+PomeHLE::objc64: UIImage imageWithContentsOfFile: /tmp/pomehle-arm64-map-selection-docs/CachedTextures/title_screen_button03_selection.png failed
+PomeHLE::objc64: UIImage imageWithContentsOfFile: /tmp/pomehle-arm64-map-selection-docs/CachedTextures/title_screen_button04_selection.png failed
+PomeHLE::objc64: UIImage imageWithContentsOfFile: /tmp/pomehle-arm64-map-selection-docs/CachedTextures/title_screen_button05_selection.png failed
+PomeHLE::objc64: UIImage imageWithContentsOfFile: /tmp/pomehle-arm64-map-selection-docs/CachedTextures/button_selection_credits.png failed
+PomeHLE::objc64: UIImage imageWithContentsOfFile: /tmp/pomehle-arm64-map-selection-docs/CachedTextures/disabled_resume.png failed
+PomeHLE::objc64: NSFileManager fileExistsAtPath: /tmp/pomehle-arm64-map-selection-docs/default.sav -> false
+PomeHLE::objc64: NSFileManager fileExistsAtPath: /tmp/pomehle-arm64-map-selection-docs/skip.dat -> false
+PomeHLE::objc64: NSFileManager fileExistsAtPath: /tmp/pomehle-arm64-map-selection-docs/upsell.dat -> false
+PomeHLE::objc64: UIImage imageWithContentsOfFile: /tmp/pomehle-arm64-map-selection-docs/CachedTextures/FR2_purchase.png failed
+PomeHLE::objc64: NSFileManager fileAttributesAtPath: /tmp/pomehle-arm64-map-selection-docs/default.sav size=0
+PomeHLE::objc64: NSFileManager fileExistsAtPath: /tmp/pomehle-arm64-map-selection-docs/default.sav -> false
+PomeHLE::objc64: NSFileManager fileExistsAtPath: /tmp/pomehle-arm64-map-selection-docs/FlurryFiles -> false
+PomeHLE::objc64: NSFileManager createDirectoryAtPath: /tmp/pomehle-arm64-map-selection-docs/FlurryFiles (intermediates=true) -> YES
+PomeHLE::objc64: NSFileManager fileExistsAtPath: /tmp/pomehle-arm64-map-selection-docs/FlurryFiles/.flurryPropertiesData-521845918_139.archive -> false
+PomeHLE::objc64: NSFileManager fileExistsAtPath: /tmp/pomehle-arm64-map-selection-docs/FlurryFiles -> true
+PomeHLE::objc64: NSFileManager fileExistsAtPath: /tmp/pomehle-arm64-map-selection-docs/FlurryFiles/.flurryCkData-521845918_139.archive -> false
+PomeHLE::objc64: NSFileManager fileExistsAtPath: /tmp/pomehle-arm64-map-selection-docs/FlurryFiles -> true
+PomeHLE::objc64: NSFileManager fileExistsAtPath: /tmp/pomehle-arm64-map-selection-docs/FlurryFiles -> true
+PomeHLE::objc64: NSFileManager fileExistsAtPath: /tmp/pomehle-arm64-map-selection-docs/FlurryFiles -> true
+PomeHLE::objc64: NSFileManager fileExistsAtPath: /tmp/pomehle-arm64-map-selection-docs/FlurryFiles -> true
+PomeHLE::objc64: NSFileManager fileExistsAtPath: /tmp/pomehle-arm64-map-selection-docs/FlurryFiles -> true
+PomeHLE::objc64: objc_msgSend: unrecognized selector -removeItemAtPath:error: on 0x60000b8f0 (NSFileManager)
+PomeHLE::objc64: objc_msgSend: unrecognized selector -attributesOfFileSystemForPath:error: on 0x60000b8f0 (NSFileManager)
+PomeHLE::objc64: objc_msgSend: unrecognized selector -attributesOfFileSystemForPath:error: on 0x60000b8f0 (NSFileManager)
+PomeHLE::objc64: NSFileManager fileExistsAtPath: /tmp/pomehle-arm64-map-selection-docs/FlurryFiles -> true
+PomeHLE::objc64: NSFileManager fileExistsAtPath: /tmp/pomehle-arm64-map-selection-docs/FlurryFiles -> true
+PomeHLE::objc64: NSFileManager fileExistsAtPath: /tmp/pomehle-arm64-map-selection-docs/FlurryFiles -> true
+PomeHLE::objc64: NSFileManager fileExistsAtPath: /tmp/pomehle-arm64-map-selection-docs/FlurryFiles -> true
+PomeHLE::objc64: NSFileManager fileExistsAtPath: /tmp/pomehle-arm64-map-selection-docs/FlurryFiles/.initialTimestamp-521845918.archive -> false
+PomeHLE::objc64: NSFileManager fileExistsAtPath: /tmp/pomehle-arm64-map-selection-docs/FlurryFiles -> true
+PomeHLE::objc64: NSFileManager fileExistsAtPath: /tmp/pomehle-arm64-map-selection-docs/FlurryFiles/.initialTimestamp-521845918.archive -> false
+PomeHLE::objc64: NSFileManager fileExistsAtPath: /tmp/pomehle-arm64-map-selection-docs/FlurryFiles/.initialTimestamp-521845918.archive -> false
+PomeHLE::objc64: NSFileManager fileExistsAtPath: /tmp/pomehle-arm64-map-selection-docs/FlurryFiles -> true
+PomeHLE::objc64: NSFileManager fileExistsAtPath: /tmp/pomehle-arm64-map-selection-docs/FlurryFiles -> true
+map-selection startup: bg="title_screen" popup="fr2_upsell" colors=82322
+PomeHLE::objc64: NSFileManager fileExistsAtPath: /tmp/pomehle-arm64-map-selection-docs/default.sav -> false
+PomeHLE::objc64: UIImage imageWithContentsOfFile: /tmp/pomehle-arm64-map-selection-docs/CachedTextures/map_selection_dialog.png failed
+PomeHLE::objc64: UIImage imageWithContentsOfFile: /tmp/pomehle-arm64-map-selection-docs/CachedTextures/button_selection_square.png failed
+PomeHLE::objc64: UIImage imageWithContentsOfFile: /tmp/pomehle-arm64-map-selection-docs/CachedTextures/grasslands_icon.png failed
+PomeHLE::objc64: UIImage imageWithContentsOfFile: /tmp/pomehle-arm64-map-selection-docs/CachedTextures/icon_select.png failed
+PomeHLE::objc64: UIImage imageWithContentsOfFile: /tmp/pomehle-arm64-map-selection-docs/CachedTextures/crossroads_icon.png failed
+PomeHLE::objc64: UIImage imageWithContentsOfFile: /tmp/pomehle-arm64-map-selection-docs/CachedTextures/crossroads_icon_locked.png failed
+PomeHLE::objc64: UIImage imageWithContentsOfFile: /tmp/pomehle-arm64-map-selection-docs/CachedTextures/drylands_icon.png failed
+PomeHLE::objc64: UIImage imageWithContentsOfFile: /tmp/pomehle-arm64-map-selection-docs/CachedTextures/drylands_icon_locked.png failed
+PomeHLE::objc64: UIImage imageWithContentsOfFile: /tmp/pomehle-arm64-map-selection-docs/CachedTextures/skyway_icon.png failed
+PomeHLE::objc64: UIImage imageWithContentsOfFile: /tmp/pomehle-arm64-map-selection-docs/CachedTextures/frostbite_icon.png failed
+PomeHLE::objc64: UIImage imageWithContentsOfFile: /tmp/pomehle-arm64-map-selection-docs/CachedTextures/cave_icon.png failed
+PomeHLE::objc64: UIImage imageWithContentsOfFile: /tmp/pomehle-arm64-map-selection-docs/CachedTextures/mudslide_icon.png failed
+PomeHLE::objc64: UIImage imageWithContentsOfFile: /tmp/pomehle-arm64-map-selection-docs/CachedTextures/lavaflow_icon.png failed
+PomeHLE::objc64: UIImage imageWithContentsOfFile: /tmp/pomehle-arm64-map-selection-docs/CachedTextures/icon_buy.png failed
+PomeHLE::objc64: UIImage imageWithContentsOfFile: /tmp/pomehle-arm64-map-selection-docs/CachedTextures/icon_free.png failed
+PomeHLE::objc64: UIImage imageWithContentsOfFile: /tmp/pomehle-arm64-map-selection-docs/CachedTextures/map_selection_dialog_overlay.png failed
+PomeHLE::objc64: UIImage imageWithContentsOfFile: /tmp/pomehle-arm64-map-selection-docs/CachedTextures/map_selection_scroll_button.png failed
+PomeHLE::objc64: UIImage imageWithContentsOfFile: /tmp/pomehle-arm64-map-selection-docs/CachedTextures/button_redownload.png failed
+PomeHLE::objc64: UIImage imageWithContentsOfFile: /tmp/pomehle-arm64-map-selection-docs/CachedTextures/shadow_menu.png failed
+PomeHLE::objc64: NSFileManager fileExistsAtPath: /tmp/pomehle-arm64-map-selection-docs/data.dat -> false
+PomeHLE::objc64: NSFileManager fileExistsAtPath: /tmp/pomehle-arm64-map-selection-docs/frostbite -> false
+PomeHLE::objc64: NSFileManager fileExistsAtPath: /tmp/pomehle-arm64-map-selection-docs/skyway -> false
+PomeHLE::objc64: NSFileManager fileExistsAtPath: /tmp/pomehle-arm64-map-selection-docs/mudslide -> false
+PomeHLE::objc64: NSFileManager fileExistsAtPath: /tmp/pomehle-arm64-map-selection-docs/lavaflow -> false
+PomeHLE::objc64: NSFileManager fileExistsAtPath: /tmp/pomehle-arm64-map-selection-docs/mines -> false
+map-selection after PLAY: bg="title_screen" popup="map_selection" colors=15339
+ok
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 445 filtered out; finished in 84.61s
+### arm64_fieldrunners_strict_start_draws_visible_map
+PomeHLE::objc64: objc_msgSend: unrecognized selector -removeItemAtPath:error: on 0x60000b8c0 (NSFileManager)
+PomeHLE::objc64: objc_msgSend: unrecognized selector -attributesOfFileSystemForPath:error: on 0x60000b8c0 (NSFileManager)
+PomeHLE::objc64: objc_msgSend: unrecognized selector -attributesOfFileSystemForPath:error: on 0x60000b8c0 (NSFileManager)
+visible map: form="game_hud" green_pixels=58745 colors=35942
+visible map after 2s: green_pixels=58745
+text: draws=14 gray_contexts=14 unrecognized=[("-lengthOfBytesUsingEncoding:", 5), ("-setBatteryMonitoringEnabled:", 4), ("-attributesOfFileSystemForPath:error:", 2), ("-initWithObjects:", 2), ("-isBatteryMonitoringEnabled", 2), ("+UUID", 1), ("+isMainThread", 1), ("+localTimeZone", 1), ("+stringWithCString:encoding:", 1), ("-addObject:", 1), ("-batteryLevel", 1), ("-batteryState", 1), ("-data", 1), ("-initWithDictionary:copyItems:", 1), ("-initWithObjects:forKeys:", 1), ("-isSupersetOfSet:", 1), ("-objectForInfoDictionaryKey:", 1), ("-performSelector:withObject:afterDelay:", 1), ("-removeItemAtPath:error:", 1)]
+ok
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 445 filtered out; finished in 182.27s
+### arm64_fieldrunners_strict_tower_placement
+PomeHLE::objc64: objc_msgSend: unrecognized selector -removeItemAtPath:error: on 0x60000b690 (NSFileManager)
+PomeHLE::objc64: objc_msgSend: unrecognized selector -attributesOfFileSystemForPath:error: on 0x60000b690 (NSFileManager)
+PomeHLE::objc64: objc_msgSend: unrecognized selector -attributesOfFileSystemForPath:error: on 0x60000b690 (NSFileManager)
+wave summary: damage_events=189 projectiles_seen=false lives 20 -> 20 lowest health -1.0000098
+ok
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 445 filtered out; finished in 361.84s
+### arm64_fieldrunners_strict_tower_rejection
+PomeHLE::objc64: objc_msgSend: unrecognized selector -removeItemAtPath:error: on 0x60000b690 (NSFileManager)
+PomeHLE::objc64: objc_msgSend: unrecognized selector -attributesOfFileSystemForPath:error: on 0x60000b690 (NSFileManager)
+PomeHLE::objc64: objc_msgSend: unrecognized selector -attributesOfFileSystemForPath:error: on 0x60000b690 (NSFileManager)
+first tower at tile (3, 6) view (53.333333333333336, 138.66666666666666): towers=[153] resources 15 -> 10
+reject occupied tile (3, 6) view (53.333333333333336, 138.66666666666666): valid=0 towers=[153] resources=10
+reject road: refused=None towers=[153, 228] resources=6 spent=4 cost=5 (offered 57 road tiles)
+ok
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 445 filtered out; finished in 338.52s
+### framework + minimal app
+ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 445 filtered out; finished in 1.42s
+
+ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 445 filtered out; finished in 0.19s
+
+### done

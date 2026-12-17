@@ -67,6 +67,8 @@ pub struct Section64Info {
 #[derive(Debug, Clone)]
 pub struct LoadedImage64 {
     pub name: String,
+    /// Mach header filetype (`MH_EXECUTE`, `MH_DYLIB`, ...).
+    pub filetype: u32,
     /// Address of the `__TEXT` segment after sliding.
     pub base_address: u64,
     pub entry_point: u64,
@@ -273,24 +275,31 @@ pub fn load_arm64_image(
             .ok_or("Entry point overflow")?
     } else if let Some(pc) = thread_pc {
         pc.checked_add(slide).ok_or("Thread PC overflow")?
+    } else if header.filetype == 6 || header.filetype == 8 {
+        // dylib / bundle images have no LC_MAIN; their entry points are the
+        // exported functions called by whoever loads the image.
+        0
     } else {
         return Err("ARM64 image has no LC_MAIN or LC_UNIXTHREAD entry point".into());
     };
 
-    // Page granularity is 4 KiB, so `is_mapped` alone would accept an entry
-    // that lands in the same page as a segment but past its virtual end.
-    let inside_segment = segments.iter().any(|s| {
-        let start = s.vmaddr + slide;
-        entry_point >= start && entry_point < start + s.vmsize
-    });
-    if !inside_segment {
-        return Err(format!(
-            "Entry point {entry_point:#x} is not inside a mapped segment"
-        ));
+    if entry_point != 0 {
+        // Page granularity is 4 KiB, so `is_mapped` alone would accept an entry
+        // that lands in the same page as a segment but past its virtual end.
+        let inside_segment = segments.iter().any(|s| {
+            let start = s.vmaddr + slide;
+            entry_point >= start && entry_point < start + s.vmsize
+        });
+        if !inside_segment {
+            return Err(format!(
+                "Entry point {entry_point:#x} is not inside a mapped segment"
+            ));
+        }
     }
 
     Ok(LoadedImage64 {
         name: name.to_string(),
+        filetype: header.filetype,
         base_address,
         entry_point,
         stack_size,
@@ -302,6 +311,38 @@ pub fn load_arm64_image(
         dyld_info,
         has_chained_fixups,
     })
+}
+
+/// Preferred (unslid) virtual address of an ARM64 image's `__TEXT` segment.
+/// Callers that map a dylib/framework at an independent address use this to
+/// calculate the slide before calling [`load_arm64_image`].
+pub fn preferred_arm64_text_vmaddr(bytes: &[u8]) -> Result<u64, String> {
+    let slice = select_fat_slice_for_arch(bytes, GuestArch::Arm64)
+        .map_err(|e| e.to_string())?
+        .unwrap_or(bytes);
+    let file = OFile::parse(&mut Cursor::new(slice))
+        .map_err(|_| "Could not parse ARM64 Mach-O file".to_string())?;
+    let (header, commands) = match file {
+        OFile::MachFile { header, commands } => (header, commands),
+        _ => return Err("ARM64 image is not an executable Mach-O file".into()),
+    };
+    if header.cputype != GuestArch::Arm64.macho_cputype() {
+        return Err(format!(
+            "Not an ARM64 Mach-O (cputype {:#x})",
+            header.cputype
+        ));
+    }
+    for MachCommand(command, _size) in &commands {
+        if let LoadCommand::Segment64 {
+            segname, vmaddr, ..
+        } = command
+        {
+            if segname == "__TEXT" {
+                return Ok(*vmaddr as u64);
+            }
+        }
+    }
+    Err("ARM64 image has no __TEXT segment".into())
 }
 
 #[cfg(test)]

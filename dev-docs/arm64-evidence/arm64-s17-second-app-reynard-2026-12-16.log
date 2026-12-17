@@ -1,0 +1,407 @@
+DATE=2026-12-16T11:47:04+08:00
+HEAD=ca1a279afecb730c806bbfc1f7aff510857d1bef
+MAIN_BIN_SHA=f8ce2497152a0c91068b403462bb19ef0de38dfef8634bad54b1267e4159da66
+APP=/tmp/reynard_arm64_app/Payload/Reynard.app
+APP_ID=com.minh-ton.Reynard VERSION=0.22.1 BUILD=2222a37 MIN_OS=13.0 SLICE=arm64
+ENV POMEHLE_ARM64_DEEP_FOUNDATION=0 POMEHLE_ARM64_EXPERIMENTAL=1 POMEHLE_ARM64_WINDOW=1
+COMMAND=target/debug/PomeHLE /tmp/reynard_arm64_app/Payload/Reynard.app
+PomeHLE v1.4.0-21-gca1a279a — https://github.com/shawnw67/PomeHLE
+
+PomeHLE: Base path for PomeHLE files: .
+App bundle info:
+- Display name: Reynard
+- Version: 2222a37
+- Identifier: com.minh-ton.Reynard
+- Internal name (canonical): Reynard.app
+- Minimum OS version: 13.0
+- Required device capabilities: arm64
+- Device family: iPhone, iPad
+
+PomeHLE::arm64_session: ARM64 guest: using thin image (7121720 bytes)
+PomeHLE::objc64: Skipping ObjC class at 0x100659c58: ObjC read at 0x10064 is unmapped
+PomeHLE::objc64: Skipping ObjC class at 0x100659ec0: ObjC read at 0x10064 is unmapped
+PomeHLE::objc64: Skipping ObjC class at 0x10065a080: ObjC read at 0x10064 is unmapped
+PomeHLE::objc64: Skipping ObjC class at 0x10065a2b8: ObjC read at 0x10064 is unmapped
+PomeHLE::objc64: Skipping ObjC class at 0x100671568: ObjC read at 0x10064 is unmapped
+PomeHLE::objc64: Skipping ObjC class at 0x10065a7a0: ObjC read at 0x10064 is unmapped
+PomeHLE::objc64: Skipping ObjC class at 0x10065ab90: ObjC read at 0x10064 is unmapped
+PomeHLE::objc64: Skipping ObjC class at 0x10065acd0: ObjC read at 0x10064 is unmapped
+PomeHLE::objc64: Skipping ObjC class at 0x10065adf8: ObjC read at 0x10064 is unmapped
+PomeHLE::objc64: Skipping ObjC class at 0x10065af88: ObjC read at 0x10064 is unmapped
+PomeHLE::objc64: Skipping ObjC class at 0x10065b148: ObjC read at 0x10064 is unmapped
+PomeHLE::objc64: Skipping ObjC class at 0x10065b270: ObjC read at 0x10064 is unmapped
+PomeHLE::objc64: Skipping ObjC class at 0x100671bd8: ObjC read at 0x10064 is unmapped
+PomeHLE::objc64: Skipping ObjC class at 0x10065b698: ObjC read at 0x10064 is unmapped
+PomeHLE::objc64: Skipping ObjC class at 0x10065b7f8: ObjC read at 0x10064 is unmapped
+PomeHLE::objc64: Skipping ObjC class at 0x10065b930: ObjC string at 0xb868000000010058 is unmapped
+PomeHLE::objc64: Skipping ObjC class at 0x10065b9e0: ObjC read at 0x10064 is unmapped
+PomeHLE::objc64: Skipping ObjC class at 0x10065bc20: ObjC read at 0x10064 is unmapped
+PomeHLE::objc64: Skipping ObjC class at 0x10065be20: ObjC read at 0x10064 is unmapped
+PomeHLE::objc64: Skipping ObjC class at 0x10065c020: ObjC read at 0x10064 is unmapped
+PomeHLE::objc64: Skipping ObjC class at 0x100672258: ObjC read at 0x10064 is unmapped
+PomeHLE::objc64: Skipping ObjC class at 0x10065c158: ObjC read at 0x10064 is unmapped
+PomeHLE::objc64: Skipping ObjC class at 0x10065c280: ObjC read at 0x10064 is unmapped
+PomeHLE::objc64: Skipping ObjC class at 0x10065c3a0: ObjC read at 0x10064 is unmapped
+PomeHLE::objc64: Skipping ObjC class at 0x10065c4b0: ObjC read at 0x10064 is unmapped
+PomeHLE::objc64: Skipping ObjC class at 0x100672450: ObjC read at 0x10064 is unmapped
+PomeHLE::objc64: Skipping ObjC class at 0x10065c6f0: ObjC read at 0x10064 is unmapped
+PomeHLE::objc64: Skipping ObjC class at 0x10065c9b8: ObjC read at 0x10064 is unmapped
+PomeHLE::objc64: Skipping ObjC class at 0x10065cc28: ObjC read at 0x10064 is unmapped
+PomeHLE::objc64: Skipping ObjC class at 0x10065cd30: ObjC read at 0x10064 is unmapped
+PomeHLE::objc64: Skipping ObjC class at 0x10065cee0: ObjC read at 0x10064 is unmapped
+PomeHLE::objc64: Skipping ObjC class at 0x10065d030: ObjC read at 0x10064 is unmapped
+PomeHLE::objc64: Skipping ObjC class at 0x10065d120: ObjC read at 0x10064 is unmapped
+PomeHLE::objc64: Skipping ObjC class at 0x10065d478: ObjC read at 0x10064 is unmapped
+PomeHLE::objc64: Skipping ObjC class at 0x10065d530: ObjC read at 0x10064 is unmapped
+PomeHLE::objc64: Skipping ObjC class at 0x100672d18: ObjC read at 0x10064 is unmapped
+PomeHLE::objc64: Skipping ObjC class at 0x10065d7f0: ObjC read at 0x10064 is unmapped
+PomeHLE::objc64: Skipping ObjC class at 0x10065e568: ObjC read at 0x10064 is unmapped
+PomeHLE::objc64: Skipping ObjC class at 0x10065e6d8: ObjC read at 0x10064 is unmapped
+PomeHLE::objc64: Skipping ObjC class at 0x10065e800: ObjC read at 0x10064 is unmapped
+PomeHLE::objc64: Skipping ObjC class at 0x100672f48: ObjC read at 0x10064 is unmapped
+PomeHLE::objc64: Skipping ObjC class at 0x10065e938: ObjC read at 0x10064 is unmapped
+PomeHLE::objc64: Skipping ObjC class at 0x10065eb68: ObjC read at 0x10064 is unmapped
+PomeHLE::objc64: Skipping ObjC class at 0x10065ed80: ObjC read at 0x10064 is unmapped
+PomeHLE::objc64: Skipping ObjC class at 0x10065eee8: ObjC read at 0x10064 is unmapped
+PomeHLE::objc64: Skipping ObjC class at 0x10065f440: ObjC read at 0x10064 is unmapped
+PomeHLE::objc64: Skipping ObjC class at 0x10065f638: ObjC read at 0x10064 is unmapped
+PomeHLE::objc64: Skipping ObjC class at 0x10065f938: ObjC read at 0x10064 is unmapped
+PomeHLE::objc64: Skipping ObjC class at 0x10065fab0: ObjC read at 0x10064 is unmapped
+PomeHLE::objc64: Skipping ObjC class at 0x10065fbb8: ObjC read at 0x10064 is unmapped
+PomeHLE::objc64: Skipping ObjC class at 0x10065fce0: ObjC string at 0xfc48000000010058 is unmapped
+PomeHLE::objc64: Skipping ObjC class at 0x100673820: ObjC read at 0x10064 is unmapped
+PomeHLE::objc64: Skipping ObjC class at 0x1006738e0: ObjC read at 0x10064 is unmapped
+PomeHLE::objc64: Skipping ObjC class at 0x10065fe28: ObjC read at 0x10064 is unmapped
+PomeHLE::objc64: Skipping ObjC class at 0x100660048: ObjC read at 0x10064 is unmapped
+PomeHLE::objc64: Skipping ObjC class at 0x1006601a0: ObjC read at 0x10064 is unmapped
+PomeHLE::objc64: Skipping ObjC class at 0x1006602e0: ObjC read at 0x10064 is unmapped
+PomeHLE::objc64: Skipping ObjC class at 0x1006603b0: ObjC read at 0x10064 is unmapped
+PomeHLE::objc64: Skipping ObjC class at 0x100660dc0: ObjC read at 0x10064 is unmapped
+PomeHLE::objc64: Skipping ObjC class at 0x100660e80: ObjC read at 0x10064 is unmapped
+PomeHLE::objc64: Skipping ObjC class at 0x100661008: ObjC read at 0x10064 is unmapped
+PomeHLE::objc64: Skipping ObjC class at 0x100661148: ObjC string at 0x1080000000010058 is unmapped
+PomeHLE::objc64: Skipping ObjC class at 0x100661260: ObjC read at 0x10064 is unmapped
+PomeHLE::objc64: Skipping ObjC class at 0x1006613e8: ObjC read at 0x10064 is unmapped
+PomeHLE::objc64: Skipping ObjC class at 0x1006614a8: ObjC read at 0x10064 is unmapped
+PomeHLE::objc64: Skipping ObjC class at 0x1006616a8: ObjC read at 0x10064 is unmapped
+PomeHLE::objc64: Skipping ObjC class at 0x100661890: ObjC read at 0x10064 is unmapped
+PomeHLE::objc64: Skipping ObjC class at 0x100661a88: ObjC read at 0x10064 is unmapped
+PomeHLE::objc64: Skipping ObjC class at 0x100674360: ObjC read at 0x10064 is unmapped
+PomeHLE::objc64: Skipping ObjC class at 0x1006744c8: ObjC read at 0x10064 is unmapped
+PomeHLE::objc64: Skipping ObjC class at 0x100661be8: ObjC read at 0x10064 is unmapped
+PomeHLE::objc64: Skipping ObjC class at 0x100674638: ObjC read at 0x10064 is unmapped
+PomeHLE::objc64: Skipping ObjC class at 0x100661d00: ObjC read at 0x10064 is unmapped
+PomeHLE::objc64: Skipping ObjC class at 0x100661e58: ObjC read at 0x10064 is unmapped
+PomeHLE::objc64: Skipping ObjC class at 0x1006620a0: ObjC read at 0x10064 is unmapped
+PomeHLE::objc64: Skipping ObjC class at 0x100662308: ObjC read at 0x10064 is unmapped
+PomeHLE::objc64: Skipping ObjC class at 0x1006624c8: ObjC read at 0x10064 is unmapped
+PomeHLE::objc64: Skipping ObjC class at 0x100662660: ObjC read at 0x10064 is unmapped
+PomeHLE::objc64: Skipping ObjC class at 0x1006627a8: ObjC read at 0x10064 is unmapped
+PomeHLE::objc64: Skipping ObjC class at 0x100662b58: ObjC read at 0x10064 is unmapped
+PomeHLE::objc64: Skipping ObjC class at 0x100662f28: ObjC read at 0x10064 is unmapped
+PomeHLE::objc64: Skipping ObjC class at 0x100663130: ObjC read at 0x10064 is unmapped
+PomeHLE::objc64: Skipping ObjC class at 0x100674ca0: ObjC read at 0x10064 is unmapped
+PomeHLE::objc64: Skipping ObjC class at 0x100663290: ObjC read at 0x10064 is unmapped
+PomeHLE::objc64: Skipping ObjC class at 0x1006635d0: ObjC read at 0x10064 is unmapped
+PomeHLE::objc64: Skipping ObjC class at 0x100663960: ObjC read at 0x10064 is unmapped
+PomeHLE::objc64: Skipping ObjC class at 0x100663c50: ObjC read at 0x10064 is unmapped
+PomeHLE::objc64: Skipping ObjC class at 0x100663e08: ObjC string at 0x3d10000000010058 is unmapped
+PomeHLE::objc64: Skipping ObjC class at 0x1006750b0: ObjC read at 0x10064 is unmapped
+PomeHLE::objc64: Skipping ObjC class at 0x100663ff0: ObjC read at 0x10064 is unmapped
+PomeHLE::objc64: Skipping ObjC class at 0x100664108: ObjC read at 0x10064 is unmapped
+PomeHLE::objc64: Skipping ObjC class at 0x1006642f0: ObjC read at 0x10064 is unmapped
+PomeHLE::objc64: Skipping ObjC class at 0x1006644e0: ObjC read at 0x10064 is unmapped
+PomeHLE::objc64: Skipping ObjC class at 0x100664760: ObjC read at 0x10064 is unmapped
+PomeHLE::objc64: Skipping ObjC class at 0x100664968: ObjC read at 0x10064 is unmapped
+PomeHLE::objc64: Skipping ObjC class at 0x100664a80: ObjC read at 0x10064 is unmapped
+PomeHLE::objc64: Skipping ObjC class at 0x100664bb0: ObjC read at 0x10064 is unmapped
+PomeHLE::objc64: Skipping ObjC class at 0x100664c80: ObjC read at 0x10064 is unmapped
+PomeHLE::objc64: Skipping ObjC class at 0x100664d68: ObjC read at 0x10064 is unmapped
+PomeHLE::objc64: Skipping ObjC class at 0x100664f80: ObjC read at 0x10064 is unmapped
+PomeHLE::objc64: Skipping ObjC class at 0x100665150: ObjC read at 0x10064 is unmapped
+PomeHLE::objc64: Skipping ObjC class at 0x100665310: ObjC read at 0x10064 is unmapped
+PomeHLE::objc64: Skipping ObjC class at 0x1006653f0: ObjC read at 0x10064 is unmapped
+PomeHLE::objc64: Skipping ObjC class at 0x100665550: ObjC read at 0x10064 is unmapped
+PomeHLE::objc64: Skipping ObjC class at 0x1006656a8: ObjC read at 0x10064 is unmapped
+PomeHLE::objc64: Skipping ObjC class at 0x1006657e0: ObjC read at 0x10064 is unmapped
+PomeHLE::objc64: Skipping ObjC class at 0x100665950: ObjC read at 0x10064 is unmapped
+PomeHLE::objc64: Skipping ObjC class at 0x100665be0: ObjC read at 0x10064 is unmapped
+PomeHLE::objc64: Skipping ObjC class at 0x100665db8: ObjC string at 0x5c78000000010058 is unmapped
+PomeHLE::objc64: Skipping ObjC class at 0x100665f40: ObjC read at 0x10064 is unmapped
+PomeHLE::objc64: Skipping ObjC class at 0x100666120: ObjC read at 0x10064 is unmapped
+PomeHLE::objc64: Skipping ObjC class at 0x100666328: ObjC read at 0x10064 is unmapped
+PomeHLE::objc64: Skipping ObjC class at 0x100666538: ObjC read at 0x10064 is unmapped
+PomeHLE::objc64: Skipping ObjC class at 0x100666760: ObjC read at 0x10064 is unmapped
+PomeHLE::objc64: Skipping ObjC class at 0x100666900: ObjC read at 0x10064 is unmapped
+PomeHLE::objc64: Skipping ObjC class at 0x100666b08: ObjC read at 0x10064 is unmapped
+PomeHLE::objc64: Skipping ObjC class at 0x100666be8: ObjC read at 0x10064 is unmapped
+PomeHLE::objc64: Skipping ObjC class at 0x100666d48: ObjC read at 0x10064 is unmapped
+PomeHLE::objc64: Skipping ObjC class at 0x100666e08: ObjC read at 0x10064 is unmapped
+PomeHLE::objc64: Skipping ObjC class at 0x100667100: ObjC read at 0x10064 is unmapped
+PomeHLE::objc64: Skipping ObjC class at 0x100667218: ObjC read at 0x10064 is unmapped
+PomeHLE::objc64: Skipping ObjC class at 0x1006673f8: ObjC string at 0x7270000000010058 is unmapped
+PomeHLE::objc64: Skipping ObjC class at 0x100667508: ObjC read at 0x10064 is unmapped
+PomeHLE::objc64: Skipping ObjC class at 0x1006676e8: ObjC string at 0x7560000000010058 is unmapped
+PomeHLE::objc64: Skipping ObjC class at 0x100667888: ObjC string at 0x7748000000010058 is unmapped
+PomeHLE::objc64: Skipping ObjC class at 0x100667ad0: ObjC read at 0x10064 is unmapped
+PomeHLE::objc64: Skipping ObjC class at 0x100667c10: ObjC read at 0x10064 is unmapped
+PomeHLE::objc64: Skipping ObjC class at 0x100667e88: ObjC read at 0x10064 is unmapped
+PomeHLE::objc64: Skipping ObjC class at 0x100668090: ObjC read at 0x10064 is unmapped
+PomeHLE::objc64: Skipping ObjC class at 0x100668250: ObjC read at 0x10064 is unmapped
+PomeHLE::objc64: Skipping ObjC class at 0x100668438: ObjC read at 0x10064 is unmapped
+PomeHLE::objc64: Skipping ObjC class at 0x1006685d0: ObjC read at 0x10064 is unmapped
+PomeHLE::objc64: Skipping ObjC class at 0x100668788: ObjC read at 0x10064 is unmapped
+PomeHLE::objc64: Skipping ObjC class at 0x1006689d0: ObjC read at 0x10064 is unmapped
+PomeHLE::objc64: Skipping ObjC class at 0x100668b20: ObjC string at 0x8a58000000010058 is unmapped
+PomeHLE::objc64: Skipping ObjC class at 0x100677cd8: ObjC read at 0x10064 is unmapped
+PomeHLE::objc64: Skipping ObjC class at 0x100668c68: ObjC string at 0x8b70000000010058 is unmapped
+PomeHLE::objc64: Skipping ObjC class at 0x100668db0: ObjC string at 0x8cb8000000010058 is unmapped
+PomeHLE::objc64: Skipping ObjC class at 0x100668e70: ObjC read at 0x10064 is unmapped
+PomeHLE::objc64: Skipping ObjC class at 0x100668fd0: ObjC string at 0x8f08000000010058 is unmapped
+PomeHLE::objc64: Skipping ObjC class at 0x1006690d8: ObjC read at 0x10064 is unmapped
+PomeHLE::objc64: Skipping ObjC class at 0x100669198: ObjC read at 0x10064 is unmapped
+PomeHLE::objc64: Skipping ObjC class at 0x100669618: ObjC read at 0x10064 is unmapped
+PomeHLE::objc64: Skipping ObjC class at 0x100678248: ObjC read at 0x10064 is unmapped
+PomeHLE::objc64: Skipping ObjC class at 0x100678318: ObjC read at 0x10064 is unmapped
+PomeHLE::objc64: Skipping ObjC class at 0x100669920: ObjC read at 0x10064 is unmapped
+PomeHLE::objc64: Skipping ObjC class at 0x1006785e0: ObjC read at 0x10064 is unmapped
+PomeHLE::objc64: Skipping ObjC class at 0x100669ae0: ObjC read at 0x10064 is unmapped
+PomeHLE::objc64: Skipping ObjC class at 0x100669d08: ObjC read at 0x10064 is unmapped
+PomeHLE::objc64: Skipping ObjC class at 0x100678968: ObjC read at 0x10064 is unmapped
+PomeHLE::objc64: Skipping ObjC class at 0x100669ee8: ObjC read at 0x10064 is unmapped
+PomeHLE::objc64: Skipping ObjC class at 0x10066a018: ObjC read at 0x10064 is unmapped
+PomeHLE::objc64: Skipping ObjC class at 0x100678bb8: ObjC read at 0x10064 is unmapped
+PomeHLE::objc64: Skipping ObjC class at 0x10066a158: ObjC read at 0x10064 is unmapped
+PomeHLE::objc64: Skipping ObjC class at 0x10066a288: ObjC read at 0x10064 is unmapped
+PomeHLE::objc64: Skipping ObjC class at 0x10066a490: ObjC read at 0x10064 is unmapped
+PomeHLE::objc64: Skipping ObjC class at 0x10066a6d8: ObjC read at 0x10064 is unmapped
+PomeHLE::objc64: Skipping ObjC class at 0x10066a798: ObjC read at 0x10064 is unmapped
+PomeHLE::objc64: Skipping ObjC class at 0x10066ad30: ObjC read at 0x10064 is unmapped
+PomeHLE::objc64: Skipping ObjC class at 0x10066aed0: ObjC read at 0x10064 is unmapped
+PomeHLE::objc64: Skipping ObjC class at 0x10066b148: ObjC read at 0x10064 is unmapped
+PomeHLE::objc64: Skipping ObjC class at 0x10066b2d0: ObjC read at 0x10064 is unmapped
+PomeHLE::objc64: Skipping ObjC class at 0x10066b460: ObjC read at 0x10065 is unmapped
+PomeHLE::objc64: Skipping ObjC class at 0x10066b620: ObjC read at 0x10065 is unmapped
+PomeHLE::objc64: Skipping ObjC class at 0x10066b6e0: ObjC read at 0x10065 is unmapped
+PomeHLE::objc64: Skipping ObjC class at 0x100679300: ObjC read at 0x10065 is unmapped
+PomeHLE::objc64: Skipping ObjC class at 0x10066b850: ObjC string at 0xb7b8000000010058 is unmapped
+PomeHLE::objc64: Skipping ObjC class at 0x10066b998: ObjC read at 0x10065 is unmapped
+PomeHLE::objc64: Skipping ObjC class at 0x10066bb08: ObjC read at 0x10065 is unmapped
+PomeHLE::objc64: Skipping ObjC class at 0x10066bc20: ObjC read at 0x10065 is unmapped
+PomeHLE::objc64: Skipping ObjC class at 0x10066bd70: ObjC read at 0x10065 is unmapped
+PomeHLE::objc64: Skipping ObjC class at 0x10066bee0: ObjC read at 0x10065 is unmapped
+PomeHLE::objc64: Skipping ObjC class at 0x10066c0a8: ObjC read at 0x10065 is unmapped
+PomeHLE::objc64: Skipping ObjC class at 0x10066c250: ObjC read at 0x10065 is unmapped
+PomeHLE::objc64: Skipping ObjC class at 0x10066c310: ObjC read at 0x10065 is unmapped
+PomeHLE::objc64: Skipping ObjC class at 0x100679838: ObjC read at 0x10065 is unmapped
+PomeHLE::objc64: Skipping ObjC class at 0x10066c508: ObjC read at 0x10065 is unmapped
+PomeHLE::objc64: Skipping ObjC class at 0x1006799c0: ObjC read at 0x10065 is unmapped
+PomeHLE::objc64: Skipping ObjC class at 0x10066c610: ObjC read at 0x10065 is unmapped
+PomeHLE::objc64: Skipping ObjC class at 0x100679af0: ObjC read at 0x10065 is unmapped
+PomeHLE::objc64: Skipping ObjC class at 0x10066c6f0: ObjC read at 0x10065 is unmapped
+PomeHLE::objc64: Skipping ObjC class at 0x100679df0: ObjC read at 0x10065 is unmapped
+PomeHLE::objc64: Skipping ObjC class at 0x10067a560: ObjC read at 0x10065 is unmapped
+PomeHLE::objc64: Skipping ObjC class at 0x10067a828: ObjC read at 0x10065 is unmapped
+PomeHLE::objc64: Skipping ObjC class at 0x10067a8f8: ObjC read at 0x10065 is unmapped
+PomeHLE::objc64: Skipping ObjC class at 0x10066c8f0: ObjC read at 0x10065 is unmapped
+PomeHLE::objc64: Skipping ObjC class at 0x10067ab70: ObjC read at 0x10065 is unmapped
+PomeHLE::objc64: Skipping ObjC class at 0x10067ac18: ObjC read at 0x10065 is unmapped
+PomeHLE::objc64: Skipping ObjC class at 0x10067acb8: ObjC read at 0x10065 is unmapped
+PomeHLE::objc64: Skipping ObjC class at 0x10067ada0: ObjC read at 0x10065 is unmapped
+PomeHLE::objc64: Skipping ObjC class at 0x10067ae78: ObjC read at 0x10065 is unmapped
+PomeHLE::objc64: Skipping ObjC class at 0x10067af18: ObjC read at 0x10065 is unmapped
+PomeHLE::objc64: Skipping ObjC class at 0x10067aff0: ObjC read at 0x10065 is unmapped
+PomeHLE::objc64: Skipping ObjC class at 0x10067b0b8: ObjC read at 0x10065 is unmapped
+PomeHLE::objc64: Skipping ObjC class at 0x10067b178: ObjC string at 0x10058 is unmapped
+PomeHLE::objc64: Skipping ObjC class at 0x10067b210: ObjC read at 0x10065 is unmapped
+PomeHLE::objc64: Skipping ObjC class at 0x10067b2b0: ObjC read at 0x10065 is unmapped
+PomeHLE::objc64: Skipping ObjC class at 0x10067b358: ObjC read at 0x10065 is unmapped
+PomeHLE::objc64: Skipping ObjC class at 0x10067b400: ObjC read at 0x10065 is unmapped
+PomeHLE::objc64: Skipping ObjC class at 0x10067b518: ObjC read at 0x10065 is unmapped
+PomeHLE::objc64: Skipping ObjC class at 0x10067b5c0: ObjC read at 0x10065 is unmapped
+PomeHLE::objc64: Skipping ObjC class at 0x10067b670: ObjC read at 0x10065 is unmapped
+PomeHLE::objc64: Skipping ObjC class at 0x10066cac8: ObjC read at 0x10065 is unmapped
+PomeHLE::objc64: Skipping ObjC class at 0x10066cbc0: ObjC read at 0x10065 is unmapped
+PomeHLE::objc64: Skipping ObjC class at 0x10067ce28: ObjC read at 0x10065 is unmapped
+PomeHLE::objc64: Skipping ObjC class at 0x10066cce8: ObjC read at 0x10065 is unmapped
+PomeHLE::objc64: Skipping ObjC class at 0x10067d4e8: ObjC read at 0x10065 is unmapped
+PomeHLE::objc64: Skipping ObjC class at 0x10067d668: ObjC read at 0x10065 is unmapped
+PomeHLE::objc64: Skipping ObjC class at 0x10067dbd8: ObjC read at 0x10065 is unmapped
+PomeHLE::objc64: Skipping ObjC class at 0x10067e0f0: ObjC read at 0x10065 is unmapped
+PomeHLE::objc64: Skipping ObjC class at 0x10067e358: ObjC read at 0x10065 is unmapped
+PomeHLE::objc64: Skipping ObjC class at 0x10067e7e0: ObjC read at 0x10065 is unmapped
+PomeHLE::objc64: Skipping ObjC class at 0x10067ec88: ObjC read at 0x10065 is unmapped
+PomeHLE::objc64: Skipping ObjC class at 0x10067ef68: ObjC read at 0x10065 is unmapped
+PomeHLE::objc64: Skipping ObjC class at 0x10067f250: ObjC read at 0x10065 is unmapped
+PomeHLE::objc64: Skipping ObjC class at 0x10067f7c0: ObjC read at 0x10065 is unmapped
+PomeHLE::objc64: Skipping ObjC class at 0x10066d4a8: ObjC read at 0x10065 is unmapped
+PomeHLE::objc64: Skipping ObjC class at 0x10067fad8: ObjC read at 0x10065 is unmapped
+PomeHLE::objc64: Skipping ObjC class at 0x10067fc08: ObjC read at 0x10065 is unmapped
+PomeHLE::objc64: Skipping ObjC class at 0x100680430: ObjC read at 0x10065 is unmapped
+PomeHLE::objc64: Skipping ObjC class at 0x1006809c8: ObjC read at 0x10065 is unmapped
+PomeHLE::objc64: Skipping ObjC class at 0x100680a98: ObjC read at 0x10065 is unmapped
+PomeHLE::objc64: Skipping ObjC class at 0x100680b70: ObjC read at 0x10065 is unmapped
+PomeHLE::objc64: Skipping ObjC class at 0x100680ee0: ObjC read at 0x10065 is unmapped
+PomeHLE::objc64: Skipping ObjC class at 0x100681018: ObjC read at 0x10065 is unmapped
+PomeHLE::objc64: Skipping ObjC class at 0x100681188: ObjC read at 0x10065 is unmapped
+PomeHLE::objc64: Skipping ObjC class at 0x10066d690: ObjC string at 0xd5f8000000010058 is unmapped
+PomeHLE::objc64: Skipping ObjC class at 0x10066d790: ObjC read at 0x10065 is unmapped
+PomeHLE::objc64: Skipping ObjC class at 0x10066d960: ObjC read at 0x10065 is unmapped
+PomeHLE::objc64: Skipping ObjC class at 0x10066da60: ObjC read at 0x10065 is unmapped
+PomeHLE::objc64: Skipping ObjC class at 0x100681980: ObjC read at 0x10065 is unmapped
+PomeHLE::objc64: Skipping ObjC class at 0x100681a40: ObjC read at 0x10065 is unmapped
+PomeHLE::objc64: Skipping ObjC class at 0x100681b40: ObjC string at 0x10058 is unmapped
+PomeHLE::objc64: Skipping ObjC class at 0x10066dc08: ObjC read at 0x10065 is unmapped
+PomeHLE::objc64: Skipping ObjC class at 0x10066ddb0: ObjC read at 0x10065 is unmapped
+PomeHLE::objc64: Skipping ObjC class at 0x10066e080: ObjC string at 0xdfb8000000010058 is unmapped
+PomeHLE::objc64: Skipping ObjC class at 0x10066e8a8: ObjC read at 0x10065 is unmapped
+PomeHLE::objc64: Skipping ObjC class at 0x100681e20: ObjC string at 0x10058 is unmapped
+PomeHLE::objc64: Skipping ObjC class at 0x100681eb8: ObjC string at 0x10058 is unmapped
+PomeHLE::objc64: Skipping ObjC class at 0x100682000: ObjC read at 0x10065 is unmapped
+PomeHLE::objc64: Skipping ObjC class at 0x1006821d8: ObjC read at 0x10065 is unmapped
+PomeHLE::objc64: Using stub class NSAttributedString (all messages return nil)
+PomeHLE::objc64: Using stub class NSByteCountFormatter (all messages return nil)
+PomeHLE::objc64: Using stub class NSDateFormatter (all messages return nil)
+PomeHLE::objc64: Using stub class NSFileCoordinator (all messages return nil)
+PomeHLE::objc64: Using stub class NSHTTPURLResponse (all messages return nil)
+PomeHLE::objc64: Using stub class NSISO8601DateFormatter (all messages return nil)
+PomeHLE::objc64: Using stub class NSJSONSerialization (all messages return nil)
+PomeHLE::objc64: Using stub class NSLayoutConstraint (all messages return nil)
+PomeHLE::objc64: Using stub class NSListFormatter (all messages return nil)
+PomeHLE::objc64: Using stub class NSMutableAttributedString (all messages return nil)
+PomeHLE::objc64: Using stub class NSMutableString (all messages return nil)
+PomeHLE::objc64: Using stub class NSNumberFormatter (all messages return nil)
+PomeHLE::objc64: Using stub class NSOperationQueue (all messages return nil)
+PomeHLE::objc64: Using stub class NSProcessInfo (all messages return nil)
+PomeHLE::objc64: Using stub class NSProgress (all messages return nil)
+PomeHLE::objc64: Using stub class NSRegularExpression (all messages return nil)
+PomeHLE::objc64: Using stub class NSRelativeDateTimeFormatter (all messages return nil)
+PomeHLE::objc64: Using stub class NSTextCheckingResult (all messages return nil)
+PomeHLE::objc64: Using stub class NSURLSession (all messages return nil)
+PomeHLE::objc64: Using stub class NSURLSessionConfiguration (all messages return nil)
+PomeHLE::objc64: Using stub class NSValue (all messages return nil)
+PomeHLE::objc64: Using stub class OS_dispatch_queue (all messages return nil)
+PomeHLE::objc64: Using stub class AVAudioEngine (all messages return nil)
+PomeHLE::objc64: Using stub class AVAudioPCMBuffer (all messages return nil)
+PomeHLE::objc64: Using stub class AVAudioPlayerNode (all messages return nil)
+PomeHLE::objc64: Using stub class AVAudioSession (all messages return nil)
+PomeHLE::objc64: Using stub class AVCaptureDevice (all messages return nil)
+PomeHLE::objc64: Using stub class CABTMIDICentralViewController (all messages return nil)
+PomeHLE::objc64: Using stub class NSCache (all messages return nil)
+PomeHLE::objc64: Using stub class NSInputStream (all messages return nil)
+PomeHLE::objc64: Using stub class NSMutableOrderedSet (all messages return nil)
+PomeHLE::objc64: Using stub class NSOutputStream (all messages return nil)
+PomeHLE::objc64: Using stub class NSRunLoop (all messages return nil)
+PomeHLE::objc64: Using stub class CLLocationManager (all messages return nil)
+PomeHLE::objc64: Using stub class MPChangePlaybackPositionCommandEvent (all messages return nil)
+PomeHLE::objc64: Using stub class MPMediaItemArtwork (all messages return nil)
+PomeHLE::objc64: Using stub class MPNowPlayingInfoCenter (all messages return nil)
+PomeHLE::objc64: Using stub class MPRemoteCommand (all messages return nil)
+PomeHLE::objc64: Using stub class MPRemoteCommandCenter (all messages return nil)
+PomeHLE::objc64: Using stub class MPSeekCommandEvent (all messages return nil)
+PomeHLE::objc64: Using stub class PHPickerViewController (all messages return nil)
+PomeHLE::objc64: Using stub class CADisplayLink (all messages return nil)
+PomeHLE::objc64: Using stub class CALayer (all messages return nil)
+PomeHLE::objc64: Using stub class QLPreviewController (all messages return nil)
+PomeHLE::objc64: Using stub class QLThumbnailGenerationRequest (all messages return nil)
+PomeHLE::objc64: Using stub class QLThumbnailGenerator (all messages return nil)
+PomeHLE::objc64: Using stub class NSMutableParagraphStyle (all messages return nil)
+PomeHLE::objc64: Using stub class NSTextAttachment (all messages return nil)
+PomeHLE::objc64: Using stub class UIAction (all messages return nil)
+PomeHLE::objc64: Using stub class UIActivity (all messages return nil)
+PomeHLE::objc64: Using stub class UIActivityIndicatorView (all messages return nil)
+PomeHLE::objc64: Using stub class UIActivityViewController (all messages return nil)
+PomeHLE::objc64: Using stub class UIAlertAction (all messages return nil)
+PomeHLE::objc64: Using stub class UIAlertController (all messages return nil)
+PomeHLE::objc64: Using stub class UIBarButtonItem (all messages return nil)
+PomeHLE::objc64: Using stub class UIBezierPath (all messages return nil)
+PomeHLE::objc64: Using stub class UIBlurEffect (all messages return nil)
+PomeHLE::objc64: Using stub class UIButton (all messages return nil)
+PomeHLE::objc64: Using stub class UICollectionReusableView (all messages return nil)
+PomeHLE::objc64: Using stub class UICollectionView (all messages return nil)
+PomeHLE::objc64: Using stub class UICollectionViewCell (all messages return nil)
+PomeHLE::objc64: Using stub class UICollectionViewCompositionalLayout (all messages return nil)
+PomeHLE::objc64: Using stub class UICollectionViewFlowLayout (all messages return nil)
+PomeHLE::objc64: Using stub class UICollectionViewFlowLayoutInvalidationContext (all messages return nil)
+PomeHLE::objc64: Using stub class UICollectionViewLayout (all messages return nil)
+PomeHLE::objc64: Using stub class UICollectionViewLayoutAttributes (all messages return nil)
+PomeHLE::objc64: Using stub class UICollectionViewListCell (all messages return nil)
+PomeHLE::objc64: Using stub class UICollectionViewUpdateItem (all messages return nil)
+PomeHLE::objc64: Using stub class UIColor (all messages return nil)
+PomeHLE::objc64: Using stub class UIColorPickerViewController (all messages return nil)
+PomeHLE::objc64: Using stub class UIContextMenuConfiguration (all messages return nil)
+PomeHLE::objc64: Using stub class UIContextMenuInteraction (all messages return nil)
+PomeHLE::objc64: Using stub class UIContextualAction (all messages return nil)
+PomeHLE::objc64: Using stub class UIControl (all messages return nil)
+PomeHLE::objc64: Using stub class UIDatePicker (all messages return nil)
+PomeHLE::objc64: Using stub class UIDeferredMenuElement (all messages return nil)
+PomeHLE::objc64: Using stub class UIDocumentInteractionController (all messages return nil)
+PomeHLE::objc64: Using stub class UIDocumentPickerViewController (all messages return nil)
+PomeHLE::objc64: Using stub class UIEditMenuConfiguration (all messages return nil)
+PomeHLE::objc64: Using stub class UIEditMenuInteraction (all messages return nil)
+PomeHLE::objc64: Using stub class UIFontDescriptor (all messages return nil)
+PomeHLE::objc64: Using stub class UIFontMetrics (all messages return nil)
+PomeHLE::objc64: Using stub class UIGestureRecognizer (all messages return nil)
+PomeHLE::objc64: Using stub class UIGlassContainerEffect (all messages return nil)
+PomeHLE::objc64: Using stub class UIGlassEffect (all messages return nil)
+PomeHLE::objc64: Using stub class UIGraphicsImageRenderer (all messages return nil)
+PomeHLE::objc64: Using stub class UIGraphicsImageRendererFormat (all messages return nil)
+PomeHLE::objc64: Using stub class UIImagePickerController (all messages return nil)
+PomeHLE::objc64: Using stub class UIImageSymbolConfiguration (all messages return nil)
+PomeHLE::objc64: Using stub class UIImageView (all messages return nil)
+PomeHLE::objc64: Using stub class UIImpactFeedbackGenerator (all messages return nil)
+PomeHLE::objc64: Using stub class UIKeyCommand (all messages return nil)
+PomeHLE::objc64: Using stub class UILabel (all messages return nil)
+PomeHLE::objc64: Using stub class UILayoutGuide (all messages return nil)
+PomeHLE::objc64: Using stub class UILongPressGestureRecognizer (all messages return nil)
+PomeHLE::objc64: Using stub class UIMenu (all messages return nil)
+PomeHLE::objc64: Using stub class UIMenuController (all messages return nil)
+PomeHLE::objc64: Using stub class UIMenuElement (all messages return nil)
+PomeHLE::objc64: Using stub class UIMenuSystem (all messages return nil)
+PomeHLE::objc64: Using stub class UINavigationBarAppearance (all messages return nil)
+PomeHLE::objc64: Using stub class UINotificationFeedbackGenerator (all messages return nil)
+PomeHLE::objc64: Using stub class UIOpenURLContext (all messages return nil)
+PomeHLE::objc64: Using stub class UIPanGestureRecognizer (all messages return nil)
+PomeHLE::objc64: Using stub class UIPasteboard (all messages return nil)
+PomeHLE::objc64: Using stub class UIPress (all messages return nil)
+PomeHLE::objc64: Using stub class UIPreviewParameters (all messages return nil)
+PomeHLE::objc64: Using stub class UIPreviewTarget (all messages return nil)
+PomeHLE::objc64: Using stub class UIPrintInfo (all messages return nil)
+PomeHLE::objc64: Using stub class UIPrintInteractionController (all messages return nil)
+PomeHLE::objc64: Using stub class UIProgressView (all messages return nil)
+PomeHLE::objc64: Using stub class UIScene (all messages return nil)
+PomeHLE::objc64: Using stub class UISceneConfiguration (all messages return nil)
+PomeHLE::objc64: Using stub class UIScreenEdgePanGestureRecognizer (all messages return nil)
+PomeHLE::objc64: Using stub class UIScrollView (all messages return nil)
+PomeHLE::objc64: Using stub class UISearchBar (all messages return nil)
+PomeHLE::objc64: Using stub class UISearchController (all messages return nil)
+PomeHLE::objc64: Using stub class UISegmentedControl (all messages return nil)
+PomeHLE::objc64: Using stub class UISheetPresentationControllerDetent (all messages return nil)
+PomeHLE::objc64: Using stub class UISlider (all messages return nil)
+PomeHLE::objc64: Using stub class UISplitViewController (all messages return nil)
+PomeHLE::objc64: Using stub class UIStackView (all messages return nil)
+PomeHLE::objc64: Using stub class UISwipeActionsConfiguration (all messages return nil)
+PomeHLE::objc64: Using stub class UISwipeGestureRecognizer (all messages return nil)
+PomeHLE::objc64: Using stub class UISwitch (all messages return nil)
+PomeHLE::objc64: Using stub class UITabBarAppearance (all messages return nil)
+PomeHLE::objc64: Using stub class UITabBarController (all messages return nil)
+PomeHLE::objc64: Using stub class UITabBarItem (all messages return nil)
+PomeHLE::objc64: Using stub class UITabBarItemAppearance (all messages return nil)
+PomeHLE::objc64: Using stub class UITableView (all messages return nil)
+PomeHLE::objc64: Using stub class UITableViewCell (all messages return nil)
+PomeHLE::objc64: Using stub class UITableViewController (all messages return nil)
+PomeHLE::objc64: Using stub class UITableViewHeaderFooterView (all messages return nil)
+PomeHLE::objc64: Using stub class UITapGestureRecognizer (all messages return nil)
+PomeHLE::objc64: Using stub class UITargetedPreview (all messages return nil)
+PomeHLE::objc64: Using stub class UITextField (all messages return nil)
+PomeHLE::objc64: Using stub class UITextSelectionRect (all messages return nil)
+PomeHLE::objc64: Using stub class UITextView (all messages return nil)
+PomeHLE::objc64: Using stub class UIToolbar (all messages return nil)
+PomeHLE::objc64: Using stub class UITraitCollection (all messages return nil)
+PomeHLE::objc64: Using stub class UIVisualEffect (all messages return nil)
+PomeHLE::objc64: Using stub class UIVisualEffectView (all messages return nil)
+PomeHLE::objc64: Using stub class UIWindowScene (all messages return nil)
+PomeHLE::objc64: Using stub class UIWindowSceneGeometryPreferencesIOS (all messages return nil)
+PomeHLE::objc64: Using stub class _UIContextMenuStyle (all messages return nil)
+PomeHLE::objc64: Using stub class _TtCs12_SwiftObject (all messages return nil)
+Error: "Guest execution halted at 0x500000e84 (now 0x5000002d0, lr 0x100231d58, sp 0x7000ffef0, x0 0x0, x19 0x0, x22 0x10058d4f1): Error(MemoryError); insn at pc 0xd4000b61; last fault: read64 at 0x40; last host calls: [\"_$s10Foundation3URLVMa (svc #465) at 0x500000e80\", \"_objc_release (svc #1410) at 0x500002c08\", \"_objc_release (svc #1410) at 0x500002c08\", \"_SecTaskCreateFromSelf (svc #1272) at 0x5000027b8\", \"_objc_retain (svc #1411) at 0x500002c10\", \"_$sSS10FoundationE19_bridgeToObjectiveCSo8NSStringCyF (svc #946) at 0x500001d88\", \"_objc_release (svc #1410) at 0x500002c08\", \"_objc_msgSend (svc #88) at 0x5000002b8\", \"_swift_once (svc #1558) at 0x5000030a8\", \"_objc_retainAutoreleasedReturnValue (svc #1414) at 0x500002c28\", \"_objc_msgSend (svc #88) at 0x5000002b8\", \"_objc_release (svc #1410) at 0x500002c08\"]; last messages: []; last nil sends: []"

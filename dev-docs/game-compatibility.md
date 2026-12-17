@@ -1097,6 +1097,25 @@ CALayer 按 contentsScale 分配绘制位图并映射逻辑坐标，UIKit 文字
   BioShock 每帧都不碰最后 1 列，放大约 3 像素的绿色竖线）。清零后该列
   变黑。
 
+BIO-MENU-02：用户反馈华为真机上 BioShock 1.3.5 主菜单点不了。截图和调试日志确认
+触控命中链路本身正常：点 New Game 时 `UIWindow hitTest` 返回的是 `UIButton`，
+但 `UIControl::touchesBegan` 打印 `enabled=false` 并直接返回。继续回溯发现
+`-[IPhoneAppDelegate showMainMenu:]` 创建两组重叠菜单按钮：前 8 个保持可用，
+后 10 个调用 `setEnabled:NO` 并 `setHidden:YES`（它们是隐藏的重复菜单项，与可见按钮
+占据相同坐标）。`UIButton::hitTest:withEvent:` 和 `UISwitch::hitTest:withEvent:`
+为让事件直达控件而覆盖了 `UIView` 的实现，却漏掉了 `isHidden`、`alpha` 和
+`isUserInteractionEnabled` 判断，导致命中测试穿透到隐藏的禁用按钮，真实可见且
+可用的按钮永远收不到触摸。修复：在 `UIView` 抽出 `allows_hit_test()` 统一可见性
+门控，并在 `UIButton`、`UISwitch` 的 `hitTest` 覆盖中复用（同时 `UIView` 自身也改用它），
+另加 `canHandleRequest:` 对标准 `http`/`https`/`file` scheme 返回 true，使离线失败
+后端能正常创建连接并通过 `connection:didFailWithError:` 通知调用方（避免 PlayHaven
+等调用方因 canHandleRequest 为 false 直接跳过请求而悬挂）。真机 Huawei
+SUP-AL90a（Android 12）重新构建安装后，冷启动到主菜单点击 New Game 打开难度菜单，
+再点击进入 Loading/0-Lighthouse 新游戏加载；截图及日志见
+`dev-docs/arm64-evidence/bioshock-menu-final-*.png`、`bioshock-menu-final.log`。
+`cargo test --lib` 434 passed / 0 failed / 20 ignored；APK SHA-256
+`879e05d850c0654df917835ea0b58f97f15b618e7951c3263466bdcc7e89ce93`。未提交、未推送。
+
 已知问题（待观察/待修）：
 
 - 开场 `PlaneSequence.m4v` 走 `MPMoviePlayerController`，我们只是桩，
@@ -1284,6 +1303,101 @@ CALayer 按 contentsScale 分配绘制位图并映射逻辑坐标，UIKit 文字
   `*-window-deep-round-2026-12-16.png`。
 - 未提交、未推送。
 
+### Fieldrunners ARM64 deep foundation 打开后的阻塞链（FR-ARM64-008，2026-12-16）
+
+- 默认关闭的 `POMEHLE_ARM64_DEEP_FOUNDATION=1` 路径上，前一轮遗留的 PLCrashReporter
+  `setCrashCallbacks:` `callbacks->version == 0` 断言根因是 ObjC 非脆弱 ivar 没有按
+  libobjc `moveIvars` 滑动：`BITCrashManager._crashCallBacks` 静态偏移 56 与父类
+  `BITHockeyBaseManager._appIdentifier`(56) 重叠。现已按访客父类运行时布局滑动访客子类
+  ivar（跳过 HLE/stub 父类）。
+- 其后依次修复：libclosure 块 `__block` 栈单元未复制到 heap（补 copy helper 调用、
+  `__Block_object_assign` / `__Block_object_dispose`、extended byref ahead-of-stack
+  转发）；weak 运行时 `_objc_copyWeak` 槽到槽语义与 `_objc_initWeak` / `_objc_storeWeak` /
+  `_objc_loadWeakRetained`；deep 层 Foundation/UIKit 导数数据符号（如 `_NSLocaleIdentifier`）
+  被绑成 trampoline 代码字节的问题（改为真实字符串对象指针槽）；deep 层缺失的
+  `NSUUID` / `NSTimeZone` / `UIColor` / `NSOperationQueue` / `NSDateFormatter` /
+  `NSMutableString` / `NSJSONSerialization` 及一批 Foundation/UIKit 选择器。
+- 验证（2026-12-16）：deep-ON 标题探针 84.17 s（`title_screen -> map_selection`，
+  `unrecognized=[]`）；deep-ON 严格地图回归 170.73 s（`green_pixels=58687`，`draws=14`，
+  `unrecognized=[]`）；默认 deep-off 标题探针 83.35 s、严格地图回归 170.69 s；
+  最小 ARM64 App 0.17 s；`cargo test --lib` 412 通过 / 0 失败 / 20 跳过；
+  两个修改文件 `rustfmt --check` 无差异。
+- 本轮未重跑 deep-ON 的落塔 / 非法落点严格回归与真实 macOS 窗口触摸；仅证明 deep
+  foundation 层能把 Fieldrunners 带到标题页 / 选图 / 地图，不宣称通用 iOS 11 兼容或可玩。
+- 详见 `dev-docs/arm64.md` §16；证据在 `dev-docs/arm64-evidence/arm64-deep-foundation-fix7-*.log`。
+- 未提交、未推送。
+
+
+### Fieldrunners ARM64 deep foundation 首局玩法对照与真实窗口（FR-ARM64-009，2026-12-16）
+
+- 固定同一 Fieldrunners 1.8.180368 双架构包，deep-ON/`POMEHLE_ARM64_DEEP_FOUNDATION=1`
+  与 deep-OFF 严格对照（同一测试二进制、各自由空基线复制的隔离存档）均通过：
+  `strict_tower_placement` 均在 tile `(3,6)` 落塔，`resources 15 -> 10 (cost 5)`，
+  `damage_events=189`，`lives 20 -> 20`；`strict_tower_rejection` 均拒绝已占格
+  `valid=0 resources=10 towers=[153]`，道路结果 `towers=[153,228] resources=6 spent=4 cost=5`。
+  未发现 deep-ON 独有玩法回归。注意 `_projectileList` 诊断计数两边都为 0，开火证据来自
+  敌人扣血/击杀。
+- deep-ON 真实 macOS 横屏窗口（真 CGEvent 鼠标，隔离存档）冷启动：
+  CANCEL 推广弹窗 → PLAY → Grasslands → 等待 `state=1 countdown=10.0000` 后点屏幕解暂停
+  → 拖 $5 塔 `291,288 -> 53.33,138.67` 得 `valid=1 resources 15->10 towers 0->1`
+  → 再拖同格 `valid=0 resources=10 towers=1` → 第一波 `wave=0` 敌人 health
+  `32.6 -> 26.6 -> ... -> -1.0`、resources `10->11`，随后 `wave=1 resources=12`。
+  截图/日志前缀 `fieldrunners-arm64-deep-on-*-2026-12-16.png`、
+  `arm64-s17-deep-on-window-2026-12-16.log`。
+- 回归：最小 ARM64 App 通过（`touchCount after one touch: 1`）；默认 ARMv7 同包
+  Fieldrunners 与 ARMv6 HoldEm 真实窗口标题/菜单正常（分别 `Loading armv7 slice` /
+  `Loading armv6 slice`）；`cargo test --lib` 412 通过 / 0 失败 / 20 跳过；
+  `rustfmt --check src/arm64_session.rs src/arm64_window.rs` 无差异。
+- 第二款纯 ARM64 App（Reynard 0.22.1 build 2222a37，com.minh-ton.Reynard，thin arm64，
+  MinimumOSVersion 13.0）冷启动首次失败：241 次 `Skipping ObjC class ... ObjC read at
+  0x10064 is unmapped` 后 guest 在 `0x500000e84` 以 `MemoryError read64 at 0x40` 崩溃
+  （`_$s10Foundation3URLVMa`/`_objc_release`/`_SecTaskCreateFromSelf`），未到首屏；
+  未据此铺开新框架。
+- 详见 `dev-docs/arm64.md` §17；证据在 `dev-docs/arm64-evidence/arm64-s17-*`。
+- 未提交、未推送。
+
+
+### Terraria 4.4.14 纯 ARM64 实验窗口首次启动（FR-ARM64-010，2026-12-16）
+
+- 固定包 `~/Downloads/f81235f8221923cb012276fb89cf3d85.ipa`：Terraria 4.4.14
+  （build 101081，com.505games.terraria，MinimumOSVersion 11.0，横屏，thin arm64 主程序
+  70,704 字节 Unity launcher，内嵌 thin arm64 `UnityFramework` / `PlayFabParty`）。
+- 初始失败：`Image has no __objc_classlist section`（exit 1）。已做最小通用修复：
+  `Objc64Runtime::load_image` 将缺少 `__objc_classlist` 视为 0 个 ObjC 类并补单测；无游戏特判。
+- 修复后首个阻塞：`NSBundle` 的 `-isLoaded`/`-load`/`-principalClass` 未识别，当前 ARM64
+  session 不加载 `.app/Frameworks`，`UnityFramework` 未加载、`runUIApplicationMain...` 未进入；
+  窗口纯黑，未到可交互首屏/点击。按范围未铺开内嵌 framework 加载。
+- 证据：`dev-docs/arm64.md` §18、`dev-docs/arm64-evidence/arm64-s18-terraria-*`、
+  `terraria-arm64-window-black-2026-12-16.png`。`cargo test --lib` 413 passed / 0 failed / 20 ignored。
+- 未提交、未推送。
+
+### ARM64 最小内嵌 framework 加载链路与 Terraria 复测（FR-ARM64-011，2026-12-16）
+
+- 实现最小多镜像加载：`mach_o64` 支持 dylib/bundle filetype 与独立 slide 基址，
+  `dyld64` 拆分 `rebase_image`/`bind_symbols`，`objc64` 增加镜像类名加载与 bundle 对象路径，
+  `arm64_session` 增加 `GuestImageRecord`、包内 framework 依赖递归、rebase→ObjC→bind→`+load`→
+  `__mod_init_func` 顺序、`NSBundle` 的 `+bundleWithPath:`/`-isLoaded`/`-load`/`-principalClass`
+  拦截及失败缓存；无宿主 `dlopen`、无游戏名/Bundle ID 特判。
+- 自制 `tests/arm64_framework_app/build/FrameworkTestApp.app` 通过：guest 真实路径加载内嵌
+  `Tiny.framework`，`isLoaded` false→true，`load` YES，`principalClass` 为真实类
+  `TinyAnswer@0x200008140`，调用 `answer` 得 4242，`initializerCount`/`loadCount` 均为 1，
+  重复 `load` 不重复映射/初始化；缺失或非 Mach-O framework 明确失败。独立映射
+  `0x200000000`，`first_missing=None`。
+- Terraria 4.4.14（build 101081，deep-off，隔离存档）仍未通过：`UnityFramework` 映射到
+  `0x200000000` 后，其依赖 `PlayFabParty` 映射到 `0x203000000`，绑定 2779 个符号、545 个
+  未解析、首个 `__ZNKSt11logic_error4whatEv`；第 313 个 `__mod_init_func` 初始化器调用
+  未实现的 C++ stdlib 符号导致 `MemoryError`（`write64 at 0x20`）。`NSBundle -load` 返回 NO、
+  `principalClass` nil，未进入 `runUIApplicationMainWithArgc:argv:`；窗口 480x352 纯黑，
+  未到首屏/点击。
+- 回归：`cargo test --lib` 414 passed / 0 failed / 20 ignored；最小 ARM64 App 通过且
+  `touchCount=1`；Fieldrunners ARM64 deep-off 严格进图/落塔/拒绝四项通过（严格日志另含
+  §8.1 已标注过时的历史 interaction 诊断失败）；默认 ARMv7 Fieldrunners 与 ARMv6 HoldEm
+  真实窗口正常；`rustfmt --edition 2021 --check` 相关文件通过。
+- 证据：`dev-docs/arm64.md` §19、`dev-docs/arm64-evidence/arm64-s19-*`；最终
+  `target/debug/PomeHLE` SHA-256 `210e2063ab537fd376921ceda0cb57b915f53e67ad579f33a9cda7c41f8b2ab7`。
+  未改原包/真实存档，ARM64 实验与 deep foundation 默认关闭不变，双架构默认 ARMv7；
+  未提交、未推送。
+
 ### MC4 片头后黑屏排查（MC4-MENU-20261214）
 
 - 用户确认 Fieldrunners 正常。MC4 1.2.1 在华为热点设备上播放片头后黑屏，视频结束通知和 GL draw 已出现，当前日志没有明确 panic。菜单截图为全黑；与 12 月 10 日启动黑帧场景类似，尚不能断言何时回归。
@@ -1374,3 +1488,81 @@ CALayer 按 contentsScale 分配绘制位图并映射逻辑坐标，UIKit 文字
 - 对照：修后捕获 32 次 OpenAL 上传，13 个 22050 Hz 单声道 PCM16 缓冲区与 R34 发动机样本长度对应（文件长度减 4096 字节）。前 1000 次 AL_PITCH 调用均为 1.0，记录上限使本轮无法从数值证明后续变调幅度。听感结论来自用户真机对照。临时证据在 /private/tmp/shift-audio-pkg/ 的 race6.log、after5.log、engines.txt。
 - CodeBuddy NFSS2-004-R 只读复核：提醒 WAV 非对齐字节读取、短读和旧包名特判的回归风险。Lead 核对 hound 的 seek 会乘声道数，整帧定位无误。该游戏从 0 按实际 PCM 字节数整段读取，未调整其他读取契约。非对齐读、其他解码后端回退和 Mirror’s Edge 真机交叉验证待单独跟进。
 - 验证：最终 cargo test --lib 411 通过、0 失败、20 忽略，涉及 Rust 文件格式和 diff 检查通过。移除本轮临时隔离及音高探针后重新构建并覆盖安装，手机与本地 fix.apk 的 SHA-256 均为 cecd22d1187a74f925b4f50de3d0bbbc0b317bdd5f7944ab3bde3956317ea55b。最终包未再次操作真实存档。
+
+### Terraria ARM64 PlayFabParty 第 313 初始化器与 std::string ABI（FR-ARM64-012，2026-12-16）
+
+- 固定 Terraria 4.4.14（build 101081）纯 ARM64 包、deep-off、隔离存档复测。PlayFabParty 第 313 个模块初始化器（RVA `0x298184`）原先因 libc++ `basic_string` 初始化/拷贝/析构未实现，在 pair 拷贝构造返回 `x0=0` 后触发 `write64 at 0x20`。
+- 在 `src/arm64_session.rs` 按 guest 侧 24 字节 alternate-layout 实现 `basic_string::__initEPKcm`、`C1ERKS5_`、`D1Ev` 的通用 HLE（短串内联、长串独立 guest heap buffer、深拷贝、24 字节析构范围）；并补齐 #313 字符串键 map 比较实际调用的 `_memcmp` 无符号字节比较。无包名/Bundle ID 特判，未写 guest 字段之外的数据，未调用游戏内部方法。
+- 新增 `tests/arm64_cpp_string_app/`（iOS ARM64 SDK、`-nostdlib++`）验证短/长/堆字符串、拷贝独立所有权、修改源 buffer 不影响副本、带 `0xA5` guard 的相邻析构安全与 `memcmp` 顺序；`arm64_cpp_basic_string_abi_matches_guest_layout` 通过。
+- Terraria 复测确认 #313 进入并返回 `x0=0`，旧故障消失；#314–#317 通过，随后停在 #318（RVA `0x325d20`，`__GLOBAL__sub_I_XrneGlobal.cpp`）的 `___cxa_guard_acquire`（未实现返回 0 被当作已初始化，`BumblelionLogger::GetInstance()` 返回零初始化静态存储，随后 `read64 at 0x40`）。PlayFabParty 仍未完成加载；UnityFramework 未进入初始化；`NSBundle -load` 返回 NO，未进入 `runUIApplicationMainWithArgc:argv:`，窗口仍为 480×352 黑窗。
+- 回归：`cargo test --lib` 415 passed / 0 failed / 20 ignored；自制 C++ ABI 测试通过；Tiny.framework 重复加载/坏包测试通过；最小 ARM64 App 启动＋一次触摸通过；Fieldrunners ARM64 四个严格测试按名逐个通过（冷启动选图、地图可见、落塔与第一波、同格拒绝）；同包默认 ARMv7 Fieldrunners 与 ARMv6 HoldEm 真实窗口通过；rustfmt 检查通过。最终构建 SHA-256 `4fb16f62f19f481a863c69ad1db4940b6750684a378f9c7b8a00c7f7ad1570a5`，证据归档在 `dev-docs/arm64-evidence/arm64-s20-*`，详见 `dev-docs/arm64.md` §20。未提交、未推送。
+
+### Terraria ARM64 PlayFabParty 第 318 初始化器：C++ guard HLE 与 UnityFramework #37（FR-ARM64-013，2026-12-16）
+
+- 固定 Terraria 4.4.14（build 101081）纯 ARM64 包、deep-off、隔离存档。上一轮 PlayFabParty #318（RVA `0x325d20`，`BumblelionLogger::GetInstance`）因 `___cxa_guard_acquire` 未实现（未知 SVC 返回 0 被当成已初始化）在零初始化静态存储上触发 `read64 at 0x40`。
+- 在 `src/arm64_session.rs` 实现通用 C++ 局部静态 guard HLE，仅操作 guest guard byte 0：`___cxa_guard_acquire`（`0x01` 已初始化返回 0；`0x02` 正在初始化返回明确错误；否则置 `0x02` 返回 1）、`___cxa_guard_release`（清 `0x02` 置 `0x01` 返回 0）、`___cxa_guard_abort`（清 `0x02` 返回 0），并注册到已知 ARM64 HLE 符号。无包名/Bundle ID 特判，未跳过初始化器、未伪造返回值或预写 guest 对象。新增 `POMEHLE_ARM64_CPP_TRACE=1` 可选 trace（默认关闭）。
+- 新增 `tests/arm64_cpp_guard_app/`（真实 iOS ARM64 SDK、`-nostdlib++`）测试编译器生成的函数局部 static、acquire/abort 重试、release 后重复 acquire 返回 0、独立 guard、相邻 `0xA5` canary 不被破坏；`arm64_cpp_guard_acquire_release_abort_match_guest_abi` 通过（1 passed）。最终二进制 SHA-256 `3b233c758599680e9d4ba2cd918a7935a2bda2091ccaa149a3c72c96593966dd`。
+- Terraria 复测：PlayFabParty（base/slide `0x203000000`，`bound=2779 direct=43 unresolved=538`，`objc_classes=1`）321 个 module initializer 全部返回；#318 acquire `state 0x00→0x02 returned_x0=0x1`、release `0x02→0x01 returned_x0=0x0`、leave `returned_x0=0x0`，旧 `read64 at 0x40` 消失；`loaded framework ... module_initializers=321 principal="AudioFocusHandleObjC"@0x203668ce0`。
+- 随后 UnityFramework 完成映射（`0x200000000`）与绑定（`classes=61 bound=2235 direct=734 unresolved=656 first_missing=Some("_NDR_record")`），initializer #1–#36 返回，#37（RVA `0x16c6f8`）失败：`_dispatch_semaphore_create` 与 `_abort` 未实现返回 0，走了失败路径并在 `0x8` 触发 `write32`（`Error(MemoryError)`）。`NSBundle -load` 返回 NO，`-principalClass` 为 `""@0x0`，**未进入 `runUIApplicationMainWithArgc:argv:` / Unity 启动**，实验窗口仍为 480×352 黑窗（`arm64-s21-terraria-window-black.png`）。下一阻塞：`_dispatch_semaphore_create/signal/wait` 与 `_abort` 的通用语义，本轮未修。
+- 回归：`cargo test --lib` 416 passed / 0 failed / 20 ignored；自制 string ABI、guard ABI、Tiny.framework、最小 ARM64 App 触摸测试通过；Fieldrunners ARM64 四个严格测试按名逐个通过（87.25s / 180.00s / 459.91s / 544.19s）；同包默认 ARMv7 Fieldrunners 与 ARMv6 HoldEm 真实窗口及截图通过；rustfmt 检查通过。证据归档在 `dev-docs/arm64-evidence/arm64-s21-*`，详见 `dev-docs/arm64.md` §21。未提交、未推送。
+
+### GC-01 · 2026-12-16 · P2G 外接手柄 · 部分验证，实体回归待测
+
+[分组实测日志](controller-gc01.log) 中的 PASS 只代表相应检查。没有实体手柄，未评定游戏兼容性等级。CodeBuddy GC-01 只读排查后，Lead 复核 Android 输入、SDL、NSNotificationCenter、GCController 和版本选择路径，未找到按应用身份限制原生手柄输入的条件。
+
+- 华为 SUP_AL90a 已解压的原包 1.00.02 只有 ARMv7。另一个包 1.00.10（build 1.00.09）含 ARMv7 和 ARM64。两者完整可执行文件 SHA-256 不同，ARMv7 的 hxGamepadManager 方法地址也不同。两者均弱链接 GameController 类和连接、断开常量。两份 isOSVersionEnable 均比较 7.0。未验证翻译来源。
+- 原版命中内置 7.0、网络和 GameKit 配置，改 ID 的包未命中该项。手机 PomeHLE_options.txt 未见对应游戏覆盖。测试版不允许 run-as，未核实私有偏好和游戏内选项。没有复制用户存档。所有桌面对照都在独立新沙盒执行，启动阶段均未找到 terms.dat。原版、仅改身份的临时对照、实际变体统一使用空默认配置、空用户配置和显式 runtime_os 7.0。未改动用户的 Info.plist、版本选择规则或偏好。
+- stock / identity 使用同一原版二进制，临时副本只替换标识字段。variant 使用手机上的不同程序。固定同一 macOS 宿主、同一构建、SDL 虚拟手柄、ARMv7。三者均请求原生手柄并枚举到设备，未观察到读取 profile 或完成输入回调。不能从该启动阶段推断菜单或任务内行为。较早的长序列有窗口失焦，已保留错误行，另行串行复查。未复现改 ID 导致的发现差异。未用包名或触屏坐标兜底。
+- 已证实的独立缺陷是旧构建会在 iOS 6.1 暴露 GCController，在 7.0 提供 8.0 才有的按压变化回调，且单纯观察连接通知就会关闭触控映射。现在用已解析系统版本控制类、弱引用通知常量、dlopen 及选择器。数据来源与 UIDevice 一致，不直接读取构建 SDK。查询有效 profile 才切到原生输入，最后一台断开后恢复映射。扩展 profile 检查 SDL 双摇杆及双扳机轴绑定，标准 profile 不暴露额外控件。未新增游戏配置。
+
+| runtime_os | 自制 ARMv7 App 实测 | 依据 |
+| --- | --- | --- |
+| 6.1 | 旧版错误暴露类，新版动态查找和类消息均不可用 | GameController 自 iOS 7 引入 |
+| 7.0 | 两个 ID 的同一程序哈希均通过。连接通知、枚举、按下与松开、轴及 profile 回调、断开和重连正常，未暴露 pressedChangedHandler | GCController.h、GCControllerButtonInput.h |
+| 8.0 | 上述事件通过，另确认按压变化回调 | [Apple pressedChangedHandler](https://developer.apple.com/documentation/gamecontroller/gccontrollerbuttoninput/pressedchangedhandler) |
+
+复测命令为 `python3 dev-scripts/controller-smoke-test.py --native-fixture --fixture-os 7.0 --delay 0`，可切换 6.1 / 8.0，或加 `--fixture-id net.example.pad-demo`。P2G 观测使用 `--app <解压目录> --isolated-options --delay 6 --timeout 39 --expect 'App enumerated a connected GameController' -- --system-version=7.0`。短对照将输入间隔改为 160 ms。运行时保持窗口在前台。Rust 单元 417 通过、20 忽略、0 失败，含映射解析、焦点、拖动、坐标和触发器回归。未实际触摸手机或验证已有映射在游戏内的手感。
+
+待测时使用同一华为、同一构建、同一实体手柄，确认两包均走 ARMv7 和相同的 runtime_os。对照游戏内手柄选项和机型设置，依次记录 Android 输入源、SDL 设备、App 枚举、profile 查询、轮询或回调、菜单确认与返回、进任务移动和攻击、断开重连后按键松开及触屏。若前两层相同而 profile 读取不同，优先追踪游戏进入控制器模式的条件。不要迁移或覆盖存档。
+
+自动选择补测（auto）中，实际变体由现有解析器依据 DTPlatformVersion 选出 8.4（系统资料表回退到 8.1），游戏也枚举到控制器。手柄层只读取已解析的 8.4。此项不能证明游戏内响应，也未验证 64 位 guest。Android 独立测试包 `test-builds/PomeHLE-GC01.apk` 已离线构建、签名验证通过，包内原生库与本次 Gradle 编译产物哈希一致。未覆盖安装到手机。
+
+### 2026-12-16 Death Rally 4.0.2 车库 UI 缺失 / 卡住：原生 ES 1.1 MSAA 解析泄露 GL_INVALID_ENUM（DR-GL-001）
+
+- 现象（华为 SUP_AL90a，hyperhlesync）：暂停菜单点 QUIT RACE 后进入车库主菜单，只剩顶部 FULL GAME/OPTIONS/SOCIAL 与 3D 场景，底部标签栏、左右进度/RANK 条缺失，触控无响应；macOS 同存档同操作 UI 完整。
+- 根因：`src/gles/gles1_native.rs` 的 `ResolveMultisampleFramebufferAPPLE` 每帧模拟 blit 时用 `gles1_on_gl2::CAPABILITIES`（含 desktop-only 枚举）和 CLIP_PLANE1..5 做 `glIsEnabled/glDisable` 保存恢复；华为 Maleoon ES 1.1 驱动对 `GL_MULTISAMPLE`/`GL_SAMPLE_*`/`GL_STENCIL_TEST`/`GL_COLOR_LOGIC_OP` 及 `GL_CLIP_PLANE1..5`（该驱动仅接受 CLIP_PLANE0）返回带粘滞的 `GL_INVALID_ENUM`，被游戏自己的 `glGetError()` 看到后跳过部分车库 UI 资源。macOS GL2 后端无此错误；`--trace-gl-errors` 曾因每调用前清错误而掩盖该问题（所以当时在 trace 下 UI 正常出现），`--ignore-gl-errors` 可立即复现 UI 正常，确认根因。
+- 修复：① 新增 ES 1.1 合法 capability 列表 `ES11_CAPABILITIES`，并在首次解析时用 `glIsEnabled`+`glGetError` 探测驱动实际接受的子集 `msaa_resolve_capabilities()`（跳过被驱动拒绝的枚举）；② `gles_guest.rs` 的 `glResolveMultisampleFramebufferAPPLE` 包在 `without_leaving_errors` 中，PomeHLE 自研模拟产生的 GL 错误不再泄露给 guest，guest 自身挂起错误原样保留；③ 单测 `msaa_resolve_capability_list_is_es11_valid_and_complete`。无游戏名/Bundle ID 特判。
+- 验证：默认选项（无 trace/ignore）手机重跑：启动 PAUSED 菜单 → QUIT RACE → 车库主菜单完整（进度条/PLAYER/ROOKIE/底部四标签），点 GARAGE 进入改装界面正常；另一次继续比赛并跑完出现 REWARDS（3RD POS REWARD 等）和 HEALTH/SPEED/HANDLING/ARMOR 界面。`--trace-gl-errors` 重跑日志中 resolve 的 0x500 归零。`cargo test --lib` 427 passed / 0 failed / 20 ignored。APK SHA-256 `b5614dcb0b072166fa34ab808bf5eca34f536cccf8d36520a7bbdf610899004f`（hyperhlesync）。未提交、未推送。
+- 片头：Death Rally 无预渲染视频文件（二进制无 MPMoviePlayer/AVPlayer），片头为引擎内 credits+漫画。空沙盒新存档在手机上完整播放：Cornfox & Bros PRESENTS → Remedy Entertainment PRESENTS → DEATH RALLY 标题 → 沙漠开场车队 → 漫画（FROM THE BURNING SHRIEKER…）；已有存档按游戏逻辑跳过片头，属正常。
+- 备注：本轮测试中一次 QUIT RACE 被游戏视为完赛（3RD POS REWARD 1400、新纪录 0'56.99），游戏自动把成绩写入真机存档（39710→39722 字节，md5 3609ce02…）；原存档字节无备份无法逐字节还原。`PomeHLE_options.txt` 已恢复默认模板。
+
+### WL-01 · 2026-12-16 · Warlords 2.11 冷启动长时间黑屏：iOS 风格 launch image 选择 + 空帧保持 + setHTTPBodyStream（真机已验证）
+
+- 环境：华为 SUP-AL90a（Android 12 / SDK 31，arm64-v8a，Maleoon 920A），测试包 `org.pomehle.android.hyperhlesync`，默认选项（无游戏特判/包名判断）；游戏 Autumn Dynasty Warlords 2.11（`com.touchdimensions.CTW`，`CTW.app` 已解压，ARMv7，仅 ARMv7 切片），原包与原存档未改动。
+- 现象：冷启动 `am start` 后约 8–11 秒纯黑屏才出现标题菜单（`/tmp/wl_splash_10.png`、`/tmp/wl_splash_15.png`）。黑屏期间实际已在运行：进程/SO 加载约 2.1s，984 个 C++ 静态初始化约 2.3–4.4s，进入 main 到首帧/标题约 3s。
+- 根因与修改（共享代码，无游戏名/Bundle ID 特判）：
+  1. `src/bundle.rs` 的 `launch_image_path()` 旧实现只认 `Default.png` / `UILaunchImageFile + .png` 等单一名字；Warlords 的 Info.plist 使用 `UILaunchImageFile=LaunchImage` 与 `UILaunchImages` 表，磁盘上实际是 `LaunchImage-700-568h@2x.png`（640×1136），因此完全未选中启动图。现改为 iOS 风格解析：按 `UILaunchImages` 的尺寸/方向筛选，回退 `Default-568h@2x`/`@2x` 等传统命名，并新增两个单元测试。
+  2. `src/environment.rs` 原先在 `Window::new` 内、设备画像解析前加载启动图；现移到 `Window::new` 解析完 device family / screen size / scale / orientation 后调用 `launch_image_path(...)` 并以 `set_splash_image` 立即显示。
+  3. `src/window.rs`：启动图上传前先设置 LINEAR 与 CLAMP_TO_EDGE（非 2 的幂尺寸在严格 ES 1.1 驱动上需要），窗口 Shown/Exposed/Resized/SizeChanged 等事件在 guest 尚未呈现真实内容前重绘启动图。
+  4. 启动图出现后仍发现约 6.5–10.5s 又变黑：guest 创建 EAGL 上下文并开始 Ogre 初始化时先呈现若干全黑帧（日志中 5 次 `blank=true`），旧逻辑第一次 `swap_window` 就撤掉启动图。现在 `Window::swap_window()` 在启动图仍激活且尚未出现真实内容时，用 5×5 网格 `glReadPixels` 采样默认帧缓冲（80ms 节流；失败读取用哨兵值判定并按“有内容”回退；不调用 `glGetError` 以免吞掉 guest 的 GL 错误）：全黑帧不交换（继续显示启动图），首次非黑帧才切换并记录 `Guest presented its first non-blank frame; hiding launch image.`。
+  5. 另修复：主菜单停留约 50s 后 Airship 网络请求触发未捕获选择器 `NSMutableURLRequest setHTTPBodyStream:`。在 `src/frameworks/foundation/ns_url_request.rs` 增加 `http_body_stream` 存储、`setHTTPBodyStream:`/`HTTPBodyStream` 访问器和 copy 时 retain。
+- 实机结果（最终 APK）：冷启动采样 `/private/tmp/warlords-startup-fix/wl_final.txt`：约 2.8s 起窗口持续显示 Touch Dimensions 启动图（`wl_final_5.png`～`wl_final_14.png`，与 Android 启动窗口衔接），约 10.7s 直接切到标题菜单（`wl_final_15.png`），启动图与标题之间不再出现黑屏帧。主菜单停留 >70s 后截图 `wl_final_after50.png` 正常，无崩溃框/无 selector 错误日志，点击 New Game 进入 Select Scenario 界面（`wl_final_scenario.png`），交互正常。日志 `wl_filelog10.txt` 记录启动图路径 `.../CTW.app/LaunchImage-700-568h@2x.png`、`Showing launch image (640x1136)` 和首次非黑帧隐藏。
+- 回归：同 APK 启动 Death Rally 4.0.2（`com.remedy.deathrally`）选择到其 `LaunchImage-700-568h@2x.png`，9s 内进入车库主菜单且 UI 正常（`dr9.png`），无 DR-GL-001 回归；`cargo test --lib` 429 passed / 0 failed / 20 ignored。`dev-scripts/format.sh --check` 除既有的未格式化 `src/font_policy.rs`（上一轮 MHP2G 宿主字体改动，未动）外无差异；本轮改动的 `bundle.rs`、`environment.rs`、`window.rs`、`ns_url_request.rs` 已格式化。
+- 构建与限制：最终 hyperhlesync APK SHA-256 `86df87dc4b65adf02e964a12ee8037381d797f814aca2508fa3b0c00a08d74b1`，已安装到上述华为。未提交、未推送；未修改原 IPA 或真实存档。未重新跑完场景加载 30s 与整局战役（此前已验证可进入地图），本轮只验证冷启动到标题、菜单交互及 >70s 空闲稳定性。
+
+### DR-02 · 2026-12-16 · Dead Rising Mobile 2.20.01 宿主纹理名映射 + 片头视频黑屏（真机已验证）
+
+- 环境：华为 SUP-AL90a（Android 12 / SDK 31，arm64-v8a，Maleoon 920A），`org.pomehle.android.hyperhlesync`；Dead Rising Mobile 2.20.01（`jp.co.capcom.deadrisingus`，`deadrisingUS.app`，主程序 Mach-O arm_v6）。原包与真实存档未改动。
+- 画面（DR-GL-001 关联）：Maleoon 原生 GLES1 驱动 `glGenTextures` 在 74 个纹理后返回高 ID（`0xFFFFFF03` 起），旧实现把宿主纹理名直接透传给 guest，游戏把纹理名当小正数/索引，认为大 UI 纹理不可用而退回白底四边形。修复：`src/frameworks/opengles/eagl.rs` 新增按 sharegroup 共享的 `TextureNameTable`（guest 名从 1 递增，0 恒 0，未知 host 名返回 0），`gles_guest.rs` 在 glGenTextures/glDeleteTextures/glBindTexture/glIsTexture/glGetIntegerv(TEXTURE_BINDING)/glFramebufferTexture*/glGetFramebufferAttachmentParameterivOES 做 guest↔host 映射；EAGL presenter 的固定 `0xFFFFFFxx` 纹理/FBO 改为懒分配。无游戏名/Bundle ID 特判；新增 3 个 `texture_name_table` 单测。
+- 片头视频黑屏：`src/frameworks/media_player/movie_player.rs` 的 `start_playback()` 在 embedded 路径只读 `[player_view bounds]`。Dead Rising 把 `MPMoviePlayerController.view` 加进其 superview（320×480）但未给该 view 设 frame，`bounds` 为 0×0，导致 `scale=0`、`video_view` 帧为 0×0，视频解码正常（960×640 帧持续解码并 `setContents:`）却不可见；macOS 同样复现，属共享运行时缺陷。修复：当 embedded 播放视图 bounds 为空时依次回退 superview bounds → window bounds，并在得到非空尺寸时设置 `player_view` 的 frame（保留已有明确尺寸的嵌入播放器行为）。
+- 验证：macOS 重建后片头视频正常显示（960×640 解码帧填充窗口，出现完整播放结束日志）；华为安装新 APK 后启动 Dead Rising 直接进入片头视频，连续截图 `/tmp/hu_v1.png`（直升机俯拍）、`/tmp/hu_v2.png`（角色特写）显示正常且帧在推进。APK SHA-256 前缀 `19065d1c5c1d2a0a`。临时诊断日志已移除；未提交、未推送。
+
+### DR-03 · 2026-12-16 · Dead Rising Mobile 2.20.01 华为 Maleoon 原生 ES 1.1 3D 场景全黑：绘制前重发完整雾状态（真机已验证）
+
+- 环境：华为 SUP-AL90a（Android 12 / SDK 31，arm64-v8a，Maleoon 920A，驱动 `OpenGL ES-CM 1.1 B280`），`org.pomehle.android.hyperhlesync`；Dead Rising Mobile 2.20.01（`jp.co.capcom.deadrisingus`，`deadrisingUS.app`，主程序 arm_v6）。默认选项，原包/真实存档未改动；macOS 与高通设备此前渲染正常。
+- 现象：进入教程/游戏后 HUD 与 2D UI 正常，但 3D 商场场景与角色区域全黑。诊断实验（`--verbose-gles` 临时日志 + `diag_exp.txt` 开关）：所有 3D draw 均 `GL_FOG` 开启，`glGetIntegerv(GL_FOG_MODE)` 为 `0x2601`（GL_LINEAR）、density=1、start=3400、end=3600、fog color=黑；`nofog`、`whitefog`、`linfog`（draw 前重发 `glFogx(FOG_MODE, GL_LINEAR)` + `glFogf` density/start/end）、`fogd0` 均可让 3D 场景正常/变白，`notex`/`culloff`/`depthoff` 无效。guest 调用顺序（`[FOGSET]`，证据 `arm64-evidence/dead-rising-fog-fogset.log`）：`Fogf(FOG_MODE, 9729.0)`、start 4000、end 5000、density 0、Fogfv 颜色，随后再次 `Fogf(FOG_MODE, 9729.0)`、start 3400、end 3600、density 1.0、Fogfv 黑色。即 guest 状态与查询一致，但 Maleoon 原生 ES 1.1 固定管线实际渲染所用的雾状态未随设置生效。
+- 失败尝试（保留以避免重试）：① 仅在 `Fogf(FOG_MODE)` 处额外调用 `Fogx(FOG_MODE, mode)`（setter-time）仍全黑；② 仅在 `DrawArrays`/`DrawElements` 前重发 `Fogx(FOG_MODE)` 仍全黑（日志确认执行）；③ 每 draw 前重发 mode+density+start+end 四个参数后 3D 正常。
+- 修复（通用运行时，无游戏名/Bundle ID 特判）：`src/gles/gles1_native.rs` 新增 `reassert_fog_state()`，在 `DrawArrays`/`DrawElements` 开头若 `GL_FOG` 开启则查询当前 mode/density/start/end（mode 非法则跳过以免产生新 GL 错误），并依次 `Fogx(FOG_MODE)`、`Fogf(FOG_DENSITY/FOG_START/FOG_END)` 重发；首次触发打印一行日志。另在 `GLES1Native::Fogf` 对合法 `FOG_MODE` 额外转发 `Fogx` 并加单测 `fogf_fog_mode_is_normalized_only_for_known_modes`（单测覆盖 LINEAR/EXP/EXP2、非 mode 参数及非法/NaN）。
+- 真机验证（最终 APK）：冷启动 Game Center OK → 标题 → NEW GAME → FRANK → 片头视频 → 便签×2 → 教程首屏：3D 商场/玻璃门/角色/僵尸全部正常（`dev-docs/arm64-evidence/dead-rising-fog-fixed-tutorial.png`）；点击屏幕进入 gameplay 后角色、尸群、攻击按钮、场景正常（`dead-rising-fog-fixed-gameplay.png`）；日志含 `re-asserting fog state (mode=0x2601 density=1 start=3400 end=3600)`（`dead-rising-fog-fixed-log.txt`），0 panic。修复前同场景黑屏对照 `dead-rising-fog-before-tutorial-black.png`。
+- 测试与构建：`cargo test --lib` 432 passed / 0 failed / 20 ignored；本轮修改的 `gles1_native.rs`、`gles_guest.rs`、`eagl.rs` 通过 `rustfmt --check`（全仓 `cargo fmt --check` 仍仅剩既有的 `src/font_policy.rs` 未格式化，未改动）。最终 hyperhlesync APK SHA-256 `9d596b378d29643717de5be17df781ef598f7252fa1b354483f39d126b25d10f`，已 `adb install -r` 到上述华为。手机 `PomeHLE_options.txt` 为原始模板、无诊断开关，`diag_exp.txt` 不存在；临时诊断代码已全部移除。未提交、未推送。
+- 未测/限制：未在高通 Android 设备重新回归最终 APK（该路径同样会执行额外雾状态重发；macOS 走 `gles1_on_gl2` 不受 `gles1_native.rs` 影响）；未拆分四个重发参数中哪几个为最小必要集；每 draw 在雾开启时增加 5 次状态查询 + 4 次 setter，性能影响未量化（Dead Rising 教程/gameplay 画面与交互正常）。

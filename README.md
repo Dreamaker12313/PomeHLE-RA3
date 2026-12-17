@@ -200,7 +200,7 @@ dev-scripts/build-android-uf.sh /path/to/your.keystore
 
 touchHLE © 2023–2026 touchHLE project contributors。本分支保留上游及各依赖的版权与许可证声明。
 
-touchHLE 自身源码采用 **Mozilla Public License 2.0**；由于依赖的许可证兼容要求，发行二进制采用 **GNU GPL v3 或更高版本**。附带动态库和字体的条款分别见 [PomeHLE_dylibs](PomeHLE_dylibs/) 和 [PomeHLE_fonts](PomeHLE_fonts/)。完整依赖版权信息可在应用设置或通过 `--copyright` 参数查看。
+touchHLE 自身源码采用 **Mozilla Public License 2.0**；由于依赖的许可证兼容要求，发行二进制采用 **GNU GPL v3 或更高版本**。附带动态库的条款见 [PomeHLE_dylibs](PomeHLE_dylibs/)。PomeHLE 不附带任何字体：文字使用 App 自带字体或宿主系统已安装的字体绘制。完整依赖版权信息可在应用设置或通过 `--copyright` 参数查看。
 
 感谢上游 touchHLE 及下方所有贡献者，以及 dynarmic、SDL、OpenAL Soft、Symphonia、Rust 生态及所有相关开源项目，也感谢协助测试、反馈问题的用户。
 

@@ -6,11 +6,13 @@
 //! `UIFont`.
 
 use super::ui_graphics::UIGraphicsGetCurrentContext;
-use crate::font::{Font, TextAlignment, WrapMode};
+use crate::font::{Font, FontPlan, TextAlignment, WrapMode};
+use crate::font_policy;
 use crate::frameworks::core_graphics::cg_bitmap_context::CGBitmapContextDrawer;
 use crate::frameworks::core_graphics::{CGFloat, CGPoint, CGRect, CGSize};
 use crate::frameworks::foundation::ns_string::{get_static_str, to_rust_string};
 use crate::frameworks::foundation::NSInteger;
+use crate::host_fonts::{FontStyle, GenericFamily};
 use crate::objc::autorelease;
 use crate::objc::{id, msg, objc_classes, ClassExports, HostObject};
 use crate::Environment;
@@ -19,34 +21,14 @@ use std::ops::Range;
 
 #[derive(Default)]
 pub(super) struct State {
-    fonts: HashMap<FontKind, Font>,
-    sans_regular_ja: Option<Font>,
-    sans_bold_ja: Option<Font>,
-    sans_regular_sc: Option<Font>,
-    sans_bold_sc: Option<Font>,
     /// `UIFont` objects are cached and never freed, as on iOS. Some apps rely
     /// on this and don't retain the fonts they get from convenience methods.
     instances: HashMap<(FontKind, u32), id>,
-}
-impl State {
-    fn get_font_by_kind(&mut self, font_kind: FontKind) -> &Font {
-        self.fonts
-            .entry(font_kind)
-            .or_insert_with(|| match font_kind {
-                FontKind::MonoRegular => Font::mono_regular(),
-                FontKind::MonoBold => Font::mono_bold(),
-                FontKind::MonoBoldItalic => Font::mono_bold_italic(),
-                FontKind::MonoItalic => Font::mono_italic(),
-                FontKind::SansRegular => Font::sans_regular(),
-                FontKind::SansBold => Font::sans_bold(),
-                FontKind::SansBoldItalic => Font::sans_bold_italic(),
-                FontKind::SansItalic => Font::sans_italic(),
-                FontKind::SerifRegular => Font::serif_regular(),
-                FontKind::SerifBold => Font::serif_bold(),
-                FontKind::SerifBoldItalic => Font::serif_bold_italic(),
-                FontKind::SerifItalic => Font::serif_italic(),
-            })
-    }
+    /// The same, for fonts created by name.
+    named_instances: HashMap<(String, u32), id>,
+    /// Fonts the app itself provides (from a data provider or a bundle
+    /// resource), by name. These always take priority over host fonts.
+    app_fonts: HashMap<String, Font>,
 }
 
 #[derive(Copy, Clone, PartialEq, Eq, Hash)]
@@ -65,11 +47,42 @@ enum FontKind {
     SerifItalic,
 }
 
+impl FontKind {
+    /// What this guest font kind asks the host for: a family role and a
+    /// style. The guest decides the role (it is what iOS would call
+    /// Helvetica/Courier/Times); the host decides which actual font file
+    /// backs it.
+    fn request(self) -> (GenericFamily, FontStyle) {
+        use FontKind::*;
+        match self {
+            MonoRegular => (GenericFamily::Mono, FontStyle::REGULAR),
+            MonoBold => (GenericFamily::Mono, FontStyle::BOLD),
+            MonoBoldItalic => (GenericFamily::Mono, FontStyle::BOLD_ITALIC),
+            MonoItalic => (GenericFamily::Mono, FontStyle::ITALIC),
+            SansRegular => (GenericFamily::Sans, FontStyle::REGULAR),
+            SansBold => (GenericFamily::Sans, FontStyle::BOLD),
+            SansBoldItalic => (GenericFamily::Sans, FontStyle::BOLD_ITALIC),
+            SansItalic => (GenericFamily::Sans, FontStyle::ITALIC),
+            SerifRegular => (GenericFamily::Serif, FontStyle::REGULAR),
+            SerifBold => (GenericFamily::Serif, FontStyle::BOLD),
+            SerifBoldItalic => (GenericFamily::Serif, FontStyle::BOLD_ITALIC),
+            SerifItalic => (GenericFamily::Serif, FontStyle::ITALIC),
+        }
+    }
+}
+
 struct UIFontHostObject {
     size: CGFloat,
     kind: FontKind,
-    /// A font face that `kind` can't represent, such as a Core Graphics font.
+    /// A font face the app provides itself, such as a Core Graphics font
+    /// created from a data provider. It takes priority over host fonts.
     custom: Option<Font>,
+    /// The language the guest's font name implies, if any (e.g. a
+    /// `HiraKakuProN` face is Japanese). Only used when the text itself is
+    /// ambiguous.
+    language_hint: Option<String>,
+    /// The name the guest created this font with, if any.
+    name: Option<String>,
 }
 impl HostObject for UIFontHostObject {}
 
@@ -86,11 +99,46 @@ fn get_font_instance(env: &mut Environment, kind: FontKind, size: CGFloat) -> id
         size,
         kind,
         custom: None,
+        language_hint: None,
+        name: None,
     };
     let new = env
         .objc
         .alloc_object(class, Box::new(host_object), &mut env.mem);
     env.framework_state.uikit.ui_font.instances.insert(key, new);
+    new
+}
+
+/// Get the shared `UIFont` instance for a font created by name. Like
+/// [get_font_instance], the returned object is never freed.
+fn get_named_font_instance(
+    env: &mut Environment,
+    name: &str,
+    kind: FontKind,
+    custom: Option<Font>,
+    language_hint: Option<String>,
+    size: CGFloat,
+) -> id {
+    let key = (name.to_string(), size.to_bits());
+    if let Some(&font) = env.framework_state.uikit.ui_font.named_instances.get(&key) {
+        return font;
+    }
+    let class = env.objc.get_known_class("UIFont", &mut env.mem);
+    let host_object = UIFontHostObject {
+        size,
+        kind,
+        custom,
+        language_hint,
+        name: Some(name.to_string()),
+    };
+    let new = env
+        .objc
+        .alloc_object(class, Box::new(host_object), &mut env.mem);
+    env.framework_state
+        .uikit
+        .ui_font
+        .named_instances
+        .insert(key, new);
     new
 }
 
@@ -128,29 +176,50 @@ pub fn is_uifont(env: &mut Environment, obj: crate::objc::id) -> bool {
     obj_class == class || env.objc.class_is_subclass_of(obj_class, class)
 }
 
-/// Select the font used for a particular string, applying PomeHLE's built-in
-/// Unicode fallbacks when the requested font cannot map the text.
-pub fn font_for_text(env: &mut Environment, obj: id, text: &str) -> Option<Font> {
+/// Select the fonts used for a particular string.
+///
+/// The app's own font (if it has one) comes first; everything else is chosen
+/// by the host for this text. The returned plan is what glyph lookup,
+/// advances, line breaking and drawing all use, so they can never disagree.
+/// Returns `None` if `obj` is not a UIFont, or if the host has no font at
+/// all for the request.
+pub fn font_for_text(env: &mut Environment, obj: id, text: &str) -> Option<FontPlan> {
     if !is_uifont(env, obj) {
         return None;
     }
-    let (kind, custom) = {
+    let (kind, custom, hint) = {
         let host = env.objc.borrow::<UIFontHostObject>(obj);
-        (host.kind, host.custom.clone())
+        (host.kind, host.custom.clone(), host.language_hint.clone())
     };
-    if let Some(font) = custom {
-        if font_maps_text(&font, text) {
-            return Some(font);
-        }
+    let (family, style) = kind.request();
+    font_policy::plan_for_text(env, family, style, custom.as_ref(), hint.as_deref(), text)
+}
+
+/// Register a font the app itself provides, so it can be found by name.
+/// App fonts keep priority over host fonts.
+pub fn register_app_font(env: &mut Environment, name: &str, font: Font) {
+    if name.is_empty() {
+        return;
     }
-    Some(get_font(&mut env.framework_state.uikit.ui_font, kind, text).clone())
+    log_dbg!("UIFont: registered app font {:?}", name);
+    env.framework_state
+        .uikit
+        .ui_font
+        .app_fonts
+        .insert(name.to_string(), font);
 }
 
 /// Create a UIFont using the shared resolver used by the Core Text and
 /// Core Graphics font-name entry points.
 pub fn new_uifont_with_name(env: &mut Environment, name: &str, size: CGFloat) -> id {
-    let (kind, custom) = resolve_font_name(env, name);
-    let host_object = UIFontHostObject { size, kind, custom };
+    let (kind, custom, hint) = resolve_font_name(env, name);
+    let host_object = UIFontHostObject {
+        size,
+        kind,
+        custom,
+        language_hint: hint,
+        name: Some(name.to_string()),
+    };
     let class = env.objc.get_known_class("UIFont", &mut env.mem);
     let new = env
         .objc
@@ -158,70 +227,84 @@ pub fn new_uifont_with_name(env: &mut Environment, name: &str, size: CGFloat) ->
     autorelease(env, new)
 }
 
-/// Returns the [Font] backing a UIFont object.
-/// Returns `None` if `obj` is not a UIFont.
+/// Returns the primary [Font] backing a UIFont object: the app's own font if
+/// it has one, otherwise the host's font for this kind.
+/// Returns `None` if `obj` is not a UIFont, or if the host has no font.
 pub fn font_from_uifont(env: &mut Environment, obj: crate::objc::id) -> Option<Font> {
     if !is_uifont(env, obj) {
         return None;
     }
-    Some(host_font(env, obj).0)
+    host_font(env, obj).map(|(font, _size)| font)
 }
 
-fn font_maps_text(font: &Font, text: &str) -> bool {
-    text.chars()
-        .all(|c| c.is_control() || font.glyph_id_for_unicode(c).0 != 0)
-}
-
-/// The font a UIFont draws with and its point size: the app's own font if it
-/// has one, otherwise the built-in font of its kind.
-fn host_font(env: &mut Environment, this: id) -> (Font, CGFloat) {
-    let host_object = env.objc.borrow::<UIFontHostObject>(this);
-    let font = match &host_object.custom {
-        Some(font) => font.clone(),
-        None => env
-            .framework_state
-            .uikit
-            .ui_font
-            .get_font_by_kind(host_object.kind)
-            .clone(),
+/// The primary font a UIFont draws with and its point size: the app's own
+/// font if it has one, otherwise the host's default font for its kind.
+fn host_font(env: &mut Environment, this: id) -> Option<(Font, CGFloat)> {
+    let (kind, custom, hint, size) = {
+        let host_object = env.objc.borrow::<UIFontHostObject>(this);
+        (
+            host_object.kind,
+            host_object.custom.clone(),
+            host_object.language_hint.clone(),
+            host_object.size,
+        )
     };
-    (font, host_object.size)
-}
-
-fn resolve_font_name(env: &mut Environment, name: &str) -> (FontKind, Option<Font>) {
-    match resolve_legacy_chinese_font_face(name) {
-        FontFace::BuiltIn(kind) => (kind, None),
-        FontFace::SimplifiedChinese => {
-            let font = env
-                .framework_state
-                .uikit
-                .ui_font
-                .sans_regular_sc
-                .get_or_insert_with(Font::sans_regular_zh)
-                .clone();
-            (FontKind::SansRegular, Some(font))
-        }
+    if let Some(font) = custom {
+        return Some((font, size));
     }
+    let (family, style) = kind.request();
+    let font = font_policy::primary_font(env, family, style, hint.as_deref())?;
+    Some((font, size))
 }
 
-#[derive(Copy, Clone, PartialEq, Eq)]
-enum FontFace {
-    BuiltIn(FontKind),
-    SimplifiedChinese,
+/// Resolve a guest font name to a kind, an app-provided font (if the app
+/// registered one under this name) and the language the name implies.
+fn resolve_font_name(
+    env: &mut Environment,
+    name: &str,
+) -> (FontKind, Option<Font>, Option<String>) {
+    let kind = get_equivalent_font(name).unwrap_or(FontKind::SansRegular);
+    let custom = env
+        .framework_state
+        .uikit
+        .ui_font
+        .app_fonts
+        .get(name)
+        .cloned();
+    let hint = language_hint_for_font_name(name);
+    (kind, custom, hint)
 }
 
-/// Resolve legacy iOS font names used by the Chinese-text compatibility fix.
-/// These CJK/Unicode aliases are routed to PomeHLE's Simplified Chinese
-/// fallback; other names keep the existing built-in font substitutions. This
-/// shared mapping keeps UIKit, Core Text, and Core Graphics on the same font
-/// data and Unicode cmap.
-fn resolve_legacy_chinese_font_face(name: &str) -> FontFace {
-    match name {
-        "ArialUnicodeMS" | "Arial Unicode MS" | "STHeitiSC-Light" | "STHeitiSC-Medium"
-        | "STHeitiSC-Regular" | "STHeitiTC-Light" | "STHeitiTC-Medium" | "STHeiti-Light"
-        | "STHeiti-Medium" => FontFace::SimplifiedChinese,
-        _ => FontFace::BuiltIn(get_equivalent_font(name).unwrap_or(FontKind::SansRegular)),
+/// The language a guest font name implies. This only matters when the text
+/// itself is ambiguous (e.g. a Han character that is the same in Japanese and
+/// Chinese); the host phone's UI language is never consulted.
+fn language_hint_for_font_name(name: &str) -> Option<String> {
+    let lower = name.to_ascii_lowercase();
+    if lower.contains("hirakaku")
+        || lower.contains("hiragino")
+        || lower.contains("yugothic")
+        || lower.contains("klee")
+        || lower.contains("japan")
+    {
+        return Some(String::from("ja"));
     }
+    if lower.contains("heiti tc")
+        || lower.contains("heititc")
+        || lower.contains("pingfangtc")
+        || lower.contains("pingfang-tc")
+        || lower.contains("zh-hant")
+    {
+        return Some(String::from("zh-Hant"));
+    }
+    if lower.contains("heiti sc")
+        || lower.contains("heitisc")
+        || lower.contains("pingfangsc")
+        || lower.contains("pingfang-sc")
+        || lower.contains("zh-hans")
+    {
+        return Some(String::from("zh-Hans"));
+    }
+    None
 }
 
 pub const CLASSES: ClassExports = objc_classes! {
@@ -256,16 +339,24 @@ pub const CLASSES: ClassExports = objc_classes! {
 + (id)fontWithName:(id)fontName // NSString*
             size:(CGFloat)fontSize {
     let font_name = to_rust_string(env, fontName).to_string();
-    let kind = get_equivalent_font(&font_name).unwrap_or_else(|| {
-        log!("No replacement found for font {}. Using system font instead.", font_name);
-        FontKind::SansRegular
-    });
-    get_font_instance(env, kind, fontSize)
+    let (kind, custom, hint) = resolve_font_name(env, &font_name);
+    get_named_font_instance(env, &font_name, kind, custom, hint, fontSize)
 }
 
 - (id)fontWithSize:(CGFloat)size {
-    let kind = env.objc.borrow::<UIFontHostObject>(this).kind;
-    get_font_instance(env, kind, size)
+    let (kind, custom, hint, name) = {
+        let host = env.objc.borrow::<UIFontHostObject>(this);
+        (
+            host.kind,
+            host.custom.clone(),
+            host.language_hint.clone(),
+            host.name.clone(),
+        )
+    };
+    match name {
+        Some(name) => get_named_font_instance(env, &name, kind, custom, hint, size),
+        None => get_font_instance(env, kind, size),
+    }
 }
 
 - (CGFloat)pointSize {
@@ -319,19 +410,22 @@ pub const CLASSES: ClassExports = objc_classes! {
 }
 
 - (CGFloat)ascender {
-    let host_object = env.objc.borrow::<UIFontHostObject>(this);
-    let font = env.framework_state.uikit.ui_font.get_font_by_kind(host_object.kind);
-    font.ascent(host_object.size)
+    match host_font(env, this) {
+        Some((font, size)) => font.ascent(size),
+        None => 0.0,
+    }
 }
 - (CGFloat)descender {
-    let host_object = env.objc.borrow::<UIFontHostObject>(this);
-    let font = env.framework_state.uikit.ui_font.get_font_by_kind(host_object.kind);
-    font.descent(host_object.size)
+    match host_font(env, this) {
+        Some((font, size)) => font.descent(size),
+        None => 0.0,
+    }
 }
 - (CGFloat)leading {
-    let host_object = env.objc.borrow::<UIFontHostObject>(this);
-    let font = env.framework_state.uikit.ui_font.get_font_by_kind(host_object.kind);
-    font.line_gap(host_object.size)
+    match host_font(env, this) {
+        Some((font, size)) => font.line_gap(size),
+        None => 0.0,
+    }
 }
 
 - (CGFloat)lineHeight {
@@ -359,54 +453,6 @@ fn convert_line_break_mode(ui_mode: UILineBreakMode) -> WrapMode {
     }
 }
 
-#[rustfmt::skip]
-fn get_font<'a>(state: &'a mut State, kind: FontKind, text: &str) -> &'a Font {
-    // The default fonts (see font.rs) are the Liberation family, which are a
-    // good substitute for Helvetica, the iPhone OS system font. Unfortunately,
-    // there is no CJK support in these fonts. To support Super Monkey Ball in
-    // Japanese, let's fall back to Noto Sans JP when necessary, and to Noto
-    // Sans SC for (simplified) Chinese characters the Japanese font lacks.
-    // FIXME: This heuristic is incomplete and a proper font fallback system
-    // should be used instead.
-    let is_cjk = |c: char| {
-        let c = c as u32;
-        (0x3000..=0x30FF).contains(&c) || // JA punctuation, kana
-        (0xFF00..=0xFFEF).contains(&c) || // full-width/half-width chars
-        (0x4e00..=0x9FA0).contains(&c) || // various kanji
-        (0x3400..=0x4DBF).contains(&c) // more kanji
-    };
-    if !text.chars().any(is_cjk) {
-        return state.get_font_by_kind(kind);
-    }
-    // CJK has no italic equivalent
-    let bold = matches!(
-        kind,
-        FontKind::MonoBold
-            | FontKind::MonoBoldItalic
-            | FontKind::SansBold
-            | FontKind::SansBoldItalic
-            | FontKind::SerifBold
-            | FontKind::SerifBoldItalic
-    );
-    let ja = if bold {
-        state.sans_bold_ja.get_or_insert_with(Font::sans_bold_ja)
-    } else {
-        state.sans_regular_ja.get_or_insert_with(Font::sans_regular_ja)
-    };
-    if text.chars().filter(|&c| is_cjk(c)).all(|c| ja.has_glyph(c)) {
-        return if bold {
-            state.sans_bold_ja.as_ref().unwrap()
-        } else {
-            state.sans_regular_ja.as_ref().unwrap()
-        };
-    }
-    if bold {
-        state.sans_bold_sc.get_or_insert_with(Font::sans_bold_sc)
-    } else {
-        state.sans_regular_sc.get_or_insert_with(Font::sans_regular_sc)
-    }
-}
-
 /// Called by the `sizeWithFont:` method family on `NSString`.
 pub fn size_with_font(
     env: &mut Environment,
@@ -414,18 +460,15 @@ pub fn size_with_font(
     text: &str,
     constrained: Option<(CGSize, UILineBreakMode)>,
 ) -> CGSize {
-    let host_object = env.objc.borrow::<UIFontHostObject>(font);
-
-    let font = get_font(
-        &mut env.framework_state.uikit.ui_font,
-        host_object.kind,
-        text,
-    );
-
+    let size = env.objc.borrow::<UIFontHostObject>(font).size;
+    let Some(plan) = font_for_text(env, font, text) else {
+        return CGSize {
+            width: 0.0,
+            height: 0.0,
+        };
+    };
     let wrap = constrained.map(|(size, ui_mode)| (size.width, convert_line_break_mode(ui_mode)));
-
-    let (width, height) = font.calculate_text_size(host_object.size, text, wrap);
-
+    let (width, height) = plan.calculate_text_size(size, text, wrap);
     CGSize { width, height }
 }
 
@@ -436,17 +479,14 @@ pub fn break_lines_with_font<'a>(
     text: &'a str,
     constrained: Option<(CGSize, UILineBreakMode)>,
 ) -> Vec<(f32, &'a str)> {
-    let host_object = env.objc.borrow::<UIFontHostObject>(font);
-
-    let font = get_font(
-        &mut env.framework_state.uikit.ui_font,
-        host_object.kind,
-        text,
-    );
-
+    let size = env.objc.borrow::<UIFontHostObject>(font).size;
+    let Some(plan) = font_for_text(env, font, text) else {
+        // Nothing to draw with; report the text as one zero-width line so
+        // callers that expect at least one line keep working.
+        return vec![(0.0, text)];
+    };
     let wrap = constrained.map(|(size, ui_mode)| (size.width, convert_line_break_mode(ui_mode)));
-
-    font.break_lines(host_object.size, text, wrap)
+    plan.break_lines(size, text, wrap)
 }
 
 #[inline(always)]
@@ -528,25 +568,24 @@ pub fn draw_at_point(
     let context = UIGraphicsGetCurrentContext(env);
     let raster_scale = text_raster_scale(env, context);
 
-    let host_object = env.objc.borrow::<UIFontHostObject>(font);
-
-    let font = get_font(
-        &mut env.framework_state.uikit.ui_font,
-        host_object.kind,
-        text,
-    );
+    let size = env.objc.borrow::<UIFontHostObject>(font).size;
+    let Some(plan) = font_for_text(env, font, text) else {
+        return CGSize {
+            width: 0.0,
+            height: 0.0,
+        };
+    };
 
     let width_and_line_break_mode =
         width_and_line_break_mode.map(|(width, ui_mode)| (width, convert_line_break_mode(ui_mode)));
     let clip_x = width_and_line_break_mode.map(|(width, _)| point.x..(point.x + width));
-    let (width, height) =
-        font.calculate_text_size(host_object.size, text, width_and_line_break_mode);
+    let (width, height) = plan.calculate_text_size(size, text, width_and_line_break_mode);
 
     let mut drawer = CGBitmapContextDrawer::new(&env.objc, &mut env.mem, context);
     let fill_color = drawer.rgb_fill_color();
 
-    font.draw(
-        (host_object.size, raster_scale),
+    plan.draw(
+        (size, raster_scale),
         text,
         (point.x, point.y),
         width_and_line_break_mode,
@@ -579,13 +618,10 @@ pub fn draw_in_rect(
 
     let text_size = size_with_font(env, font, text, Some((rect.size, line_break_mode)));
 
-    let host_object = env.objc.borrow::<UIFontHostObject>(font);
-
-    let font = get_font(
-        &mut env.framework_state.uikit.ui_font,
-        host_object.kind,
-        text,
-    );
+    let size = env.objc.borrow::<UIFontHostObject>(font).size;
+    let Some(plan) = font_for_text(env, font, text) else {
+        return text_size;
+    };
 
     let mut drawer = CGBitmapContextDrawer::new(&env.objc, &mut env.mem, context);
     let fill_color = drawer.rgb_fill_color();
@@ -597,8 +633,8 @@ pub fn draw_in_rect(
         _ => unimplemented!(),
     };
 
-    font.draw(
-        (host_object.size, raster_scale),
+    plan.draw(
+        (size, raster_scale),
         text,
         (rect.origin.x + origin_x_offset, rect.origin.y),
         Some((rect.size.width, convert_line_break_mode(line_break_mode))),

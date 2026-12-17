@@ -833,6 +833,29 @@ fn glGetIntegerv(env: &mut Environment, pname: GLenum, params: MutPtr<GLint>) {
                 with_ctx_mem_and_shadow(env, |_gles, _mem, shadow| shadow.current_vertex_array);
             env.mem.write(params, binding as GLint);
         }
+        // GL_TEXTURE_BINDING_2D / GL_TEXTURE_BINDING_CUBE_MAP: return the
+        // guest-visible texture name, not the host driver's name (see
+        // TextureNameTable in eagl.rs).
+        0x8069 | 0x8514 => {
+            if env
+                .framework_state
+                .opengles
+                .current_ctx_for_thread(env.current_thread)
+                .is_none()
+            {
+                env.mem.write(params, 0);
+                return;
+            }
+            with_ctx_mem_and_shadow(env, |gles, mem, shadow| {
+                let mut host_binding: GLint = 0;
+                unsafe { gles.GetIntegerv(pname, &mut host_binding) };
+                let guest = shadow
+                    .texture_names
+                    .borrow()
+                    .host_to_guest(host_binding as GLuint);
+                mem.write(params, guest as GLint);
+            });
+        }
         _ => {
             if env
                 .framework_state
@@ -2198,8 +2221,14 @@ fn glResolveMultisampleFramebufferAPPLE(env: &mut Environment) {
     // GL_DRAW_FRAMEBUFFER_APPLE, then calls this to copy the resolved pixels
     // into the drawable. Without this copy the resolve renderbuffer stays
     // empty and `presentRenderbuffer:` has nothing to display.
-    with_ctx_and_mem(env, |gles, _mem| unsafe {
-        gles.ResolveMultisampleFramebufferAPPLE()
+    // This is entirely PomeHLE emulation on drivers without
+    // GL_APPLE_framebuffer_multisample: any GL error it produces is our own
+    // bookkeeping, never something the guest's glGetError() should observe.
+    // Save the guest's pending error, discard ours, and restore theirs.
+    super::without_leaving_errors(env, |env| {
+        with_ctx_and_mem(env, |gles, _mem| unsafe {
+            gles.ResolveMultisampleFramebufferAPPLE()
+        })
     })
 }
 fn glDiscardFramebufferEXT(
@@ -3425,22 +3454,59 @@ fn glReadPixels(
     })
 }
 fn glGenTextures(env: &mut Environment, n: GLsizei, textures: MutPtr<GLuint>) {
-    with_ctx_and_mem(env, |gles, mem| {
+    if n <= 0 {
+        return;
+    }
+    with_ctx_mem_and_shadow(env, |gles, mem, shadow| {
         let n_usize: GuestUSize = n.try_into().unwrap();
         let textures = mem.ptr_at_mut(textures, n_usize);
-        unsafe { gles.GenTextures(n, textures) }
+        // Allocate host names first, then hand the guest small sequential
+        // names from our own table. This decouples guest-visible names from
+        // driver quirks (Huawei Maleoon returns 0xFFFFFFxx names once its
+        // low range is exhausted, which breaks guests that treat texture
+        // names as signed or positive ids) and keeps emulator-internal host
+        // texture names out of the guest namespace.
+        let mut host_names: Vec<GLuint> = vec![0; n_usize as usize];
+        unsafe { gles.GenTextures(n, host_names.as_mut_ptr()) };
+        let mut table = shadow.texture_names.borrow_mut();
+        for (i, &host) in host_names.iter().enumerate() {
+            let guest = if host == 0 {
+                0
+            } else {
+                let guest = table.allocate_guest();
+                table.insert(guest, host);
+                guest
+            };
+            unsafe { std::ptr::write_unaligned(textures.add(i), guest) };
+        }
     })
 }
 fn glDeleteTextures(env: &mut Environment, n: GLsizei, textures: ConstPtr<GLuint>) {
+    if n <= 0 {
+        return;
+    }
     with_ctx_mem_and_shadow(env, |gles, mem, shadow| {
         let n_usize: GuestUSize = n.try_into().unwrap();
         // Copy the names out with unaligned reads: the guest array needn't be
         // 4-byte aligned (Costume Quest passes one that isn't), and a slice
         // over it would be undefined behaviour.
-        let deleted: Vec<GLuint> = (0..n_usize).map(|i| mem.read(textures + i)).collect();
-        unsafe { gles.DeleteTextures(n, deleted.as_ptr()) };
-        for texture in deleted {
-            shadow.forget_pvrtc_texture(texture);
+        let mut host_deleted: Vec<GLuint> = Vec::with_capacity(n_usize as usize);
+        let mut table = shadow.texture_names.borrow_mut();
+        for i in 0..n_usize {
+            let guest = mem.read(textures + i);
+            if guest == 0 {
+                continue;
+            }
+            if let Some(host) = table.remove_guest(guest) {
+                host_deleted.push(host);
+            }
+        }
+        drop(table);
+        for &host in &host_deleted {
+            shadow.forget_pvrtc_texture(host);
+        }
+        if !host_deleted.is_empty() {
+            unsafe { gles.DeleteTextures(host_deleted.len() as GLsizei, host_deleted.as_ptr()) };
         }
     })
 }
@@ -3448,7 +3514,13 @@ fn glActiveTexture(env: &mut Environment, texture: GLenum) {
     with_ctx_and_mem(env, |gles, _mem| unsafe { gles.ActiveTexture(texture) })
 }
 fn glIsTexture(env: &mut Environment, texture: GLuint) -> GLboolean {
-    with_ctx_and_mem(env, |gles, _mem| unsafe { gles.IsTexture(texture) })
+    with_ctx_mem_and_shadow(env, |gles, _mem, shadow| {
+        let host = match shadow.texture_names.borrow().guest_to_host(texture) {
+            Some(host) => host,
+            None => return 0,
+        };
+        unsafe { gles.IsTexture(host) }
+    })
 }
 fn glBindTexture(env: &mut Environment, target: GLenum, texture: GLuint) {
     if trace_potatogold_render() {
@@ -3464,20 +3536,23 @@ fn glBindTexture(env: &mut Environment, target: GLenum, texture: GLuint) {
         }
     }
 
-    with_ctx_and_mem(env, |gles, _mem| unsafe {
-        gles.BindTexture(target, texture)
+    with_ctx_mem_and_shadow(env, |gles, _mem, shadow| {
+        let host = if texture == 0 {
+            0
+        } else if let Some(host) = shadow.texture_names.borrow().guest_to_host(texture) {
+            host
+        } else {
+            // The guest is binding a name it never passed to glGenTextures.
+            // GL ES creates the texture object on first bind, so allocate a
+            // host name for it and remember the mapping.
+            let mut host: GLuint = 0;
+            unsafe { gles.GenTextures(1, &mut host) };
+            shadow.texture_names.borrow_mut().insert(texture, host);
+            host
+        };
+        unsafe { gles.BindTexture(target, host) }
     })
 }
-/// If `pname` is `GL_TEXTURE_MIN_FILTER` and `param` is a mipmap min-filter
-/// (e.g. `GL_NEAREST_MIPMAP_LINEAR`), return the closest non-mipmap value
-/// (`GL_NEAREST` or `GL_LINEAR`). Otherwise return `param` unchanged.
-///
-/// On strict ES 1.1 drivers (notably ARM Mali r32p1) a texture that only had
-/// level 0 uploaded becomes "incomplete" the moment the guest sets a mipmap
-/// min-filter, and sampling such a texture returns black — which made the
-/// LEGO Ninjago title menu render as a uniform-black quad on Mali-G57 MC2,
-/// even though the LEGO splash logo (whose textures kept the PomeHLE-forced
-/// GL_LINEAR override from glTexImage2D) rendered fine.
 fn demipmap_filter_value(pname: GLenum, param: GLint) -> GLint {
     if pname != gles11::TEXTURE_MIN_FILTER {
         return param;
@@ -4528,17 +4603,31 @@ fn glFramebufferTexture2DOES(
             .opengles
             .set_colour_attachment_is_texture(thread, texture != 0);
     }
+    // Translate the guest-visible texture name to the host texture name.
+    // The shared-framebuffer record stores the host name because host
+    // texture names are shared across the sharegroup's GL contexts.
+    let host_texture = if texture == 0 {
+        0
+    } else {
+        with_ctx_mem_and_shadow(env, |_gles, _mem, shadow| {
+            shadow
+                .texture_names
+                .borrow()
+                .guest_to_host(texture)
+                .unwrap_or(0)
+        })
+    };
     with_ctx_and_mem(env, |gles, _mem| unsafe {
-        gles.FramebufferTexture2DOES(target, attachment, textarget, texture, level)
+        gles.FramebufferTexture2DOES(target, attachment, textarget, host_texture, level)
     });
     record_shared_framebuffer_attachment(
         env,
         attachment,
-        if texture == 0 {
+        if host_texture == 0 {
             None
         } else {
             Some(super::SharedFramebufferAttachment::Texture {
-                texture,
+                texture: host_texture,
                 target: textarget,
                 level,
             })
@@ -4553,9 +4642,31 @@ fn glGetFramebufferAttachmentParameterivOES(
     pname: GLenum,
     params: MutPtr<GLint>,
 ) {
-    with_ctx_and_mem(env, |gles, mem| {
+    // GL_FRAMEBUFFER_ATTACHMENT_OBJECT_NAME_OES for a texture attachment is
+    // returned in guest texture-name space, like every other texture name the
+    // guest can see.
+    const FRAMEBUFFER_ATTACHMENT_OBJECT_TYPE: GLenum = 0x8CD0;
+    const FRAMEBUFFER_ATTACHMENT_OBJECT_NAME: GLenum = 0x8CD1;
+    const TEXTURE: GLint = 0x1702;
+    with_ctx_mem_and_shadow(env, |gles, mem, shadow| {
         let params = mem.ptr_at_mut(params, 1);
-        unsafe { gles.GetFramebufferAttachmentParameterivOES(target, attachment, pname, params) }
+        unsafe { gles.GetFramebufferAttachmentParameterivOES(target, attachment, pname, params) };
+        if pname == FRAMEBUFFER_ATTACHMENT_OBJECT_NAME {
+            let mut object_type: GLint = 0;
+            unsafe {
+                gles.GetFramebufferAttachmentParameterivOES(
+                    target,
+                    attachment,
+                    FRAMEBUFFER_ATTACHMENT_OBJECT_TYPE,
+                    &mut object_type,
+                );
+                if object_type == TEXTURE {
+                    let host = params.read_unaligned() as GLuint;
+                    let guest = shadow.texture_names.borrow().host_to_guest(host);
+                    params.write_unaligned(guest as GLint);
+                }
+            }
+        }
     })
 }
 fn glGetRenderbufferParameterivOES(
@@ -7995,8 +8106,17 @@ fn glFramebufferTextureLayer(
     level: GLint,
     layer: GLint,
 ) {
-    with_ctx_and_mem(env, |gles, _mem| unsafe {
-        gles.FramebufferTextureLayer(target, attachment, texture, level, layer)
+    with_ctx_mem_and_shadow(env, |gles, _mem, shadow| {
+        let host_texture = if texture == 0 {
+            0
+        } else {
+            shadow
+                .texture_names
+                .borrow()
+                .guest_to_host(texture)
+                .unwrap_or(0)
+        };
+        unsafe { gles.FramebufferTextureLayer(target, attachment, host_texture, level, layer) };
     });
 }
 

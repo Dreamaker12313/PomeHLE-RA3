@@ -8,6 +8,7 @@
 use crate::abi::{CallFromHost, GuestFunction};
 use crate::dyld::{ConstantExports, HostConstant, HostDylib};
 use crate::frameworks::foundation::{ns_array, ns_string, NSInteger};
+use crate::ios_version::IosVersion;
 use crate::libc::dispatch::{_Block_copy, _Block_release};
 use crate::mem::{ConstVoidPtr, MutVoidPtr};
 use crate::objc::{
@@ -24,14 +25,41 @@ pub const DYLIB: HostDylib = HostDylib {
     function_exports: &[],
 };
 
+pub(crate) fn available(runtime_os: IosVersion) -> bool {
+    runtime_os.is_at_least(7, 0)
+}
+
+pub(crate) fn class_available(runtime_os: IosVersion, name: &str) -> bool {
+    available(runtime_os) || !CLASSES.iter().any(|(class, _)| *class == name)
+}
+
+pub(crate) fn method_available(runtime_os: IosVersion, class: &str, selector: &str) -> bool {
+    class != "GCControllerButtonInput"
+        || runtime_os.is_at_least(8, 0)
+        || !matches!(
+            selector,
+            "pressedChangedHandler" | "setPressedChangedHandler:"
+        )
+}
+
+fn notification_symbol(env: &mut Environment, name: &'static str) -> ConstVoidPtr {
+    if !available(env.options.effective_ios_version.version) {
+        return ConstVoidPtr::null();
+    }
+    let string = ns_string::get_static_str(env, name);
+    env.mem.alloc_and_write(string).cast().cast_const()
+}
+
 const CONSTANTS: ConstantExports = &[
     (
         "_GCControllerDidConnectNotification",
-        HostConstant::NSString("GCControllerDidConnectNotification"),
+        HostConstant::Custom(|env| notification_symbol(env, "GCControllerDidConnectNotification")),
     ),
     (
         "_GCControllerDidDisconnectNotification",
-        HostConstant::NSString("GCControllerDidDisconnectNotification"),
+        HostConstant::Custom(|env| {
+            notification_symbol(env, "GCControllerDidDisconnectNotification")
+        }),
     ),
 ];
 
@@ -109,7 +137,9 @@ fn new_profile(env: &mut Environment, controller: id, extended: bool) -> id {
         &mut env.mem,
     );
     let elements = std::array::from_fn(|i| {
-        if i < 8 {
+        if !extended && matches!(i, 6 | 7 | 9 | 10) {
+            nil
+        } else if i < 8 {
             new_element(env, "GCControllerButtonInput", profile, i >= 6)
         } else {
             let pad = new_element(env, "GCControllerDirectionPad", profile, i != 8);
@@ -135,7 +165,7 @@ fn new_profile(env: &mut Environment, controller: id, extended: bool) -> id {
     profile
 }
 
-fn new_controller(env: &mut Environment, name: String) -> id {
+fn new_controller(env: &mut Environment, name: String, extended: bool) -> id {
     let class = env.objc.get_known_class("GCController", &mut env.mem);
     let controller = env.objc.alloc_object(
         class,
@@ -151,7 +181,11 @@ fn new_controller(env: &mut Environment, name: String) -> id {
     );
     let profiles = [
         new_profile(env, controller, false),
-        new_profile(env, controller, true),
+        if extended {
+            new_profile(env, controller, true)
+        } else {
+            nil
+        },
     ];
     env.objc.borrow_mut::<Controller>(controller).profiles = profiles;
     controller
@@ -230,6 +264,9 @@ fn update_profile(env: &mut Environment, profile: id, values: &[f32; 14]) {
     let elements = env.objc.borrow::<Profile>(profile).elements;
     let mut changed = Vec::new();
     for (i, &element) in elements.iter().enumerate() {
+        if element == nil {
+            continue;
+        }
         if i < 8 {
             let object = env.objc.borrow_mut::<Element>(element);
             let old = object.value;
@@ -297,13 +334,26 @@ fn snapshot_values(axes: [f32; 6], buttons: &[Button]) -> [f32; 14] {
 /// Enable polling without callbacks yet: notification observers may be added
 /// while the game's controller manager is still being initialized.
 pub(crate) fn request_input(env: &mut Environment) {
+    if !available(env.options.effective_ios_version.version) {
+        return;
+    }
     if !env.framework_state.game_controller.requested {
         log!("App requested native GameController input");
     }
     env.framework_state.game_controller.requested = true;
-    if let Some(window) = env.window.as_mut() {
-        window.set_native_controller_input(true);
+}
+
+// An observer or an enumeration probe alone does not consume controller input.
+// Reading a supported profile covers polling games as well as block-based ones.
+fn input_profile(env: &mut Environment, controller: id, index: usize) -> id {
+    let profile = env.objc.borrow::<Controller>(controller).profiles[index];
+    if profile != nil && env.objc.borrow::<Controller>(controller).attached {
+        log_once!("App queried a supported GameController profile");
+        if let Some(window) = env.window.as_mut() {
+            window.set_native_controller_input(true);
+        }
     }
+    profile
 }
 
 fn activate(env: &mut Environment) {
@@ -337,15 +387,22 @@ pub fn handle_controllers(env: &mut Environment) {
         object.attached = false;
         object.start_pressed = false;
         let profiles = object.profiles;
-        for profile in profiles {
+        for profile in profiles.into_iter().filter(|&p| p != nil) {
             update_profile(env, profile, &[0.0; 14]);
         }
         env.framework_state
             .game_controller
             .controllers
             .retain(|(i, _)| *i != instance);
+        log!("GameController disconnected: {:?}", controller);
         notify(env, controller, false);
         release(env, controller);
+    }
+    if env.framework_state.game_controller.controllers.is_empty() {
+        env.window
+            .as_mut()
+            .unwrap()
+            .set_native_controller_input(false);
     }
     for snapshot in snapshots {
         let controller = match env
@@ -357,19 +414,28 @@ pub fn handle_controllers(env: &mut Environment) {
         {
             Some(&(_, controller)) => controller,
             None => {
-                let controller = new_controller(env, snapshot.name);
+                let extended = env
+                    .window
+                    .as_ref()
+                    .unwrap()
+                    .has_extended_controls(snapshot.instance_id);
+                let controller = new_controller(env, snapshot.name, extended);
                 env.framework_state
                     .game_controller
                     .controllers
                     .push((snapshot.instance_id, controller));
-                log!("GameController connected: {:?}", controller);
+                log!(
+                    "GameController connected: {:?}, extended={}",
+                    controller,
+                    extended
+                );
                 notify(env, controller, true);
                 controller
             }
         };
         let values = snapshot_values(snapshot.axes, &snapshot.buttons);
         let profiles = env.objc.borrow::<Controller>(controller).profiles;
-        for profile in profiles {
+        for profile in profiles.into_iter().filter(|&p| p != nil) {
             update_profile(env, profile, &values);
         }
         let object = env.objc.borrow_mut::<Controller>(controller);
@@ -394,6 +460,7 @@ const CLASSES: ClassExports = objc_classes! {
     activate(env);
     let controllers = env.framework_state.game_controller.controllers.iter().map(|&(_, c)| c).collect();
     let controllers: Vec<_> = controllers;
+    if !controllers.is_empty() { log_once!("App enumerated a connected GameController"); }
     for &controller in &controllers { retain(env, controller); }
     let array = ns_array::from_vec(env, controllers);
     autorelease(env, array)
@@ -420,8 +487,8 @@ const CLASSES: ClassExports = objc_classes! {
 - (bool)isAttachedToDevice { false }
 - (NSInteger)playerIndex { env.objc.borrow::<Controller>(this).player_index }
 - (())setPlayerIndex:(NSInteger)index { env.objc.borrow_mut::<Controller>(this).player_index = index; }
-- (id)gamepad { env.objc.borrow::<Controller>(this).profiles[0] }
-- (id)extendedGamepad { env.objc.borrow::<Controller>(this).profiles[1] }
+- (id)gamepad { input_profile(env, this, 0) }
+- (id)extendedGamepad { input_profile(env, this, 1) }
 - (MutVoidPtr)controllerPausedHandler { env.objc.borrow::<Controller>(this).pause_handler }
 - (())setControllerPausedHandler:(ConstVoidPtr)handler {
     let handler = _Block_copy(env, handler);
@@ -431,7 +498,7 @@ const CLASSES: ClassExports = objc_classes! {
 - (())dealloc {
     let object = env.objc.borrow::<Controller>(this);
     let (profiles, handler) = (object.profiles, object.pause_handler);
-    for profile in profiles {
+    for profile in profiles.into_iter().filter(|&p| p != nil) {
         env.objc.borrow_mut::<Profile>(profile).controller = nil;
         release(env, profile);
     }
@@ -455,15 +522,11 @@ const CLASSES: ClassExports = objc_classes! {
 - (id)buttonY { env.objc.borrow::<Profile>(this).elements[3] }
 - (id)leftShoulder { env.objc.borrow::<Profile>(this).elements[4] }
 - (id)rightShoulder { env.objc.borrow::<Profile>(this).elements[5] }
-- (id)leftTrigger { env.objc.borrow::<Profile>(this).elements[6] }
-- (id)rightTrigger { env.objc.borrow::<Profile>(this).elements[7] }
 - (id)dpad { env.objc.borrow::<Profile>(this).elements[8] }
-- (id)leftThumbstick { env.objc.borrow::<Profile>(this).elements[9] }
-- (id)rightThumbstick { env.objc.borrow::<Profile>(this).elements[10] }
 - (())dealloc {
     let object = env.objc.borrow::<Profile>(this);
     let (elements, handler) = (object.elements, object.handler);
-    for element in elements {
+    for element in elements.into_iter().filter(|&e| e != nil) {
         env.objc.borrow_mut::<Element>(element).parent = nil;
         release(env, element);
     }
@@ -495,7 +558,7 @@ const CLASSES: ClassExports = objc_classes! {
 - (())dealloc {
     let object = env.objc.borrow::<Profile>(this);
     let (elements, handler) = (object.elements, object.handler);
-    for element in elements {
+    for element in elements.into_iter().filter(|&e| e != nil) {
         env.objc.borrow_mut::<Element>(element).parent = nil;
         release(env, element);
     }
@@ -570,6 +633,34 @@ const CLASSES: ClassExports = objc_classes! {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn availability_follows_runtime_not_sdk() {
+        for (major, minor, native, pressed) in [
+            (6, 1, false, false),
+            (7, 0, true, false),
+            (7, 1, true, false),
+            (8, 0, true, true),
+        ] {
+            let os = IosVersion::new(major, minor, 0);
+            for (name, _) in CLASSES {
+                assert_eq!(class_available(os, name), native);
+            }
+            assert!(class_available(os, "NSObject"));
+            for selector in ["pressedChangedHandler", "setPressedChangedHandler:"] {
+                assert_eq!(
+                    method_available(os, "GCControllerButtonInput", selector),
+                    pressed
+                );
+                assert!(method_available(os, "OtherButton", selector));
+            }
+            assert!(method_available(
+                os,
+                "GCControllerButtonInput",
+                "setValueChangedHandler:"
+            ));
+        }
+    }
+
     #[test]
     fn xbox_snapshot_uses_apple_axis_directions_and_independent_triggers() {
         let v = snapshot_values(
