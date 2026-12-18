@@ -94,8 +94,21 @@ fn send_actions(env: &mut Environment, this: id, event: id, control_event: UICon
         .map(|&(target, action, _for_control_events)| (target, action))
         .collect();
 
+    eprintln!(
+        "PomeHLE::control: send_actions this={:x} event={:?} count={}",
+        this.to_bits(),
+        control_event,
+        action_targets.len()
+    );
     for (target, action) in action_targets {
         assert!(target != nil); // TODO
+        eprintln!(
+            "  action={:?} target={:x} class={:?}",
+            action.as_str(&env.mem),
+            target.to_bits(),
+            env.objc
+                .try_get_class_name(crate::objc::ObjC::read_isa(target, &env.mem))
+        );
 
         () = msg![env; this sendAction:action to:target forEvent:event];
     }
@@ -156,6 +169,7 @@ pub const CLASSES: ClassExports = objc_classes! {
     env.objc.borrow::<UIControlHostObject>(this).enabled
 }
 - (())setEnabled:(bool)enabled {
+    eprintln!("PomeHLE::control: setEnabled this={:x} enabled={}", this.to_bits(), enabled);
     env.objc.borrow_mut::<UIControlHostObject>(this).enabled = enabled;
 }
 
@@ -218,7 +232,9 @@ pub const CLASSES: ClassExports = objc_classes! {
 
 - (())touchesBegan:(id)touches // NSSet* of UITouch*
          withEvent:(id)event { // UIEvent*
-    if !msg![env; this isEnabled] {
+    let enabled: bool = msg![env; this isEnabled];
+    eprintln!("PomeHLE::control: touchesBegan this={:x} class={:?} enabled={}", this.to_bits(), env.objc.try_get_class_name(crate::objc::ObjC::read_isa(this, &env.mem)), enabled);
+    if !enabled {
         return;
     }
 
@@ -288,6 +304,7 @@ pub const CLASSES: ClassExports = objc_classes! {
 
     let new_pos: CGPoint = msg![env; touch locationInView:this];
     let is_inside = msg![env; this pointInside:new_pos withEvent:event];
+    eprintln!("PomeHLE::control: touchesEnded this={:x} class={:?} local={:?} inside={}", this.to_bits(), env.objc.try_get_class_name(crate::objc::ObjC::read_isa(this, &env.mem)), new_pos, is_inside);
 
     // TODO: unclear if this is meant to be affected by tracking
     send_actions(env, this, event, match is_inside {

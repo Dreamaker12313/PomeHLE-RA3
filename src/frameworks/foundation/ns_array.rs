@@ -353,6 +353,9 @@ pub const CLASSES: ClassExports = objc_classes! {
     NSNotFound as NSUInteger
 }
 - (bool)containsObject:(id)object {
+    if env.objc.try_get_class_name(crate::objc::ObjC::read_isa(object, &env.mem)) == Some("BSManagedShip") {
+        eprintln!("PomeHLE::array: containsObject BSManagedShip this={:x} len={} object={:x}", this.to_bits(), env.objc.borrow::<ArrayHostObject>(this).array.len(), object.to_bits());
+    }
     let idx: NSUInteger = msg![env; this indexOfObject:object];
     idx != NSNotFound as NSUInteger
 }
@@ -405,6 +408,14 @@ pub const CLASSES: ClassExports = objc_classes! {
 - (id)sortedArrayUsingComparator:(id)cmptr {
     let array = msg![env; this mutableCopy];
     () = msg![env; array sortUsingComparator:cmptr];
+    let array_imm = msg![env; array copy];
+    release(env, array);
+    autorelease(env, array_imm)
+}
+
+- (id)sortedArrayUsingDescriptors:(id)descriptors { // NSArray<NSSortDescriptor*>*
+    let array = msg![env; this mutableCopy];
+    () = msg![env; array sortUsingDescriptors:descriptors];
     let array_imm = msg![env; array copy];
     release(env, array);
     autorelease(env, array_imm)
@@ -936,6 +947,10 @@ pub const CLASSES: ClassExports = objc_classes! {
     env.objc.borrow_mut::<ArrayHostObject>(this).array = array;
 }
 
+- (())sortUsingDescriptors:(id)descriptors { // NSArray<NSSortDescriptor*>*
+    super::ns_sort_descriptor::sort_with_descriptors(env, this, descriptors);
+}
+
 - (())sortUsingSelector:(SEL)comparator {
     let host_object: &mut ArrayHostObject = env.objc.borrow_mut(this);
     let mut array = std::mem::take(&mut host_object.array);
@@ -999,6 +1014,9 @@ pub const CLASSES: ClassExports = objc_classes! {
 }
 
 - (())addObject:(id)object {
+    if env.objc.try_get_class_name(crate::objc::ObjC::read_isa(object, &env.mem)) == Some("BSManagedShip") {
+        eprintln!("PomeHLE::array: addObject BSManagedShip this={:x} len={} object={:x}", this.to_bits(), env.objc.borrow::<ArrayHostObject>(this).array.len(), object.to_bits());
+    }
     retain(env, object);
     env.objc.borrow_mut::<ArrayHostObject>(this).array.push(object);
 }

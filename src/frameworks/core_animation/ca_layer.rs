@@ -357,17 +357,16 @@ pub const CLASSES: ClassExports = objc_classes! {
     })
 }
 - (())setFrame:(CGRect)frame {
-    let CALayerHostObject {
-        anchor_point,
-        affine_transform,
-        ..
-    } = env.objc.borrow_mut(this);
+    let (anchor_point, affine_transform, old_bounds_origin) = {
+        let host = env.objc.borrow::<CALayerHostObject>(this);
+        (host.anchor_point, host.affine_transform, host.bounds.origin)
+    };
 
     let inverse_transform = CGAffineTransform::make_translation(
         -frame.size.width * anchor_point.x,
         -frame.size.height * anchor_point.y,
     )
-    .concat(*affine_transform).invert();
+    .concat(affine_transform).invert();
 
     // Not the same as ::apply_to_size() as this does not ignore translation.
     let transformed_size = inverse_transform.apply_to_rect(CGRect {
@@ -382,7 +381,7 @@ pub const CLASSES: ClassExports = objc_classes! {
     };
     () = msg![env; this setPosition:new_position];
     let new_bounds = CGRect {
-        origin: CGPoint { x: 0.0, y: 0.0 },
+        origin: old_bounds_origin,
         size: transformed_size,
     };
     () = msg![env; this setBounds:new_bounds];

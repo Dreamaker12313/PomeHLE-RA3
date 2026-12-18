@@ -444,6 +444,203 @@ pub const CLASSES: ClassExports = objc_classes! {
 
 @end
 
+// NSCountedSet is a class cluster whose members carry a reference count.
+// We back it with the same SetHostObject dictionary used by NSSet, but with
+// NSNumber values holding each object's multiplicity.
+@implementation NSCountedSet: NSMutableSet
+
++ (id)allocWithZone:(NSZonePtr)zone {
+    assert!(this == env.objc.get_known_class("NSCountedSet", &mut env.mem));
+    msg_class![env; _PomeHLE_NSCountedSet allocWithZone:zone]
+}
+
++ (id)setWithObjects:(id)first_obj, ...args {
+    let new: id = msg![env; this alloc];
+    env.objc.borrow_mut::<SetHostObject>(new).dict = counted_set_from_objects(env, first_obj, args);
+    autorelease(env, new)
+}
+
+@end
+
+@implementation _PomeHLE_NSCountedSet: NSCountedSet
+
++ (id)allocWithZone:(NSZonePtr)_zone {
+    let host_object = Box::new(SetHostObject {
+        dict: Default::default(),
+    });
+    env.objc.alloc_object(this, host_object, &mut env.mem)
+}
+
+- (id)initWithCapacity:(NSUInteger)_capacity {
+    this
+}
+
+- (id)initWithObject:(id)object {
+    let mut dict = <DictionaryHostObject as Default>::default();
+    if object != nil {
+        counted_set_add_object(env, &mut dict, object);
+    }
+    env.objc.borrow_mut::<SetHostObject>(this).dict = dict;
+    this
+}
+
+- (id)initWithArray:(id)array {
+    env.objc.borrow_mut::<SetHostObject>(this).dict = counted_set_from_array(env, array);
+    this
+}
+
+- (id)initWithSet:(id)set {
+    if set == nil {
+        env.objc.borrow_mut::<SetHostObject>(this).dict = Default::default();
+        return this;
+    }
+    let array: id = msg![env; set allObjects];
+    let mut dict = <DictionaryHostObject as Default>::default();
+    let count: NSUInteger = msg![env; array count];
+    for i in 0..count {
+        let object: id = msg![env; array objectAtIndex:i];
+        let counted_class = env.objc.get_known_class("NSCountedSet", &mut env.mem);
+        let is_counted: bool = msg![env; set isKindOfClass:counted_class];
+        let multiplicity: NSUInteger = if is_counted {
+            msg![env; set countForObject:object]
+        } else {
+            1
+        };
+        if multiplicity > 0 {
+            let number: id = msg_class![env; NSNumber numberWithUnsignedInteger:multiplicity];
+            dict.insert(env, object, number, false);
+        }
+    }
+    env.objc.borrow_mut::<SetHostObject>(this).dict = dict;
+    this
+}
+
+- (id)initWithObjects:(ConstPtr<id>)objects count:(NSUInteger)count {
+    let mut dict = <DictionaryHostObject as Default>::default();
+    for i in 0..count {
+        let object: id = env.mem.read(objects + i);
+        if object != nil {
+            counted_set_add_object(env, &mut dict, object);
+        }
+    }
+    env.objc.borrow_mut::<SetHostObject>(this).dict = dict;
+    this
+}
+
+- (id)initWithObjects:(id)first_obj, ...args {
+    env.objc.borrow_mut::<SetHostObject>(this).dict = counted_set_from_objects(env, first_obj, args);
+    this
+}
+
+- (())dealloc {
+    std::mem::take(&mut env.objc.borrow_mut::<SetHostObject>(this).dict).release(env);
+    env.objc.dealloc_object(this, &mut env.mem)
+}
+
+- (NSUInteger)count {
+    env.objc.borrow::<SetHostObject>(this).dict.count
+}
+
+- (NSUInteger)countForObject:(id)object {
+    let mut host_obj: SetHostObject = std::mem::take(env.objc.borrow_mut(this));
+    let value: id = host_obj.dict.lookup(env, object);
+    let count: NSUInteger = if value == nil {
+        0
+    } else {
+        msg![env; value unsignedIntegerValue]
+    };
+    *env.objc.borrow_mut(this) = host_obj;
+    count
+}
+
+- (id)member:(id)object {
+    let keys: Vec<id> = env.objc.borrow::<SetHostObject>(this).dict.iter_keys().collect();
+    for key in keys {
+        if key == object || msg![env; key isEqual:object] {
+            return key;
+        }
+    }
+    nil
+}
+
+- (bool)containsObject:(id)object {
+    let member: id = msg![env; this member:object];
+    member != nil
+}
+
+- (id)allObjects {
+    let objects: Vec<_> = env.objc.borrow::<SetHostObject>(this).dict.iter_keys().collect();
+    for &object in &objects {
+        retain(env, object);
+    }
+    let array = ns_array::from_vec(env, objects);
+    autorelease(env, array)
+}
+
+- (id)objectEnumerator {
+    let array: id = msg![env; this allObjects];
+    msg![env; array objectEnumerator]
+}
+
+- (())addObject:(id)object {
+    if object == nil {
+        return;
+    }
+    let mut host_obj: SetHostObject = std::mem::take(env.objc.borrow_mut(this));
+    counted_set_add_object(env, &mut host_obj.dict, object);
+    *env.objc.borrow_mut(this) = host_obj;
+}
+
+- (())removeObject:(id)object {
+    if object == nil {
+        return;
+    }
+    let mut host_obj: SetHostObject = std::mem::take(env.objc.borrow_mut(this));
+    let value: id = host_obj.dict.lookup(env, object);
+    if value != nil {
+        let count: NSUInteger = msg![env; value unsignedIntegerValue];
+        if count <= 1 {
+            host_obj.dict.remove(env, object);
+        } else {
+            let new_count: NSUInteger = count - 1;
+            let number: id = msg_class![env; NSNumber numberWithUnsignedInteger:new_count];
+            host_obj.dict.insert(env, object, number, false);
+        }
+    }
+    *env.objc.borrow_mut(this) = host_obj;
+}
+
+- (())removeAllObjects {
+    let mut old_host_obj = std::mem::replace(
+        env.objc.borrow_mut(this),
+        SetHostObject { dict: Default::default() },
+    );
+    old_host_obj.dict.release(env);
+}
+
+- (id)copyWithZone:(NSZonePtr)_zone {
+    let new: id = msg_class![env; NSCountedSet alloc];
+    let all: id = msg![env; this allObjects];
+    let count: NSUInteger = msg![env; all count];
+    let mut dict = <DictionaryHostObject as Default>::default();
+    for i in 0..count {
+        let object: id = msg![env; all objectAtIndex:i];
+        let multiplicity: NSUInteger = msg![env; this countForObject:object];
+        if multiplicity > 0 {
+            let number: id = msg_class![env; NSNumber numberWithUnsignedInteger:multiplicity];
+            dict.insert(env, object, number, false);
+        }
+    }
+    env.objc.borrow_mut::<SetHostObject>(new).dict = dict;
+    new
+}
+
+- (id)mutableCopyWithZone:(NSZonePtr)zone {
+    msg![env; this copyWithZone:zone]
+}
+
+@end
+
 };
 
 /// Helper method shared between `initWithObjects:` of `_PomeHLE_NSSet` and
@@ -491,6 +688,50 @@ fn set_from_array(env: &mut Environment, array: id) -> DictionaryHostObject {
     for i in 0..count {
         let next: id = msg![env; array objectAtIndex:i];
         dict.insert(env, next, null, /* copy_key: */ false);
+    }
+    dict
+}
+
+fn counted_set_add_object(env: &mut Environment, dict: &mut DictionaryHostObject, object: id) {
+    let value: id = dict.lookup(env, object);
+    let count: NSUInteger = if value == nil {
+        1
+    } else {
+        let old: NSUInteger = msg![env; value unsignedIntegerValue];
+        old + 1
+    };
+    let number: id = msg_class![env; NSNumber numberWithUnsignedInteger:count];
+    dict.insert(env, object, number, /* copy_key: */ false);
+}
+
+fn counted_set_from_objects(
+    env: &mut Environment,
+    first_obj: id,
+    args: DotDotDot,
+) -> DictionaryHostObject {
+    let mut dict = <DictionaryHostObject as Default>::default();
+    if first_obj != nil {
+        counted_set_add_object(env, &mut dict, first_obj);
+        let mut varargs = args.start();
+        loop {
+            let next_arg: id = varargs.next(env);
+            if next_arg == nil {
+                break;
+            }
+            counted_set_add_object(env, &mut dict, next_arg);
+        }
+    }
+    dict
+}
+
+fn counted_set_from_array(env: &mut Environment, array: id) -> DictionaryHostObject {
+    let mut dict = <DictionaryHostObject as Default>::default();
+    let count: NSUInteger = msg![env; array count];
+    for i in 0..count {
+        let next: id = msg![env; array objectAtIndex:i];
+        if next != nil {
+            counted_set_add_object(env, &mut dict, next);
+        }
     }
     dict
 }

@@ -898,12 +898,13 @@ impl Fs {
             else {
                 return None;
             };
-            node = children.get(Self::bundle_child_name(
+            let child_name = Self::bundle_child_name(
                 self.red_alert_bundle.as_ref(),
                 &resolved_path_components[..index],
                 component,
                 children,
-            ))?
+            );
+            node = children.get(child_name.as_ref())?
         }
         Some(node)
     }
@@ -936,7 +937,7 @@ impl Fs {
                 component,
                 children,
             );
-            parent = children.get_mut(name)?
+            parent = children.get_mut(name.as_ref())?
         }
 
         Some((parent, final_component.to_string()))
@@ -947,7 +948,11 @@ impl Fs {
         parents: &[&str],
         name: &'a str,
         children: &HashMap<String, FsNode>,
-    ) -> &'a str {
+    ) -> std::borrow::Cow<'a, str> {
+        if children.contains_key(name) {
+            return std::borrow::Cow::Borrowed(name);
+        }
+
         // The iPad release opens menu/menus.bin and menu/menuWaypoints.bin,
         // but its read-only bundle ships both files in Menu/.
         if name == "menu"
@@ -957,12 +962,27 @@ impl Fs {
                     .split('/')
                     .eq(parents.iter().copied())
             })
-            && !children.contains_key(name)
+            && children.contains_key("Menu")
         {
-            "Menu"
-        } else {
-            name
+            return std::borrow::Cow::Borrowed("Menu");
         }
+
+        // iOS app bundles live on a case-insensitive filesystem, so games
+        // routinely open files with different capitalization than the IPA's
+        // zip entries. Android's storage is case-sensitive, so fall back to a
+        // unique case-insensitive match when the exact component is missing.
+        let lowered = name.to_lowercase();
+        let mut matches: Vec<&str> = children
+            .keys()
+            .map(String::as_str)
+            .filter(|key| key.to_lowercase() == lowered)
+            .collect();
+        if !matches.is_empty() {
+            matches.sort_unstable();
+            return std::borrow::Cow::Owned(matches[0].to_string());
+        }
+
+        std::borrow::Cow::Borrowed(name)
     }
 
     /// Like [Path::exists] but for the guest filesystem.
@@ -1243,7 +1263,7 @@ impl Fs {
             truncate,
             exclusive,
         } = options;
-        assert!((!truncate && !create) || write || append);
+        assert!(!truncate || write || append);
 
         let path = path.as_ref();
 
@@ -1335,12 +1355,22 @@ impl Fs {
 
         let host_path = dir_host_path.join(&new_filename);
 
+        // POSIX allows O_RDONLY|O_CREAT: create an empty file, then open it
+        // read-only. Rust's OpenOptions rejects create without write/append,
+        // so create the file separately in that case.
+        if create && !write && !append {
+            handle_open_err(
+                File::options().write(true).create(true).open(&host_path),
+                &host_path,
+            );
+        }
+
         let file = handle_open_err(
             File::options()
                 .read(read)
                 .write(write)
                 .append(append)
-                .create(create)
+                .create(create && (write || append))
                 .truncate(truncate)
                 .open(&host_path),
             &host_path,

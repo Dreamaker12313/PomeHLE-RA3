@@ -13,6 +13,8 @@
 //! switch to something like cosmic-text in future, but that has a _lot_ more
 //! dependencies.
 
+mod cff2;
+
 use crate::frameworks::core_graphics::cg_affine_transform::CGAffineTransform;
 use crate::frameworks::core_graphics::{CGPoint, CGRect, CGSize};
 use owned_ttf_parser::AsFaceRef;
@@ -123,6 +125,14 @@ impl Font {
         self.font.glyph_count() as u32
     }
 
+    fn rasterize(&self, glyph: &rusttype::PositionedGlyph<'_>, pixel: impl FnMut(u32, u32, f32)) {
+        if self.as_face_ref().tables().cff2.is_some() {
+            cff2::draw(glyph, pixel);
+        } else {
+            glyph.draw(pixel);
+        }
+    }
+
     /// Draw glyphs with explicit advances. Each glyph is placed sequentially
     /// with the given advance (dx, dy) offsets. Used by
     /// CGContextShowGlyphsWithAdvances.
@@ -168,7 +178,7 @@ impl Font {
             glyph_bitmap.clear();
             glyph_bitmap.resize(glyph_bitmap_bounds.0 * glyph_bitmap_bounds.1, 0.0);
 
-            g.draw(|x, y, coverage| {
+            self.rasterize(&g, |x, y, coverage| {
                 glyph_bitmap[(glyph_bitmap_bounds.1 - 1 - y as usize) * glyph_bitmap_bounds.0
                     + x as usize] = coverage;
             });
@@ -190,9 +200,6 @@ impl Font {
     }
 
     /// Look up a glyph using the font's Unicode cmap for a full codepoint.
-    /// Unlike `glyph_id_for_char`, this also supports supplementary-plane
-    /// characters that cannot be represented by a single UTF-16 code unit.
-    #[allow(dead_code)]
     pub fn glyph_id_for_unicode(&self, c: char) -> GlyphId {
         self.font.glyph(c).id()
     }
@@ -203,10 +210,6 @@ impl Font {
 
     fn v_metrics_scaled(&self, font_size: f32) -> rusttype::VMetrics {
         self.font.v_metrics(self.scale(font_size))
-    }
-
-    pub fn glyph_id_for_char(&self, c: u16) -> GlyphId {
-        self.font.glyph(char::from_u32(c as u32).unwrap()).id()
     }
 
     /// Build a font from a font file the *host* matched for us (see
@@ -534,7 +537,7 @@ impl Font {
             glyph_bitmap.clear();
             glyph_bitmap.resize(glyph_bitmap_bounds.0 * glyph_bitmap_bounds.1, 0.0);
 
-            glyph.draw(|x, y, coverage| {
+            self.rasterize(&glyph, |x, y, coverage| {
                 glyph_bitmap[y as usize * glyph_bitmap_bounds.0 + x as usize] = coverage;
             });
 
@@ -652,7 +655,7 @@ impl Font {
             tmp_glyph_bitmap.clear();
             tmp_glyph_bitmap.resize(tmp_glyph_bitmap_bounds.0 * tmp_glyph_bitmap_bounds.1, 0.0);
 
-            glyph.draw(|x, y, coverage| {
+            self.rasterize(&glyph, |x, y, coverage| {
                 // Note: need to fill the bitmap in the reverse y order to
                 // account for y sense
                 tmp_glyph_bitmap[(tmp_glyph_bitmap_bounds.1 - 1 - y as usize)
@@ -1515,3 +1518,77 @@ const STANDARD_MAC_GLYPH_NAMES: &[&str] = &[
     "ccaron",
     "dcroat",
 ];
+
+/// Replace a UTF-16 buffer with nominal glyphs. CTFontGetGlyphsForCharacters
+/// reserves two slots per supplementary scalar, but only the first is mapped.
+/// A lone surrogate is unmappable and consumes just its own slot.
+pub(crate) fn map_utf16_glyphs(mut units: &mut [u16], mut lookup: impl FnMut(char) -> u16) -> bool {
+    let mut all_found = true;
+    while let Some(decoded) = char::decode_utf16(units.iter().copied()).next() {
+        let (glyph, width) = match decoded {
+            Ok(c) => (lookup(c), c.len_utf16()),
+            Err(_) => (0, 1),
+        };
+        all_found &= glyph != 0;
+        units[0] = glyph;
+        if width == 2 {
+            units[1] = 0;
+        }
+        units = &mut units[width..];
+    }
+    all_found
+}
+
+#[cfg(test)]
+mod utf16_glyph_tests {
+    use super::*;
+
+    #[test]
+    fn supplementary_glyph_reserves_two_slots_but_maps_once() {
+        let mut units: Vec<_> = "猫𠀀A".encode_utf16().collect();
+        let mut seen = String::new();
+        assert!(map_utf16_glyphs(&mut units, |c| {
+            seen.push(c);
+            match c {
+                '猫' => 12,
+                '𠀀' => 34,
+                'A' => 56,
+                _ => 0,
+            }
+        }));
+        assert_eq!(seen, "猫𠀀A");
+        assert_eq!(units, [12, 34, 0, 56]);
+    }
+
+    #[test]
+    fn lone_surrogates_do_not_consume_the_next_character() {
+        let mut units = [0xdc00, 0xd800, 65, 0xd800, 0xd800, 0xdc00, 0xdbff];
+        assert!(!map_utf16_glyphs(&mut units, |c| match c {
+            'A' => 10,
+            '𐀀' => 20,
+            _ => panic!("unexpected scalar"),
+        }));
+        assert_eq!(units, [0, 0, 10, 0, 20, 0, 0]);
+    }
+
+    #[test]
+    fn missing_pair_in_real_font_does_not_shift_following_glyph() {
+        let font = Font::from_vec(
+            include_bytes!("../tests/TestApp.app/LiberationMono-Regular.ttf").to_vec(),
+        );
+        let mut units: Vec<_> = "A𠀀B".encode_utf16().collect();
+        assert!(!map_utf16_glyphs(&mut units, |c| font
+            .glyph_id_for_unicode(c)
+            .0));
+        assert_eq!(
+            units,
+            [
+                font.glyph_id_for_unicode('A').0,
+                0,
+                0,
+                font.glyph_id_for_unicode('B').0
+            ]
+        );
+        assert!(map_utf16_glyphs(&mut [], |_| unreachable!()));
+    }
+}

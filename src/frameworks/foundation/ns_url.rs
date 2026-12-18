@@ -67,6 +67,30 @@ pub const CONSTANTS: ConstantExports = &[
         "_NSURLFileResourceTypeKey",
         HostConstant::NSString("NSURLFileResourceTypeKey"),
     ),
+    (
+        "_NSURLIsUbiquitousItemKey",
+        HostConstant::NSString("NSURLIsUbiquitousItemKey"),
+    ),
+    (
+        "_NSURLUbiquitousItemIsDownloadedKey",
+        HostConstant::NSString("NSURLUbiquitousItemIsDownloadedKey"),
+    ),
+    (
+        "_NSURLUbiquitousItemIsDownloadingKey",
+        HostConstant::NSString("NSURLUbiquitousItemIsDownloadingKey"),
+    ),
+    (
+        "_NSURLUbiquitousItemIsUploadedKey",
+        HostConstant::NSString("NSURLUbiquitousItemIsUploadedKey"),
+    ),
+    (
+        "_NSURLUbiquitousItemIsUploadingKey",
+        HostConstant::NSString("NSURLUbiquitousItemIsUploadingKey"),
+    ),
+    (
+        "_NSURLUbiquitousItemHasUnresolvedConflictsKey",
+        HostConstant::NSString("NSURLUbiquitousItemHasUnresolvedConflictsKey"),
+    ),
 ];
 
 /// It seems like there's two kinds of NSURLs: ones for file paths, and others.

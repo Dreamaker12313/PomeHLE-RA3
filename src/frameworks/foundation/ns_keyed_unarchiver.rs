@@ -375,6 +375,7 @@ fn unarchive_key(env: &mut Environment, unarchiver: id, key: Uid) -> id {
 
             new_object
         }
+        Value::String(s) if s == "$null" => nil,
         Value::String(s) => {
             let s = s.to_string();
             from_rust_string(env, s)

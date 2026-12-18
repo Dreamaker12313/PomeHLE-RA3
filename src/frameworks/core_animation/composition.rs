@@ -1196,7 +1196,8 @@ unsafe fn composite_layer_recursive(
             .unwrap();
 
         gles.Color4f(opacity, opacity, opacity, opacity);
-        let draw_opaque = opacity == 1.0 && host_obj.opaque && !have_background;
+        let draw_opaque =
+            opacity == 1.0 && host_obj.opaque && !have_background && host_obj.contents == nil;
         if draw_opaque {
             gles.Disable(gles11::BLEND);
         } else {

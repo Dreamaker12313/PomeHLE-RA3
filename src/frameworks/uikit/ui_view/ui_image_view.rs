@@ -10,7 +10,7 @@ use crate::frameworks::core_graphics::{CGPoint, CGRect, CGSize};
 use crate::frameworks::foundation::ns_string::get_static_str;
 use crate::frameworks::foundation::NSTimeInterval;
 use crate::objc::{
-    id, impl_HostObject_with_superclass, msg, msg_super, objc_classes, release, retain,
+    id, impl_HostObject_with_superclass, msg, msg_super, nil, objc_classes, release, retain,
     todo_objc_setter, ClassExports, NSZonePtr,
 };
 
@@ -19,8 +19,23 @@ struct UIImageViewHostObject {
     superclass: super::UIViewHostObject,
     /// `UIImage*`
     image: id,
+    /// `UIImage*`
+    highlighted_image: id,
+    highlighted: bool,
 }
 impl_HostObject_with_superclass!(UIImageViewHostObject);
+
+fn update_image_contents(env: &mut crate::Environment, this: id) {
+    let host = env.objc.borrow::<UIImageViewHostObject>(this);
+    let displayed = if host.highlighted && host.highlighted_image != nil {
+        host.highlighted_image
+    } else {
+        host.image
+    };
+    let layer: id = msg![env; this layer];
+    let cg_image: CGImageRef = msg![env; displayed CGImage];
+    () = msg![env; layer setContents:cg_image];
+}
 
 pub const CLASSES: ClassExports = objc_classes! {
 
@@ -45,8 +60,11 @@ pub const CLASSES: ClassExports = objc_classes! {
     let &UIImageViewHostObject {
         superclass: _,
         image,
+        highlighted_image,
+        highlighted: _,
     } = env.objc.borrow(this);
     release(env, image);
+    release(env, highlighted_image);
     msg_super![env; this dealloc]
 }
 
@@ -56,8 +74,11 @@ pub const CLASSES: ClassExports = objc_classes! {
 
     let key_ns_string = get_static_str(env, "UIImage");
     let image: id = msg![env; coder decodeObjectForKey:key_ns_string];
-
     () = msg![env; this setImage:image];
+
+    let highlighted_key = get_static_str(env, "UIHighlightedImage");
+    let highlighted_image: id = msg![env; coder decodeObjectForKey:highlighted_key];
+    () = msg![env; this setHighlightedImage:highlighted_image];
 
     this
 }
@@ -85,10 +106,7 @@ pub const CLASSES: ClassExports = objc_classes! {
     let old_image = std::mem::replace(&mut host_obj.image, new_image);
     retain(env, new_image);
     release(env, old_image);
-
-    let layer: id = msg![env; this layer];
-    let cg_image: CGImageRef = msg![env; new_image CGImage];
-    () = msg![env; layer setContents:cg_image];
+    update_image_contents(env, this);
 }
 
 - (())setAnimationImages:(id)images { // NSArray<UIImage *>*
@@ -100,6 +118,28 @@ pub const CLASSES: ClassExports = objc_classes! {
 
 - (())setAnimationDuration:(NSTimeInterval)duration {
     todo_objc_setter!(this, duration);
+}
+
+- (bool)isHighlighted {
+    env.objc.borrow::<UIImageViewHostObject>(this).highlighted
+}
+
+- (())setHighlighted:(bool)highlighted {
+    eprintln!("PomeHLE::image: setHighlighted this={:x} value={} hl_image={:x} image={:x}", this.to_bits(), highlighted, env.objc.borrow::<UIImageViewHostObject>(this).highlighted_image.to_bits(), env.objc.borrow::<UIImageViewHostObject>(this).image.to_bits());
+    env.objc.borrow_mut::<UIImageViewHostObject>(this).highlighted = highlighted;
+    update_image_contents(env, this);
+}
+
+- (id)highlightedImage {
+    env.objc.borrow::<UIImageViewHostObject>(this).highlighted_image
+}
+
+- (())setHighlightedImage:(id)new_image {
+    let host_obj = env.objc.borrow_mut::<UIImageViewHostObject>(this);
+    let old_image = std::mem::replace(&mut host_obj.highlighted_image, new_image);
+    retain(env, new_image);
+    release(env, old_image);
+    update_image_contents(env, this);
 }
 
 - (())startAnimating {

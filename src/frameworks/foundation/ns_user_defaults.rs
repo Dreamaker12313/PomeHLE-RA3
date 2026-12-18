@@ -9,12 +9,18 @@
 //! - Apple's [Preferences and Settings Programming Guide](https://developer.apple.com/library/archive/documentation/Cocoa/Conceptual/UserDefaults/AboutPreferenceDomains/AboutPreferenceDomains.html).
 
 use super::{ns_string, NSInteger, NSUInteger};
+use crate::dyld::{ConstantExports, HostConstant};
 use crate::frameworks::foundation::ns_string::to_rust_string;
 use crate::objc::{
     autorelease, id, msg, msg_class, nil, objc_classes, release, Class, ClassExports, HostObject,
     NSZonePtr,
 };
 use crate::Environment;
+
+pub const CONSTANTS: ConstantExports = &[(
+    "_NSUserDefaultsDidChangeNotification",
+    HostConstant::NSString("NSUserDefaultsDidChangeNotification"),
+)];
 
 #[derive(Default)]
 pub struct State {

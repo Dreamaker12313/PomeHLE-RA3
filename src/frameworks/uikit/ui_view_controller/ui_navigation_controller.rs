@@ -53,6 +53,13 @@ pub const CLASSES: ClassExports = objc_classes! {
 
 - (())pushViewController:(id)view_controller // UIViewController *
                 animated:(bool)_animated {
+    eprintln!(
+        "PomeHLE::nav: push this={:x} vc={:x} class={:?} stack_len={}",
+        this.to_bits(),
+        view_controller.to_bits(),
+        env.objc.try_get_class_name(crate::objc::ObjC::read_isa(view_controller, &env.mem)),
+        env.objc.borrow::<UINavigationControllerHostObject>(this).navigation_stack.len()
+    );
     let stack = &mut env.objc.borrow_mut::<UINavigationControllerHostObject>(this).navigation_stack;
     assert!(!stack.contains(&view_controller));
     stack.push(view_controller);
@@ -71,10 +78,25 @@ pub const CLASSES: ClassExports = objc_classes! {
     }
     let self_view: id = msg![env; this view];
     let vc_view: id = msg![env; view_controller view];
+    // The top controller fills the navigation content area, including
+    // when the container rotates after the child has loaded its nib.
+    let bounds: crate::frameworks::core_graphics::CGRect = msg![env; self_view bounds];
+    let self_frame: crate::frameworks::core_graphics::CGRect = msg![env; self_view frame];
+    let child_frame: crate::frameworks::core_graphics::CGRect = msg![env; vc_view frame];
+    eprintln!(
+        "PomeHLE::nav: push frames self_view={:?} bounds={:?} child_before={:?}",
+        self_frame, bounds, child_frame
+    );
+    () = msg![env; vc_view setAutoresizingMask:18u32];
+    () = msg![env; vc_view setFrame:bounds];
     // TODO: animations
+    eprintln!("PomeHLE::nav: push step viewWillAppear child={:x}", view_controller.to_bits());
     () = msg![env; view_controller viewWillAppear:false];
+    eprintln!("PomeHLE::nav: push step addSubview child={:x}", view_controller.to_bits());
     () = msg![env; self_view addSubview:vc_view];
+    eprintln!("PomeHLE::nav: push step viewDidAppear child={:x}", view_controller.to_bits());
     () = msg![env; view_controller viewDidAppear:false];
+    eprintln!("PomeHLE::nav: push step done child={:x}", view_controller.to_bits());
     let sel: SEL = env
         .objc
         .register_host_selector(

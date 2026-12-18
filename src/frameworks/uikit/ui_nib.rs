@@ -12,6 +12,7 @@
 use crate::frameworks::foundation::ns_string::{get_static_str, to_rust_string};
 use crate::frameworks::foundation::{ns_string, NSUInteger};
 use crate::frameworks::uikit::ui_view::ui_control::UIControlEvents;
+use crate::frameworks::uikit::ui_view_controller::UIViewControllerHostObject;
 use crate::fs::GuestPathBuf;
 use crate::mem::ConstVoidPtr;
 use crate::objc::{
@@ -360,16 +361,36 @@ pub const CLASSES: ClassExports = objc_classes! {
         label_str, source, destination
     );
 
+    // In compiled nib archives, an outlet collection connection's destination
+    // is an inlined NSArray holding all of the connected objects. Older keyed
+    // archives may encode a single destination object directly.
+    let ns_array_class: Class = msg_class![env; NSArray class];
+    let destinations: Vec<id> = if msg![env; destination isKindOfClass:ns_array_class] {
+        let count: NSUInteger = msg![env; destination count];
+        (0..count)
+            .map(|i| {
+                let obj: id = msg![env; destination objectAtIndex:i];
+                obj
+            })
+            .collect()
+    } else {
+        vec![destination]
+    };
+
     // Try to get the existing array for this key
     let existing_array: id = msg![env; source valueForKey:label];
 
     if existing_array != nil {
-        // Array already exists, just add the destination to it
-        () = msg![env; existing_array addObject:destination];
+        // Array already exists, just add the destinations to it
+        for dest in destinations {
+            () = msg![env; existing_array addObject:dest];
+        }
     } else {
-        // Create a new NSMutableArray, add the destination, and set it
+        // Create a new NSMutableArray, add the destinations, and set it
         let new_array: id = msg_class![env; NSMutableArray new];
-        () = msg![env; new_array addObject:destination];
+        for dest in destinations {
+            () = msg![env; new_array addObject:dest];
+        }
         () = msg![env; source setValue:new_array forKey:label];
         release(env, new_array);
     }
@@ -446,10 +467,27 @@ fn load_nib_file(env: &mut Environment, ui_nib: id, path: GuestPathBuf) -> Resul
 
     // A detached controller NIB connects its view through an outlet. Size it
     // before awakeFromNib, where apps can already initialize their renderer.
+    // Only do this when the controller's view actually came from this NIB:
+    // table-cell and other auxiliary NIBs are often owned by a view
+    // controller, and loading one must not resize the owner's existing view.
     let owner = env.objc.borrow::<UINibHostObject>(ui_nib).file_owner;
     let controller_class: Class = msg_class![env; UIViewController class];
-    if msg![env; owner isKindOfClass:controller_class] {
-        super::ui_view_controller::size_nib_view(env, owner);
+    if owner != nil && msg![env; owner isKindOfClass:controller_class] {
+        let owner_view: id = env.objc.borrow::<UIViewControllerHostObject>(owner).view;
+        if owner_view != nil {
+            let count: NSUInteger = msg![env; objects count];
+            let mut belongs_to_nib = false;
+            for i in 0..count {
+                let object: id = msg![env; objects objectAtIndex:i];
+                if object == owner_view {
+                    belongs_to_nib = true;
+                    break;
+                }
+            }
+            if belongs_to_nib {
+                super::ui_view_controller::size_nib_view(env, owner);
+            }
+        }
     }
 
     // Sending awakeFromNib for all objects

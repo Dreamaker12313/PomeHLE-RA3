@@ -39,15 +39,17 @@ impl Bundle {
             .into_dictionary()
             .ok_or_else(|| "plist root value is not a dictionary".to_string())?;
 
-        let bundle_name = format!(
-            "{}.app",
-            if let Some(canonical) = plist.get("CFBundleName") {
-                canonical.as_string().unwrap()
-            } else {
-                bundle_data.bundle_name()
-            }
-        );
-        let bundle_id = plist["CFBundleIdentifier"].as_string().unwrap();
+        let name = plist
+            .get("CFBundleName")
+            .and_then(Value::as_string)
+            .filter(|name| !name.is_empty())
+            .unwrap_or_else(|| bundle_data.bundle_name());
+        let bundle_name = format!("{name}.app");
+        let bundle_id = plist
+            .get("CFBundleIdentifier")
+            .and_then(Value::as_string)
+            .filter(|id| !id.trim().is_empty())
+            .ok_or_else(|| "Missing or invalid CFBundleIdentifier".to_string())?;
 
         let (fs, guest_path) = Fs::new(bundle_data, bundle_name, bundle_id, read_only_mode);
 
@@ -126,6 +128,22 @@ impl Bundle {
     /// `languages` (language codes) the app is localized for, or English,
     /// falling back to [Self::display_name].
     pub fn localized_display_name(&self, fs: &Fs, languages: &[String]) -> String {
+        self.localized_name_if(fs, languages, crate::font::host_fonts_can_display)
+    }
+
+    /// Android TextView handles font fallback. Do not load or cache guest
+    /// renderer fonts in the launcher process just to list installed apps.
+    #[cfg(any(target_os = "android", test))]
+    pub(crate) fn launcher_display_name(&self, fs: &Fs, languages: &[String]) -> String {
+        self.localized_name_if(fs, languages, |_| true)
+    }
+
+    fn localized_name_if(
+        &self,
+        fs: &Fs,
+        languages: &[String],
+        accepts: impl Fn(&str) -> bool,
+    ) -> String {
         use crate::frameworks::foundation::ns_locale::lproj_names_for_language;
         let lprojs = languages
             .iter()
@@ -138,9 +156,7 @@ impl Bundle {
                 continue;
             };
             if let Some(name) = parse_strings_value(&bytes, "CFBundleDisplayName") {
-                // Skip names the host fonts couldn't display (e.g. a script
-                // no installed font covers) in favour of another language.
-                if !name.is_empty() && crate::font::host_fonts_can_display(&name) {
+                if !name.is_empty() && accepts(&name) {
                     return name;
                 }
             }
@@ -655,7 +671,7 @@ impl Bundle {
         let mut first_supported = None;
         for orientation in orientations {
             let orientation = match orientation.trim() {
-                "UIInterfaceOrientationPortrait" => return Some(DeviceOrientation::Portrait),
+                "UIInterfaceOrientationPortrait" => DeviceOrientation::Portrait,
                 "UIInterfaceOrientationPortraitUpsideDown" => DeviceOrientation::PortraitUpsideDown,
                 // Interface orientation describes content rotation, which is
                 // opposite to the corresponding device rotation.
@@ -836,6 +852,38 @@ mod display_support_tests {
             bundle.startup_orientation(DeviceFamily::iPad),
             DeviceOrientation::Portrait
         );
+    }
+
+    #[test]
+    fn launcher_names_preserve_localization_without_renderer_fonts() {
+        let dir = std::env::temp_dir().join(format!("pomehle-names-{}.app", std::process::id()));
+        std::fs::create_dir_all(dir.join("zh-Hant.lproj")).unwrap();
+        std::fs::write(
+            dir.join("zh-Hant.lproj/InfoPlist.strings"),
+            r#"CFBundleDisplayName = "遊戲🎮";"#,
+        )
+        .unwrap();
+        let open = || {
+            Bundle::new_bundle_and_fs_from_host_path(BundleData::open_host_dir(&dir).unwrap(), true)
+        };
+        let mut plist = Dictionary::new();
+        plist.insert("CFBundleName".into(), Value::Boolean(false));
+        plist.insert("CFBundleDisplayName".into(), "Default".into());
+        let write = |dict: &Dictionary| {
+            Value::Dictionary(dict.clone())
+                .to_file_xml(dir.join("Info.plist"))
+                .unwrap()
+        };
+        write(&plist);
+        assert!(open().is_err());
+        plist.insert("CFBundleIdentifier".into(), "org.pomehle.name-test".into());
+        write(&plist);
+        let (bundle, fs) = open().unwrap();
+        let langs = ["zh-TW".to_string()];
+        assert_eq!(bundle.launcher_display_name(&fs, &langs), "遊戲🎮");
+        assert_eq!(bundle.localized_name_if(&fs, &langs, |_| false), "Default");
+        assert_eq!(bundle.launcher_display_name(&fs, &[]), "Default");
+        std::fs::remove_dir_all(dir).unwrap();
     }
 
     #[test]

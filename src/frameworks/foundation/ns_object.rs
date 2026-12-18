@@ -434,15 +434,15 @@ pub const CLASSES: ClassExports = objc_classes! {
 
 - (())setValue:(id)_value
 forUndefinedKey:(id)key { // NSString*
-    // TODO: Raise NSUnknownKeyException
+    // Real Foundation raises NSUnknownKeyException here. PomeHLE doesn't
+    // implement Objective-C exception unwinding yet, and several apps wrap
+    // KVC dictionary population in @try/@catch, so ignore the unknown key
+    // instead of aborting the whole guest.
     let class: Class = ObjC::read_isa(this, &env.mem);
-    let class_name_string = env.objc.get_class_name(class).to_owned(); // TODO: Avoid copying
+    let class_name_string = env.objc.get_class_name(class).to_owned();
     let key_string = to_rust_string(env, key);
-    panic!("Object {:?} of class {:?} ({:?}) does not have a setter for {} ({:?})\
-        \nAvailable selectors: {}\nAvailable ivars: {}",
-        this, class_name_string, class, key_string, key,
-        env.objc.debug_all_class_selectors_as_strings(&env.mem, class).join(", "),
-        env.objc.debug_all_class_ivars_as_strings(class).join(", "));
+    log!("Warning: Object {:?} of class {:?} ({:?}) does not have a setter for {} ({:?}); ignoring",
+        this, class_name_string, class, key_string, key);
 }
 
 - (id)valueForKey:(id)key { // NSString*
@@ -579,6 +579,12 @@ forUndefinedKey:(id)key { // NSString*
 }
 - (())didChangeValueForKey:(id)_key { // NSString *
     log_once!("TODO: NSObject didChangeValueForKey:");
+}
+- (id)observationInfo {
+    nil
+}
+- (())setObservationInfo:(id)_info {
+    log_dbg!("TODO: NSObject setObservationInfo: (ignored)");
 }
 
 // Key-value observing isn't implemented: observers are never notified.

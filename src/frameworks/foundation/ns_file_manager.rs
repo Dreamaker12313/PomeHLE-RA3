@@ -6,14 +6,16 @@
 //! `NSFileManager` etc.
 
 use super::{ns_array, ns_string, NSInteger, NSUInteger};
+use crate::abi::CallFromHost;
 use crate::dyld::{export_c_func, ConstantExports, FunctionExports, HostConstant};
 use crate::frameworks::foundation::ns_error::{NSCocoaErrorDomain, NSFileReadNoSuchFileError};
 use crate::frameworks::foundation::ns_string::get_static_str;
 use crate::fs::{Fs, FsError, GuestPath, GuestPathBuf};
-use crate::mem::{ConstPtr, MutPtr, Ptr};
+use crate::mem::{ConstPtr, MutPtr, MutVoidPtr, Ptr};
 use crate::objc::NSZonePtr;
 use crate::objc::{
-    autorelease, id, msg, msg_class, nil, objc_classes, release, ClassExports, HostObject,
+    autorelease, id, msg, msg_class, nil, objc_classes, release, ClassExports, HostObject, ObjC,
+    TrivialHostObject, IMP,
 };
 use crate::Environment;
 
@@ -182,7 +184,21 @@ fn NSAllocateObject(
         );
     }
 
-    msg![env; class alloc]
+    // NSAllocateObject is the low-level allocation routine behind +alloc and
+    // +allocWithZone:. It must not send +alloc back to the class (that would
+    // recurse forever for classes like GADRequest whose guest +alloc and
+    // +allocWithZone: both lead here). Prefer the nearest host-backed
+    // allocWithZone: implementation so HLE classes keep their host objects,
+    // and fall back to a plain instance allocation if there is none.
+    if let Some(sel) = env.objc.lookup_selector("allocWithZone:") {
+        let metaclass = ObjC::read_isa(class, &env.mem);
+        if let Some(IMP::Host(host_imp)) = env.objc.class_get_host_imp(metaclass, sel) {
+            let object: id = host_imp.call_from_host(env, (class, sel, MutVoidPtr::null()));
+            return object;
+        }
+    }
+    env.objc
+        .alloc_object(class, Box::new(TrivialHostObject), &mut env.mem)
 }
 
 fn NSDeallocateObject(env: &mut Environment, object: id) {

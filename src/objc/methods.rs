@@ -78,6 +78,14 @@ pub trait HostIMP: CallFromGuest {
     fn type_info(&self) -> (TypeId, &'static str);
 }
 
+/// Lets a host implementation obtained from the method table be invoked through
+/// [crate::abi::CallFromHost], bypassing guest overrides on the same selector.
+impl CallFromGuest for &'static dyn HostIMP {
+    fn call_from_guest(&self, env: &mut Environment) {
+        (**self).call_from_guest(env)
+    }
+}
+
 macro_rules! impl_HostIMP {
     ( $($P:ident),* ) => {
         impl<R, $($P,)*> HostIMP for fn(&mut Environment, id, SEL, $($P,)*) -> R
@@ -200,6 +208,28 @@ impl ObjC {
             } else {
                 class = superclass;
             }
+        }
+    }
+
+    /// Looks up the first host (Rust-backed) IMP for a selector on a class or
+    /// its superclasses, skipping guest overrides.
+    pub fn class_get_host_imp(&self, class: Class, sel: SEL) -> Option<IMP> {
+        let mut class = class;
+        loop {
+            let &ClassHostObject {
+                superclass,
+                ref methods,
+                ..
+            } = self.borrow(class);
+            if let Some(&imp) = methods.get(&sel) {
+                if matches!(imp, IMP::Host(_)) {
+                    return Some(imp);
+                }
+            }
+            if superclass == nil {
+                return None;
+            }
+            class = superclass;
         }
     }
 

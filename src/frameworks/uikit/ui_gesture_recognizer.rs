@@ -40,8 +40,7 @@ enum GestureKind {
 
 pub(super) struct UIGestureRecognizerHostObject {
     // UIKit does not retain targets, delegates or the associated view.
-    target: id,
-    action: Option<SEL>,
+    targets: Vec<(id, SEL)>,
     delegate: id,
     pub(super) view: id,
     kind: GestureKind,
@@ -74,8 +73,7 @@ impl HostObject for UIGestureRecognizerHostObject {}
 impl UIGestureRecognizerHostObject {
     fn new(kind: GestureKind) -> Self {
         Self {
-            target: nil,
-            action: None,
+            targets: Vec::new(),
             delegate: nil,
             view: nil,
             kind,
@@ -109,39 +107,49 @@ impl Default for UIGestureRecognizerHostObject {
 }
 
 fn init_with_target(env: &mut Environment, this: id, target: id, action: SEL) -> id {
-    let recognizer = env.objc.borrow_mut::<UIGestureRecognizerHostObject>(this);
-    recognizer.target = target;
-    recognizer.action = if action.is_null() { None } else { Some(action) };
+    add_target(env, this, target, action);
     this
 }
 
-fn send_action(env: &mut Environment, recognizer: id) {
-    let (target, action) = {
-        let host = env.objc.borrow::<UIGestureRecognizerHostObject>(recognizer);
-        (host.target, host.action)
-    };
-    let Some(action) = action else { return };
-    if target == nil {
-        log!("TODO: UIGestureRecognizer target:nil responder-chain dispatch is unsupported");
+fn add_target(env: &mut Environment, this: id, target: id, action: SEL) {
+    if action.is_null() {
         return;
     }
+    let recognizer = env.objc.borrow_mut::<UIGestureRecognizerHostObject>(this);
+    let pair = (target, action);
+    if !recognizer.targets.contains(&pair) {
+        recognizer.targets.push(pair);
+    }
+}
 
-    let colon_count = action
-        .as_str(&env.mem)
-        .bytes()
-        .filter(|&b| b == b':')
-        .count();
-    match colon_count {
-        0 => () = msg_send(env, (target, action)),
-        1 => () = msg_send(env, (target, action, recognizer)),
-        // The selector comes straight from guest code; a malformed selector
-        // must not take down the host. Log and skip, like UIControl does.
-        _ => log!(
-            "Warning: gesture recognizer action {:?} has unsupported \
-             argument count {}; skipping.",
-            action.as_str(&env.mem),
-            colon_count
-        ),
+fn send_action(env: &mut Environment, recognizer: id) {
+    let targets = env
+        .objc
+        .borrow::<UIGestureRecognizerHostObject>(recognizer)
+        .targets
+        .clone();
+    for (target, action) in targets {
+        if target == nil {
+            log!("TODO: UIGestureRecognizer target:nil responder-chain dispatch is unsupported");
+            continue;
+        }
+        let colon_count = action
+            .as_str(&env.mem)
+            .bytes()
+            .filter(|&b| b == b':')
+            .count();
+        match colon_count {
+            0 => () = msg_send(env, (target, action)),
+            1 => () = msg_send(env, (target, action, recognizer)),
+            // The selector comes straight from guest code; a malformed selector
+            // must not take down the host. Log and skip, like UIControl does.
+            _ => log!(
+                "Warning: gesture recognizer action {:?} has unsupported \
+                 argument count {}; skipping.",
+                action.as_str(&env.mem),
+                colon_count
+            ),
+        }
     }
 }
 
@@ -158,6 +166,17 @@ pub const CLASSES: ClassExports = objc_classes! {
 
 - (id)initWithTarget:(id)target action:(SEL)action {
     init_with_target(env, this, target, action)
+}
+
+- (())addTarget:(id)target action:(SEL)action {
+    add_target(env, this, target, action);
+}
+
+- (())removeTarget:(id)target action:(SEL)action {
+    let recognizer = env.objc.borrow_mut::<UIGestureRecognizerHostObject>(this);
+    recognizer.targets.retain(|&(t, a)| {
+        !((target == nil || t == target) && (action.is_null() || a == action))
+    });
 }
 
 - (id)delegate { env.objc.borrow::<UIGestureRecognizerHostObject>(this).delegate }

@@ -57,6 +57,8 @@ ureq = { version = "2.9", features = ["tls", "gzip"] }
 bzip2 = "0.4"
 zip = { version = "0.6.4", default-features = false, features = ["deflate"] }
 rusttype = "0.9.3"
+# Same rasterizer as rusttype, with explicit CFF2 contour closure.
+ab_glyph_rasterizer = "0.1.8"
 # Needed so we can access underlying OwnedFace from rusttype
 # (bump version if rusttype is updated!)
 owned_ttf_parser = "0.15.2"

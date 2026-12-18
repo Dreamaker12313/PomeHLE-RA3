@@ -304,7 +304,17 @@ pub fn sort_with_descriptors(
         }
     }
 
+    // Retain every element while rewriting the array. `replaceObjectAtIndex:`
+    // releases the object it displaces, and that object may still be waiting
+    // in `items` to be written to a later index; without our own retain it
+    // would be deallocated before we retain it again.
+    for &val in &items {
+        retain(env, val);
+    }
     for (i, val) in items.iter().enumerate() {
         () = msg![env; objects replaceObjectAtIndex:(i as u32) withObject:(*val)];
+    }
+    for &val in &items {
+        release(env, val);
     }
 }

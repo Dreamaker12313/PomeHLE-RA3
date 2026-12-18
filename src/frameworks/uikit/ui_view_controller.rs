@@ -9,7 +9,7 @@
 //! - [View Controller Programming Guide for iOS (Legacy)](https://developer.apple.com/library/archive/documentation/WindowsViews/Conceptual/ViewControllerPGforiOSLegacy/BasicViewControllers/BasicViewControllers.html)
 
 use crate::abi::CallFromHost;
-use crate::frameworks::core_graphics::CGRect;
+use crate::frameworks::core_graphics::{CGRect, CGSize};
 use crate::frameworks::foundation::ns_objc_runtime::NSStringFromClass;
 use crate::frameworks::foundation::ns_string::{from_rust_string, get_static_str, to_rust_string};
 use crate::frameworks::foundation::NSInteger;
@@ -35,7 +35,7 @@ pub struct UIViewControllerHostObject {
     pub(crate) storyboard_view_nib_dir: String,
     /// The root view.
     /// `UIView*`
-    view: id,
+    pub(crate) view: id,
     /// Nib name to be used at the load
     /// of the root view, may be nil.
     /// `NSString*`
@@ -47,6 +47,10 @@ pub struct UIViewControllerHostObject {
     /// Created on first use.
     /// `UINavigationItem*`
     navigation_item: id,
+    presented: id, // retained
+    presenter: id, // weak
+    preferred_content_size: CGSize,
+    popover_content_size: CGSize,
 }
 
 /// Establish a decoded root view's runtime size before awakeFromNib.
@@ -124,6 +128,18 @@ pub const CLASSES: ClassExports = objc_classes! {
     let key_ns_string = get_static_str(env, "UIView");
     let view: id = msg![env; coder decodeObjectForKey:key_ns_string];
 
+    // A view controller archived in a nib records the name of its own view
+    // nib under `UINibName`; without this, `-loadView` falls back to a plain
+    // UIView and the app's custom view/unarchiving hooks never run.
+    let key_nib_name = get_static_str(env, "UINibName");
+    let nib_name: id = msg![env; coder decodeObjectForKey:key_nib_name];
+    if nib_name != nil {
+        retain(env, nib_name);
+        env.objc
+            .borrow_mut::<UIViewControllerHostObject>(this)
+            .nib_name = nib_name;
+    }
+
     () = msg![env; this setView:view];
 
     if view != nil {
@@ -136,7 +152,7 @@ pub const CLASSES: ClassExports = objc_classes! {
 }
 
 - (())dealloc {
-    let &UIViewControllerHostObject { view, nib_name, bundle, navigation_item, storyboard, .. } = env.objc.borrow(this);
+    let &UIViewControllerHostObject { view, nib_name, bundle, navigation_item, storyboard, presented, .. } = env.objc.borrow(this);
 
     if view != nil {
         set_view_controller(env, view, nil);
@@ -145,6 +161,12 @@ pub const CLASSES: ClassExports = objc_classes! {
     release(env, nib_name);
     release(env, bundle);
     release(env, navigation_item);
+    if presented != nil {
+        env.objc.borrow_mut::<UIViewControllerHostObject>(presented).presenter = nil;
+        let modal = env.objc.borrow::<UIViewControllerHostObject>(presented).view;
+        () = msg![env; modal removeFromSuperview];
+        release(env, presented);
+    }
     if storyboard != nil {
         release(env, storyboard);
     }
@@ -266,8 +288,79 @@ pub const CLASSES: ClassExports = objc_classes! {
     todo_objc_setter!(this, style);
 }
 
+- (CGSize)preferredContentSize {
+    env.objc.borrow::<UIViewControllerHostObject>(this).preferred_content_size
+}
+- (())setPreferredContentSize:(CGSize)size {
+    let host = env.objc.borrow_mut::<UIViewControllerHostObject>(this);
+    host.preferred_content_size = size;
+    host.popover_content_size = size;
+}
+- (CGSize)contentSizeForViewInPopover {
+    env.objc.borrow::<UIViewControllerHostObject>(this).popover_content_size
+}
+- (())setContentSizeForViewInPopover:(CGSize)size {
+    let host = env.objc.borrow_mut::<UIViewControllerHostObject>(this);
+    host.popover_content_size = size;
+    host.preferred_content_size = size;
+}
+
 - (())presentModalViewController:(id)controller animated:(bool)animated {
-    log!("TODO: [(UIViewController*){:?} presentModalViewController:{:?} animated:{}]", this, controller, animated);
+    eprintln!(
+        "PomeHLE::vc: present this={:x} {} controller={:x} {:?}",
+        this.to_bits(),
+        env.objc.try_get_class_name(crate::objc::ObjC::read_isa(this, &env.mem)).unwrap_or("?"),
+        controller.to_bits(),
+        env.objc.try_get_class_name(crate::objc::ObjC::read_isa(controller, &env.mem))
+    );
+    if controller == nil || this == controller
+        || env.objc.borrow::<UIViewControllerHostObject>(this).presented != nil
+        || env.objc.borrow::<UIViewControllerHostObject>(controller).presenter != nil {
+        return;
+    }
+    let mut ancestor = this;
+    while ancestor != nil {
+        if ancestor == controller { return; }
+        ancestor = env.objc.borrow::<UIViewControllerHostObject>(ancestor).presenter;
+    }
+    let source: id = msg![env; this view];
+    let mut window: id = msg![env; source window];
+    if window == nil {
+        let app: id = msg_class![env; UIApplication sharedApplication];
+        window = msg![env; app keyWindow];
+    }
+    if window == nil { return; }
+
+    // Synchronous full-screen presentation. Bind before appearance callbacks
+    // because the presented controller can dismiss itself in viewDidAppear:.
+    retain(env, controller);
+    env.objc.borrow_mut::<UIViewControllerHostObject>(this).presented = controller;
+    env.objc.borrow_mut::<UIViewControllerHostObject>(controller).presenter = this;
+    let view: id = msg![env; controller view];
+    let bounds: CGRect = msg![env; window bounds];
+    let window_frame: CGRect = msg![env; window frame];
+    let source_frame: CGRect = msg![env; source frame];
+    let view_before: CGRect = msg![env; view frame];
+    eprintln!(
+        "PomeHLE::vc: present frames window={:?}/{:?} source={:?} controller_before={:?} target={:?}",
+        window_frame, bounds, source_frame, view_before, bounds
+    );
+    () = msg![env; view setFrame:bounds];
+    let view_after: CGRect = msg![env; view frame];
+    eprintln!("PomeHLE::vc: present controller after={:?}", view_after);
+    () = msg![env; this viewWillDisappear:animated];
+    // UIWindow.addSubview sends appearance callbacks when mounting.
+    if env.objc.borrow::<UIViewControllerHostObject>(this).presented != controller { return; }
+    () = msg![env; window addSubview:view];
+    let superview_after: id = msg![env; view superview];
+    let hidden_after: bool = msg![env; view isHidden];
+    let frame_after: CGRect = msg![env; view frame];
+    let bounds_after: CGRect = msg![env; view bounds];
+    eprintln!(
+        "PomeHLE::vc: present after-add view={:x} superview={:x} window={:x} hidden={} frame={:?} bounds={:?}",
+        view.to_bits(), superview_after.to_bits(), window.to_bits(), hidden_after, frame_after, bounds_after
+    );
+    () = msg![env; this viewDidDisappear:animated];
 }
 - (())presentViewController:(id)controller
                    animated:(bool)animated
@@ -287,10 +380,13 @@ pub const CLASSES: ClassExports = objc_classes! {
     }
 }
 - (id)presentedViewController {
-    nil
+    env.objc.borrow::<UIViewControllerHostObject>(this).presented
+}
+- (id)presentingViewController {
+    env.objc.borrow::<UIViewControllerHostObject>(this).presenter
 }
 - (id)modalViewController {
-    nil
+    env.objc.borrow::<UIViewControllerHostObject>(this).presented
 }
 - (id)navigationItem {
     let item = env.objc.borrow::<UIViewControllerHostObject>(this).navigation_item;
@@ -311,10 +407,22 @@ pub const CLASSES: ClassExports = objc_classes! {
 }
 
 - (())dismissModalViewControllerAnimated:(bool)animated {
-    log!("TODO: [(UIViewController*){:?} dismissModalViewControllerAnimated:{}]", this, animated); // TODO
+    let host = env.objc.borrow::<UIViewControllerHostObject>(this);
+    let presenter = if host.presented != nil { this } else { host.presenter };
+    if presenter == nil { return; }
+    let modal = std::mem::replace(&mut env.objc.borrow_mut::<UIViewControllerHostObject>(presenter).presented, nil);
+    if modal == nil { return; }
+    env.objc.borrow_mut::<UIViewControllerHostObject>(modal).presenter = nil;
+    let view = env.objc.borrow::<UIViewControllerHostObject>(modal).view;
+    () = msg![env; modal viewWillDisappear:animated];
+    () = msg![env; presenter viewWillAppear:animated];
+    () = msg![env; view removeFromSuperview];
+    () = msg![env; modal viewDidDisappear:animated];
+    () = msg![env; presenter viewDidAppear:animated];
+    crate::objc::autorelease(env, modal);
 }
 - (())dismissMoviePlayerViewControllerAnimated {
-    log!("TODO: [(UIViewController*){:?} dismissMoviePlayerViewControllerAnimated]", this); // TODO
+    () = msg![env; this dismissModalViewControllerAnimated:true];
 }
 - (())presentMoviePlayerViewControllerAnimated:(id)movie_player_view_controller {
     log!("TODO: [(UIViewController*){:?} presentMoviePlayerViewControllerAnimated:{:?}]", this, movie_player_view_controller);

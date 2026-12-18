@@ -24,9 +24,7 @@ fn CFPreferencesCopyAppValue(
     key: CFStringRef,
     app_id: CFStringRef,
 ) -> CFPropertyListRef {
-    let current_app = ns_string::get_static_str(env, kCFPreferencesCurrentApplication);
-    // TODO: handle other ids
-    assert!(msg![env; app_id isEqualToString:current_app]);
+    let _ = app_id_is_current(env, app_id);
     let user_defaults: id = msg_class![env; NSUserDefaults standardUserDefaults];
     let value: id = msg![env; user_defaults objectForKey:key];
     msg![env; value copy]
@@ -39,22 +37,20 @@ fn CFPreferencesSetAppValue(
     app_id: CFStringRef,
 ) {
     assert!(!value.is_null()); // TODO
-    let current_app = ns_string::get_static_str(env, kCFPreferencesCurrentApplication);
-    // TODO: handle other ids
-    assert!(msg![env; app_id isEqualToString:current_app]);
+    let _ = app_id_is_current(env, app_id);
     let user_defaults: id = msg_class![env; NSUserDefaults standardUserDefaults];
     msg![env; user_defaults setObject:value forKey:key]
 }
 
 fn CFPreferencesAppSynchronize(env: &mut Environment, app_id: CFStringRef) -> bool {
-    let current_app = ns_string::get_static_str(env, kCFPreferencesCurrentApplication);
-    // TODO: handle other ids
-    assert!(msg![env; app_id isEqualToString:current_app]);
+    let _ = app_id_is_current(env, app_id);
     let user_defaults: id = msg_class![env; NSUserDefaults standardUserDefaults];
     msg![env; user_defaults synchronize]
 }
 
 pub const kCFPreferencesCurrentApplication: &str = "kCFPreferencesCurrentApplication";
+pub const kCFPreferencesAnyHost: &str = "kCFPreferencesAnyHost";
+pub const kCFPreferencesCurrentUser: &str = "kCFPreferencesCurrentUser";
 
 /// Decide whether a CFPreferences `applicationID` argument refers to the
 /// running app's preferences and so can be routed to `NSUserDefaults`.
@@ -95,10 +91,20 @@ fn app_id_is_current(env: &mut Environment, app_id: CFStringRef) -> bool {
     false
 }
 
-pub const CONSTANTS: ConstantExports = &[(
-    "_kCFPreferencesCurrentApplication",
-    HostConstant::NSString(kCFPreferencesCurrentApplication),
-)];
+pub const CONSTANTS: ConstantExports = &[
+    (
+        "_kCFPreferencesCurrentApplication",
+        HostConstant::NSString(kCFPreferencesCurrentApplication),
+    ),
+    (
+        "_kCFPreferencesAnyHost",
+        HostConstant::NSString(kCFPreferencesAnyHost),
+    ),
+    (
+        "_kCFPreferencesCurrentUser",
+        HostConstant::NSString(kCFPreferencesCurrentUser),
+    ),
+];
 
 /// `CFPreferencesCopyKeyList(applicationID, userName, hostName) -> CFArrayRef`
 ///
@@ -130,7 +136,7 @@ fn CFPreferencesCopyKeyList(
     }
     // Return an autoreleased copy so the caller owns a retained ref after
     // an explicit CFRetain, matching real CoreFoundation Copy semantics.
-    let count: i32 = msg![env; keys count];
+    let count: crate::frameworks::foundation::NSUInteger = msg![env; keys count];
     if count == 0 {
         return nil;
     }

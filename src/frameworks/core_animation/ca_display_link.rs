@@ -5,6 +5,8 @@
  */
 //! `CADisplayLink`
 
+use crate::frameworks::core_animation::CACurrentMediaTime;
+use crate::frameworks::core_foundation::time::CFTimeInterval;
 use crate::frameworks::foundation::ns_run_loop::NSRunLoopMode;
 use crate::frameworks::foundation::ns_timer::set_time_interval;
 use crate::frameworks::foundation::NSInteger;
@@ -22,6 +24,7 @@ struct CADisplayLinkHostObject {
     /// this pointer must not be used.
     ns_timer: id,
     paused: bool,
+    frame_interval: NSInteger,
 }
 impl HostObject for CADisplayLinkHostObject {}
 
@@ -55,6 +58,20 @@ pub const CLASSES: ClassExports = objc_classes! {
     autorelease(env, display_link)
 }
 
+- (CFTimeInterval)timestamp {
+    CACurrentMediaTime(env)
+}
+- (CFTimeInterval)duration {
+    let frame_interval = env
+        .objc
+        .borrow::<CADisplayLinkHostObject>(this)
+        .frame_interval;
+    frame_interval.max(1) as f64 / 60.0
+}
+- (CFTimeInterval)targetTimestamp {
+    let duration: CFTimeInterval = msg![env; this duration];
+    CACurrentMediaTime(env) + duration
+}
 - (bool)isPaused {
     env.objc.borrow::<CADisplayLinkHostObject>(this).paused
 }
@@ -64,6 +81,9 @@ pub const CLASSES: ClassExports = objc_classes! {
 
 - (())setFrameInterval:(NSInteger)frameInterval {
     log_dbg!("[(CADisplayLink*){:?} setFrameInterval:{}]", this, frameInterval);
+    env.objc
+        .borrow_mut::<CADisplayLinkHostObject>(this)
+        .frame_interval = frameInterval;
     let interval = frameInterval.max(1) as f64 / 60.0;
     let ns_timer = env.objc.borrow::<CADisplayLinkHostObject>(this).ns_timer;
     set_time_interval(env, ns_timer, interval);

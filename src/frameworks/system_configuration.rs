@@ -7,6 +7,9 @@
 
 mod sc_network_reachability;
 
+pub(crate) use sc_network_reachability::pump;
+pub use sc_network_reachability::State;
+
 pub const DYLIB: crate::dyld::HostDylib = crate::dyld::HostDylib {
     path: "/System/Library/Frameworks/SystemConfiguration.framework/SystemConfiguration",
     aliases: &[],

@@ -92,7 +92,13 @@ fn UIAccessibilityIsGuidedAccessEnabled(_env: &mut Environment) -> bool {
     false
 }
 
-const FUNCTIONS: FunctionExports = &[export_c_func!(UIAccessibilityIsGuidedAccessEnabled())];
+/// `void UIAccessibilityRegisterGestureConflictWithZoom(void)`
+fn UIAccessibilityRegisterGestureConflictWithZoom(_env: &mut Environment) {}
+
+const FUNCTIONS: FunctionExports = &[
+    export_c_func!(UIAccessibilityIsGuidedAccessEnabled()),
+    export_c_func!(UIAccessibilityRegisterGestureConflictWithZoom()),
+];
 
 pub mod ns_paragraph_style;
 pub mod ui_accelerometer;

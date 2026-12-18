@@ -435,6 +435,18 @@ fn handle_touches_down(env: &mut Environment, map: HashMap<FingerId, Coords>) {
         };
 
         let hit: id = msg![env; window hitTest:location_in_window withEvent:event];
+        let hit_class = env
+            .objc
+            .try_get_class_name(crate::objc::ObjC::read_isa(hit, &env.mem))
+            .map(|s| s.to_string())
+            .unwrap_or_else(|| "nil".to_string());
+        eprintln!(
+            "PomeHLE::touch: loc={:?} window_loc={:?} hit={:x} class={}",
+            location,
+            location_in_window,
+            hit.to_bits(),
+            hit_class
+        );
         let view = red_alert_hit_test(env, hit, location, event).unwrap_or(hit);
         if view == nil {
             log!(

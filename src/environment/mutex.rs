@@ -9,6 +9,7 @@ use std::collections::HashMap;
 use std::num::NonZeroU32;
 use std::sync::atomic::{AtomicU64, Ordering};
 
+use super::ThreadBlock;
 use super::{Environment, ThreadId};
 use crate::libc::errno::{EBUSY, EDEADLK, EPERM};
 use crate::parallel_jit::{
@@ -37,6 +38,12 @@ pub type MutexId = u64;
 struct Mutex {
     type_: MutexType,
     waiting_count: u32,
+    /// A thread that recently failed `pthread_mutex_trylock` because this mutex
+    /// was locked. Because guest threads are scheduled cooperatively, a busy
+    /// thread that repeatedly locks and unlocks a trylock-guarded mutex can
+    /// otherwise starve the other thread indefinitely; unlocking yields while
+    /// this is set.
+    trylock_contender: Option<ThreadId>,
     /// The current lock. Workers can change this for mutexes with low IDs, see
     /// [crate::parallel_jit].
     lock: &'static AtomicU64,
@@ -98,6 +105,7 @@ impl MutexState {
             Mutex {
                 type_: mutex_type,
                 waiting_count: 0,
+                trylock_contender: None,
                 lock: match usize::try_from(mutex_id) {
                     Ok(index) if index < FAST_MUTEX_COUNT => &FAST_MUTEXES[index],
                     _ => Box::leak(Box::new(AtomicU64::new(0))),
@@ -160,6 +168,16 @@ impl MutexState {
             }
         })
     }
+
+    /// Remember that `thread` failed a non-blocking trylock because `mutex_id`
+    /// is currently locked, so the next unlock can yield to it.
+    pub fn note_mutex_trylock_failure(&mut self, mutex_id: MutexId, thread: ThreadId) {
+        if let Some(mutex) = self.mutexes.get_mut(&mutex_id) {
+            if mutex.locked().map(|(owner, _)| owner) != Some(thread) {
+                mutex.trylock_contender = Some(thread);
+            }
+        }
+    }
 }
 
 impl Environment {
@@ -182,6 +200,7 @@ impl Environment {
             return false;
         }
         mutex.waiting_count = mutex.waiting_count.saturating_sub(1);
+        mutex.trylock_contender = None;
         true
     }
 
@@ -192,6 +211,7 @@ impl Environment {
         let mutex: &mut _ = self.mutex_state.mutexes.get_mut(&mutex_id).unwrap();
 
         if mutex.try_lock(current_thread) {
+            mutex.trylock_contender = None;
             log_dbg!("Locked mutex #{} for thread {}.", mutex_id, current_thread);
             return Ok(1);
         }
@@ -240,6 +260,28 @@ impl Environment {
         Ok(1)
     }
 
+    /// Yield to the scheduler if another live thread previously failed a
+    /// trylock on `mutex_id`, giving it a chance to acquire the now-unlocked
+    /// mutex before the current thread can take it again.
+    pub fn yield_if_mutex_contended(&mut self, mutex_id: MutexId) {
+        let Some(contender) = self
+            .mutex_state
+            .mutexes
+            .get(&mutex_id)
+            .and_then(|mutex| mutex.trylock_contender)
+        else {
+            return;
+        };
+        if contender != self.current_thread
+            && self
+                .threads
+                .get(contender)
+                .is_some_and(|thread| thread.is_alive())
+        {
+            self.yield_thread(ThreadBlock::NotBlocked);
+        }
+    }
+
     /// Unlocks a mutex and returns the lock count or an error (as errno).
     /// Similar to `pthread_mutex_unlock`, but for host code.
     pub fn unlock_mutex(&mut self, mutex_id: MutexId) -> Result<u32, i32> {
@@ -249,10 +291,16 @@ impl Environment {
         let Some((locking_thread, lock_count)) = mutex.locked() else {
             match mutex.type_ {
                 MutexType::PTHREAD_MUTEX_NORMAL => {
-                    // This case is undefined, we may as well panic.
-                    panic!(
+                    // Undefined behaviour; some iPhone OS apps unlock a
+                    // normal mutex that is already unlocked. Ignore it
+                    // rather than terminating the whole app.
+                    log_once!(
+                        "Warning: Ignoring unlock of non-error-checking mutex that was already unlocked!"
+                    );
+                    log_dbg!(
                         "Attempted to unlock non-error-checking mutex #{mutex_id} for thread {current_thread}, already unlocked!",
                     );
+                    return Ok(0);
                 }
                 MutexType::PTHREAD_MUTEX_ERRORCHECK | MutexType::PTHREAD_MUTEX_RECURSIVE => {
                     log_dbg!(

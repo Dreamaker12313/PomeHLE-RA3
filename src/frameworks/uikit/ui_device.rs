@@ -57,10 +57,16 @@ impl State {
     }
 }
 
-pub const CONSTANTS: ConstantExports = &[(
-    "_UIDeviceOrientationDidChangeNotification",
-    HostConstant::NSString(UIDeviceOrientationDidChangeNotification),
-)];
+pub const CONSTANTS: ConstantExports = &[
+    (
+        "_UIDeviceOrientationDidChangeNotification",
+        HostConstant::NSString(UIDeviceOrientationDidChangeNotification),
+    ),
+    (
+        "_UIDeviceBatteryLevelDidChangeNotification",
+        HostConstant::NSString("UIDeviceBatteryLevelDidChangeNotification"),
+    ),
+];
 
 pub const CLASSES: ClassExports = objc_classes! {
 

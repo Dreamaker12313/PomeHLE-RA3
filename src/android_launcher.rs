@@ -151,7 +151,7 @@ fn scan_app(
         .and_then(|data| Bundle::new_bundle_and_fs_from_host_path(data, true))
         .ok()?;
     let clean = |s: &str| s.replace(['\t', '\n', '\r'], " ");
-    let name = clean(&bundle.localized_display_name(&fs, languages));
+    let name = clean(&bundle.launcher_display_name(&fs, languages));
 
     let mut icon_fields = "\t\t0\t0".to_string();
     if let Some(icon) = bundle.load_launcher_icon(&fs) {

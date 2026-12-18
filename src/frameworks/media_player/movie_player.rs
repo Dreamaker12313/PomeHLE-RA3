@@ -273,6 +273,15 @@ pub const CLASSES: ClassExports = objc_classes! {
     env.objc.borrow::<MPMoviePlayerControllerHostObject>(this).content_url
 }
 
+- (())setContentURL:(id)url { // NSURL*
+    retain(env, url);
+    let old = std::mem::replace(
+        &mut env.objc.borrow_mut::<MPMoviePlayerControllerHostObject>(this).content_url,
+        url,
+    );
+    release(env, old);
+}
+
 - (NSInteger)movieSourceType {
     env.objc.borrow::<MPMoviePlayerControllerHostObject>(this).source_type
 }

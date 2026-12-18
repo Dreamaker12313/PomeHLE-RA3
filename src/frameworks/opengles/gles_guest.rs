@@ -2511,13 +2511,16 @@ unsafe fn guard_client_vertex_arrays(
             // A legitimate client-side array pointing into guest memory.
             continue;
         }
-        log!(
-            "Warning: disabling enabled vertex attribute array #{} for this draw: \
-             no buffer is bound and its client pointer {:?} is outside guest memory \
-             (would crash the host GL driver)",
-            index,
-            ptr
-        );
+        static WARNINGS: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+        if WARNINGS.fetch_add(1, std::sync::atomic::Ordering::Relaxed) < 8 {
+            log!(
+                "Warning: disabling enabled vertex attribute array #{} for this draw: \
+                 no buffer is bound and its client pointer {:?} is outside guest memory \
+                 (would crash the host GL driver)",
+                index,
+                ptr
+            );
+        }
         gles.DisableVertexAttribArray(index);
         disabled.push(index);
     }
@@ -2728,7 +2731,11 @@ fn glDrawArrays(env: &mut Environment, mode: GLenum, first: GLint, count: GLsize
                 }
             }
         }
-        let disabled_arrays = guard_client_vertex_arrays(gles, mem, shadow);
+        let disabled_arrays = if count > 0 {
+            guard_client_vertex_arrays(gles, mem, shadow)
+        } else {
+            Vec::new()
+        };
         let fog_state_backup = clamp_fog_state_values(gles, shadow);
         if crate::env_flag_cached!("POMEHLE_POTATO_NATIVE_GLES2_PC_STATE") {
             static SEEN: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
@@ -3092,7 +3099,11 @@ fn glDrawElements(
             );
             log_es2_draw_state_once(gles, shadow, mem);
         }
-        let disabled_arrays = guard_client_vertex_arrays(gles, mem, shadow);
+        let disabled_arrays = if count > 0 {
+            guard_client_vertex_arrays(gles, mem, shadow)
+        } else {
+            Vec::new()
+        };
         let fog_state_backup = clamp_fog_state_values(gles, shadow);
         if crate::env_flag_cached!("POMEHLE_POTATO_NATIVE_GLES2_PC_STATE") {
             static SEEN: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
@@ -7218,8 +7229,15 @@ fn glVertexAttribPointer(
         let host_ptr = if !buffer_is_bound(gles, shadow, ARRAY_BUFFER) {
             if pointer.is_null() {
                 std::ptr::null()
+            } else if pointer.to_bits() < mem.null_segment_size() {
+                // A client-side array pointer inside the null segment is not
+                // valid guest memory, but glVertexAttribPointer does not read
+                // it yet. Pass the raw pointer so the draw-time guard can
+                // disable this array instead of faulting here (a zero-sized
+                // draw may never touch it at all).
+                pointer.to_bits() as usize as *const _
             } else {
-                mem.ptr_at(pointer.cast::<u8>(), 1) as *const _
+                mem.unchecked_ptr_at(pointer.cast::<u8>(), 1) as *const _
             }
         } else {
             pointer.to_bits() as usize as *const _

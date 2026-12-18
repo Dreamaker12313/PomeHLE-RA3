@@ -521,7 +521,9 @@ fn wcstol(
 
     let c_string = env.mem.alloc_and_write_cstr(w_string.as_bytes());
     // TODO: use str_to_int_inner_generic() instead
-    let (res, _) = strtol_inner(env, c_string.cast_const(), base as u32).unwrap();
+    // C's wcstol returns 0 and leaves the conversion position at the
+    // start of the string when no digits are present.
+    let (res, _) = strtol_inner(env, c_string.cast_const(), base as u32).unwrap_or((0, 0));
     env.mem.free(c_string.cast());
     log_dbg!(
         "wcstol({:?} ({:?}), {:?}, {}) -> {}",

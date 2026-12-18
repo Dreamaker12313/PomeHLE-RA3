@@ -9,6 +9,7 @@ use super::cf_allocator::{kCFAllocatorDefault, CFAllocatorRef};
 use super::{CFIndex, CFTypeRef};
 use crate::abi::{CallFromHost, GuestFunction};
 use crate::dyld::{export_c_func, ConstantExports, FunctionExports, HostConstant};
+use crate::frameworks::core_foundation::cf_host::{CFHostHostObject, CFHostRef};
 use crate::frameworks::core_foundation::cf_string::CFStringRef;
 use crate::frameworks::core_foundation::CFRelease;
 use crate::frameworks::core_foundation::CFRetain;
@@ -1078,6 +1079,38 @@ fn CFStreamCreatePairWithSocketToHost(
     }
 }
 
+fn CFStreamCreatePairWithSocketToCFHost(
+    env: &mut Environment,
+    _allocator: CFAllocatorRef,
+    host: CFHostRef,
+    port: u32,
+    read_stream: MutPtr<CFReadStreamRef>,
+    write_stream: MutPtr<CFWriteStreamRef>,
+) {
+    let host_str = if host.is_null() {
+        "<nil>".to_string()
+    } else {
+        env.objc
+            .borrow::<CFHostHostObject>(host)
+            .name
+            .clone()
+            .unwrap_or_else(|| "<address>".to_string())
+    };
+    log!(
+        "CFStreamCreatePairWithSocketToCFHost: {}:{} — stubbed, returning dummy streams",
+        host_str,
+        port
+    );
+    if !read_stream.is_null() {
+        let rs = alloc_read_stream(env);
+        env.mem.write(read_stream, rs);
+    }
+    if !write_stream.is_null() {
+        let ws = alloc_write_stream(env);
+        env.mem.write(write_stream, ws);
+    }
+}
+
 fn CFWriteStreamGetError(_env: &mut Environment, _stream: CFWriteStreamRef) -> u64 {
     ((kCFStreamErrorDomainCustom as u64) & 0xFFFF_FFFF) | ((-1i32 as u32 as u64) << 32)
 }
@@ -1129,6 +1162,7 @@ pub const FUNCTIONS: FunctionExports = &[
     export_c_func!(CFStreamCreatePairWithPeerSocketSignature(_, _, _, _)),
     export_c_func!(CFStreamCreatePairWithSocket(_, _, _, _)),
     export_c_func!(CFStreamCreatePairWithSocketToHost(_, _, _, _, _)),
+    export_c_func!(CFStreamCreatePairWithSocketToCFHost(_, _, _, _, _)),
     export_c_func!(CFWriteStreamGetError(_)),
     export_c_func!(CFWriteStreamRelease(_)),
     export_c_func!(CFWriteStreamRetain(_)),

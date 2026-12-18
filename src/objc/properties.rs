@@ -219,9 +219,19 @@ pub(super) fn objc_setProperty(
         log_once!("TODO: Lock when atomic is set to true in objc_setProperty");
     }
 
+    let sel_name = _cmd.as_str(&env.mem);
+    if sel_name.contains("SelectedShips") {
+        eprintln!(
+            "PomeHLE::objc: setProperty {} this={:x} offset={} value={:x} copy={}",
+            sel_name,
+            this.to_bits(),
+            offset,
+            value.to_bits(),
+            should_copy
+        );
+    }
     let ivar: MutPtr<id> = Ptr::from_bits(this.to_bits().checked_add_signed(offset).unwrap());
     let old = env.mem.read(ivar);
-
     let void_null: MutVoidPtr = Ptr::null();
     let value: id = if value != nil {
         match should_copy {

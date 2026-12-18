@@ -615,13 +615,13 @@ fn ensure_fallbacks(env: &mut Environment, font: CTFontRef, text: &str) {
     }
 }
 
-/// The font index and real glyph ID to use for a UTF-16 code unit: the main
+/// The font index and real glyph ID to use for a Unicode scalar: the main
 /// font if it has the glyph, otherwise the first attached fallback that does.
-fn select_for_unit(env: &Environment, font: CTFontRef, unit: unichar) -> (usize, CGGlyph) {
+fn select_for_char(env: &Environment, font: CTFontRef, c: char) -> (usize, CGGlyph) {
     let host = env.objc.borrow::<CTFontHostObject>(font);
     for (index, &cg_font) in host.cg_fonts.iter().enumerate() {
         let face = &env.objc.borrow::<CGFontHostObject>(cg_font).font;
-        let glyph = face.glyph_id_for_char(unit).0;
+        let glyph = face.glyph_id_for_unicode(c).0;
         if glyph != 0 {
             return (index, glyph);
         }
@@ -875,10 +875,21 @@ fn CTTypesetterCreateLine(env: &mut Environment, typesetter: id, mut range: CFRa
     line
 }
 
+// NSString ranges are UTF-16 offsets. Layout instead emits one nominal
+// glyph per scalar, using a replacement character for malformed input.
+fn layout_text(env: &mut Environment, text: id) -> String {
+    let mut units = Vec::new();
+    ns_string::for_each_code_unit(env, text, |_, unit| units.push(unit));
+    String::from_utf16_lossy(&units)
+}
+
 fn CTLineGetGlyphCount(env: &mut Environment, line: id) -> CFIndex {
     let text = env.objc.borrow::<CTLineHostObject>(line).text;
-    let length: NSUInteger = msg![env; text length];
-    length.try_into().unwrap_or(CFIndex::MAX)
+    layout_text(env, text)
+        .chars()
+        .count()
+        .try_into()
+        .unwrap_or(CFIndex::MAX)
 }
 
 fn CTLineGetGlyphRuns(env: &mut Environment, line: id) -> id {
@@ -887,9 +898,8 @@ fn CTLineGetGlyphRuns(env: &mut Environment, line: id) -> id {
         return host.runs;
     }
     let (text, font, attributes) = (host.text, host.font, host.attributes);
-    let mut units = Vec::new();
-    ns_string::for_each_code_unit(env, text, |_, unit| units.push(unit));
-    ensure_fallbacks(env, font, &String::from_utf16_lossy(&units));
+    let text = layout_text(env, text);
+    ensure_fallbacks(env, font, &text);
     let (fonts, size) = {
         let host = env.objc.borrow::<CTFontHostObject>(font);
         (host.cg_fonts.clone(), host.size)
@@ -900,12 +910,8 @@ fn CTLineGetGlyphRuns(env: &mut Environment, line: id) -> id {
     // kCTFontAttributeName in that run's attributes dictionary.
     let mut run_specs: Vec<(usize, Vec<CGGlyph>, Vec<CGPoint>)> = Vec::new();
     let mut x = 0.0;
-    for unit in units {
-        let (font_index, glyph) = if (0xd800..=0xdfff).contains(&unit) {
-            (0, 0)
-        } else {
-            select_for_unit(env, font, unit)
-        };
+    for c in text.chars() {
+        let (font_index, glyph) = select_for_char(env, font, c);
         let selected = fonts[font_index];
         let face = &env.objc.borrow::<CGFontHostObject>(selected).font;
         let advance = face.glyph_hor_advance(glyph).unwrap_or(0) as CGFloat * size
@@ -1092,19 +1098,15 @@ fn CTLineGetTypographicBounds(
     if !leading.is_null() {
         env.mem.write(leading, leading_value);
     }
-    let mut units = Vec::new();
-    ns_string::for_each_code_unit(env, text, |_, unit| units.push(unit));
-    ensure_fallbacks(env, font, &String::from_utf16_lossy(&units));
+    let text = layout_text(env, text);
+    ensure_fallbacks(env, font, &text);
     let (size, fonts) = {
         let host = env.objc.borrow::<CTFontHostObject>(font);
         (host.size, host.cg_fonts.clone())
     };
     let mut total = 0.0f64;
-    for unit in units {
-        if (0xd800..=0xdfff).contains(&unit) {
-            continue;
-        }
-        let (font_index, glyph) = select_for_unit(env, font, unit);
+    for c in text.chars() {
+        let (font_index, glyph) = select_for_char(env, font, c);
         let face = &env.objc.borrow::<CGFontHostObject>(fonts[font_index]).font;
         total += face.glyph_hor_advance(glyph).unwrap_or(0) as f64 * size as f64
             / face.units_per_em() as f64;
@@ -1118,9 +1120,8 @@ fn CTLineDraw(env: &mut Environment, line: id, context: CGContextRef) {
     }
     let host = env.objc.borrow::<CTLineHostObject>(line);
     let (text, font, attributes) = (host.text, host.font, host.attributes);
-    let mut units = Vec::new();
-    ns_string::for_each_code_unit(env, text, |_, unit| units.push(unit));
-    ensure_fallbacks(env, font, &String::from_utf16_lossy(&units));
+    let text = layout_text(env, text);
+    ensure_fallbacks(env, font, &text);
     let (fonts, size) = {
         let font_host = env.objc.borrow::<CTFontHostObject>(font);
         (font_host.cg_fonts.clone(), font_host.size)
@@ -1137,11 +1138,8 @@ fn CTLineDraw(env: &mut Environment, line: id, context: CGContextRef) {
     let glyph_ptr: MutPtr<CGGlyph> = env.mem.alloc_and_write(0);
     let position: MutPtr<CGPoint> = env.mem.alloc_and_write(CGPoint { x: 0.0, y: 0.0 });
     let mut x = 0.0;
-    for unit in units {
-        if (0xd800..=0xdfff).contains(&unit) {
-            continue;
-        }
-        let (font_index, glyph) = select_for_unit(env, font, unit);
+    for c in text.chars() {
+        let (font_index, glyph) = select_for_char(env, font, c);
         let selected = fonts[font_index];
         let face = &env.objc.borrow::<CGFontHostObject>(selected).font;
         let advance = face.glyph_hor_advance(glyph).unwrap_or(0) as CGFloat * size
@@ -1221,25 +1219,21 @@ fn CTFontGetGlyphsForCharacters(
     glyphs: MutPtr<CGGlyph>,
     count: CFIndex,
 ) -> bool {
-    let count: GuestUSize = count.try_into().unwrap();
-    let mut units = Vec::with_capacity(count as usize);
-    for i in 0..count {
-        units.push(env.mem.read(characters + i));
-    }
+    let Ok(count) = GuestUSize::try_from(count) else {
+        return false;
+    };
+    let mut units: Vec<_> = (0..count).map(|i| env.mem.read(characters + i)).collect();
     ensure_fallbacks(env, font, &String::from_utf16_lossy(&units));
-    let mut all_found = true;
-    for (i, &c) in units.iter().enumerate() {
-        let i = i as GuestUSize;
-        let (font_index, glyph) = select_for_unit(env, font, c);
-        // A glyph from a fallback font is handed to the guest as an alias ID,
-        // so any number of host fonts can take part in one `CTFont`.
-        let out = if font_index == 0 {
+    let all_found = crate::font::map_utf16_glyphs(&mut units, |c| {
+        let (font_index, glyph) = select_for_char(env, font, c);
+        if font_index == 0 {
             glyph
         } else {
             alias_for(env, font, font_index, glyph).unwrap_or(0)
-        };
-        all_found &= out != 0;
-        env.mem.write(glyphs + i, out);
+        }
+    });
+    for (i, glyph) in units.into_iter().enumerate() {
+        env.mem.write(glyphs + i as GuestUSize, glyph);
     }
     all_found
 }
@@ -1801,7 +1795,7 @@ fn CTFramesetterSuggestFrameSizeWithConstraints(
         .attr_string;
     let (text, font, _) = string_and_font_from_attr_string(env, attr_string);
     let size: CGFloat = msg![env; font pointSize];
-    let text_str = to_rust_string(env, text).into_owned();
+    let text_str = layout_text(env, text);
     let Some(plan) = plan_for_text(env, font, &text_str) else {
         if !fit_range.is_null() {
             env.mem.write(
@@ -1859,7 +1853,7 @@ fn CTLineGetImageBounds(env: &mut Environment, line: CTLineRef, _context: id) ->
     let font = line_font(env, line);
     let size: CGFloat = msg![env; font pointSize];
     let descent_val = CTFontGetDescent(env, font);
-    let text_str = to_rust_string(env, text).into_owned();
+    let text_str = layout_text(env, text);
     let (w, h) = match plan_for_text(env, font, &text_str) {
         Some(plan) => plan.calculate_text_size(size, &text_str, None),
         None => (0.0, 0.0),

@@ -172,6 +172,8 @@ pub fn pthread_mutex_trylock(env: &mut Environment, mutex: MutPtr<pthread_mutex_
                 .mutex_state
                 .mutex_is_locked_by(mutex_data.mutex_id, env.current_thread))
     {
+        env.mutex_state
+            .note_mutex_trylock_failure(mutex_data.mutex_id, env.current_thread);
         EBUSY
     } else {
         pthread_mutex_lock(env, mutex)
@@ -207,6 +209,8 @@ fn pthread_mutex_unlock_from_guest(env: &mut Environment, mutex: MutPtr<pthread_
         let mutex_id = env.mem.read(mutex).mutex_id;
         if env.mutex_state.mutex_has_waiters(mutex_id) {
             env.yield_thread(ThreadBlock::NotBlocked);
+        } else {
+            env.yield_if_mutex_contended(mutex_id);
         }
     }
     res

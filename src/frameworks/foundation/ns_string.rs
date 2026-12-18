@@ -50,6 +50,8 @@ pub const NSUTF16StringEncoding: NSUInteger = NSUnicodeStringEncoding;
 pub const NSUTF16BigEndianStringEncoding: NSUInteger = 0x90000100;
 pub const NSUTF16LittleEndianStringEncoding: NSUInteger = 0x94000100;
 pub const NSUTF32StringEncoding: NSUInteger = 0x8c000100;
+pub const NSUTF32BigEndianStringEncoding: NSUInteger = 0x98000100;
+pub const NSUTF32LittleEndianStringEncoding: NSUInteger = 0x9c000100;
 // CFStringEncoding values mapped via 0x80000000 | cf_encoding
 pub const NSGB18030StringEncoding: NSUInteger = 0x80000632;
 pub const NSEUCCNStringEncoding: NSUInteger = 0x80000930;
@@ -206,6 +208,34 @@ impl StringHostObject {
                         .map(|chunk| u16::from_le_bytes(chunk.try_into().unwrap()))
                         .collect()
                 })
+            }
+            NSUTF32StringEncoding
+            | NSUTF32BigEndianStringEncoding
+            | NSUTF32LittleEndianStringEncoding => {
+                if !bytes.len().is_multiple_of(4) {
+                    return None;
+                }
+                let is_big_endian = match encoding {
+                    NSUTF32BigEndianStringEncoding => true,
+                    NSUTF32LittleEndianStringEncoding => false,
+                    NSUTF32StringEncoding => match &bytes[0..4] {
+                        [0x00, 0x00, 0xFE, 0xFF] => true,
+                        [0xFF, 0xFE, 0x00, 0x00] => false,
+                        // Native (little-endian) when no BOM is present.
+                        _ => false,
+                    },
+                    _ => unreachable!(),
+                };
+                let mut string = String::new();
+                for chunk in bytes.chunks_exact(4) {
+                    let value = if is_big_endian {
+                        u32::from_be_bytes(chunk.try_into().unwrap())
+                    } else {
+                        u32::from_le_bytes(chunk.try_into().unwrap())
+                    };
+                    string.push(char::from_u32(value)?);
+                }
+                StringHostObject::Utf8(Cow::Owned(string))
             }
             _ => panic!("Unimplemented encoding: {encoding:#x}"),
         })
@@ -544,7 +574,9 @@ pub const CLASSES: ClassExports = objc_classes! {
         | NSUnicodeStringEncoding
         | NSUTF16BigEndianStringEncoding
         | NSUTF16LittleEndianStringEncoding
-        | NSUTF32StringEncoding => true,
+        | NSUTF32StringEncoding
+        | NSUTF32BigEndianStringEncoding
+        | NSUTF32LittleEndianStringEncoding => true,
         NSASCIIStringEncoding => to_rust_string(env, this).is_ascii(),
         NSISOLatin1StringEncoding => to_rust_string(env, this)
             .chars()
@@ -600,6 +632,9 @@ pub const CLASSES: ClassExports = objc_classes! {
 }
 
 - (NSUInteger)lengthOfBytesUsingEncoding:(NSStringEncoding)encoding {
+    if is_utf32(encoding) {
+        return (to_rust_string(env, this).chars().count() * 4).try_into().unwrap();
+    }
     if C_STRING_FRIENDLY_ENCODINGS.contains(&encoding) {
         let string = to_rust_string(env, this);
         assert!(string.as_bytes().iter().all(|byte| byte.is_ascii())); // TODO
@@ -945,8 +980,11 @@ pub const CLASSES: ClassExports = objc_classes! {
             let (cow, _, _) = GB18030.encode(&string);
             cow.into_owned()
         },
-        NSUTF16LittleEndianStringEncoding => string.encode_utf16().flat_map(u16::to_le_bytes).collect(),
-        NSUTF32StringEncoding => string.chars().flat_map(|c| (c as u32).to_le_bytes()).collect(),
+        NSUTF16LittleEndianStringEncoding | NSUnicodeStringEncoding => {
+            string.encode_utf16().flat_map(u16::to_le_bytes).collect()
+        }
+        NSUTF16BigEndianStringEncoding => string.encode_utf16().flat_map(u16::to_be_bytes).collect(),
+        enc if is_utf32(enc) => utf32_bytes(&string, encoding),
         _ => unimplemented!("{}", encoding),
     };
     let null_size: GuestUSize = match encoding {
@@ -957,8 +995,12 @@ pub const CLASSES: ClassExports = objc_classes! {
         | NSEUCKRStringEncoding
         | NSEUCCNStringEncoding
         | NSGB18030StringEncoding => 1,
-        NSUTF16LittleEndianStringEncoding => 2,
-        NSUTF32StringEncoding => 4,
+        NSUTF16StringEncoding
+        | NSUTF16BigEndianStringEncoding
+        | NSUTF16LittleEndianStringEncoding => 2,
+        NSUTF32StringEncoding
+        | NSUTF32BigEndianStringEncoding
+        | NSUTF32LittleEndianStringEncoding => 4,
         _ => unimplemented!()
     };
     let bytes_size = bytes.len() as GuestUSize;
@@ -2227,6 +2269,13 @@ fn data_using_encoding_lossy_inner(
             assert!(string.as_bytes().iter().all(|byte| byte.is_ascii()));
             Cow::Borrowed(string.as_bytes())
         }
+        NSUTF16LittleEndianStringEncoding => {
+            Cow::Owned(string.encode_utf16().flat_map(u16::to_le_bytes).collect())
+        }
+        NSUTF16BigEndianStringEncoding => {
+            Cow::Owned(string.encode_utf16().flat_map(u16::to_be_bytes).collect())
+        }
+        enc if is_utf32(enc) => Cow::Owned(utf32_bytes(&string, encoding)),
         NSEUCKRStringEncoding => EUC_KR.encode(&string).0,
         NSEUCCNStringEncoding => GBK.encode(&string).0,
         NSGB18030StringEncoding => GB18030.encode(&string).0,
@@ -2328,6 +2377,30 @@ pub fn from_u16_vec(env: &mut Environment, from: Vec<u16>) -> id {
     let host_object: &mut StringHostObject = env.objc.borrow_mut(string);
     *host_object = StringHostObject::Utf16(from);
     string
+}
+
+/// Fast path for comparing two host-backed NSString instances without an
+/// Objective-C message send. Returns None if either object is not one of our
+/// host strings or the representations need conversion.
+pub fn host_string_equals(env: &Environment, a: id, b: id) -> Option<bool> {
+    if a == b {
+        return Some(true);
+    }
+    let a = env
+        .objc
+        .get_host_object(a)?
+        .as_any()
+        .downcast_ref::<StringHostObject>()?;
+    let b = env
+        .objc
+        .get_host_object(b)?
+        .as_any()
+        .downcast_ref::<StringHostObject>()?;
+    match (a, b) {
+        (StringHostObject::Utf8(a), StringHostObject::Utf8(b)) => Some(a == b),
+        (StringHostObject::Utf16(a), StringHostObject::Utf16(b)) => Some(a == b),
+        _ => None,
+    }
 }
 
 /// Shortcut for host code, provides a view of a string in UTF-8.
@@ -2586,6 +2659,37 @@ mod ns_string_tests {
     }
 }
 
+fn is_utf32(encoding: NSStringEncoding) -> bool {
+    matches!(
+        encoding,
+        NSUTF32StringEncoding | NSUTF32LittleEndianStringEncoding | NSUTF32BigEndianStringEncoding
+    )
+}
+
+fn utf32_bytes(text: &str, encoding: NSStringEncoding) -> Vec<u8> {
+    text.chars()
+        .flat_map(|c| {
+            if encoding == NSUTF32BigEndianStringEncoding {
+                (c as u32).to_be_bytes()
+            } else {
+                (c as u32).to_le_bytes()
+            }
+        })
+        .collect()
+}
+
+#[test]
+fn utf32_scalar_bytes() {
+    assert_eq!(
+        utf32_bytes("中😀", NSUTF32LittleEndianStringEncoding),
+        [0x2d, 0x4e, 0, 0, 0, 0xf6, 1, 0]
+    );
+    assert_eq!(
+        utf32_bytes("中😀", NSUTF32BigEndianStringEncoding),
+        [0, 0, 0x4e, 0x2d, 0, 1, 0xf6, 0]
+    );
+}
+
 /// Helper function to get bytes of a string in the specified NSStringEncoding.
 ///
 /// `include_null_terminator` flag controls if NULL-terminator should be
@@ -2616,25 +2720,24 @@ pub fn get_bytes_buffer_inner(
         NSEUCKRStringEncoding => EUC_KR.encode(&src).0,
         NSEUCCNStringEncoding => GBK.encode(&src).0,
         NSGB18030StringEncoding => GB18030.encode(&src).0,
+        enc if is_utf32(enc) => Cow::Owned(utf32_bytes(&src, enc)),
         _ => unimplemented!("get_bytes_buffer_inner encoding: {encoding:#x}"),
     };
-    let dest = env.mem.bytes_at_mut(buffer, buffer_size);
-    let src_len = if include_null_terminator {
-        encoded.len() + 1
+    let terminator = if !include_null_terminator {
+        0
+    } else if is_utf32(encoding) {
+        4
     } else {
-        encoded.len()
+        1
     };
-    if dest.len() < src_len {
+    let needed = encoded.len() + terminator;
+    if needed > buffer_size as usize {
         return false;
     }
-
-    let iter: Box<dyn Iterator<Item = &u8>> = if include_null_terminator {
-        Box::new(encoded.iter().chain(b"\0".iter()))
-    } else {
-        Box::new(encoded.iter())
-    };
-    for (i, &byte) in iter.enumerate() {
-        dest[i] = byte;
+    if needed != 0 {
+        let dest = env.mem.bytes_at_mut(buffer, needed as u32);
+        dest[..encoded.len()].copy_from_slice(&encoded);
+        dest[encoded.len()..].fill(0);
     }
 
     true

@@ -666,6 +666,17 @@ fn path_for_resource_helper(
         let path = from_rust_string(env, format!("{}/{entry}", root.trim_end_matches('/')));
         return autorelease(env, path);
     }
+    if name != nil && to_rust_string(env, name).is_empty() {
+        // Foundation treats an empty resource name as a reference to the
+        // resource directory itself, and preserves the trailing slash so
+        // path-manipulation code can take the directory name.
+        let mut root = to_rust_string(env, path).into_owned();
+        if !root.ends_with('/') {
+            root.push('/');
+        }
+        let result = from_rust_string(env, root);
+        return autorelease(env, result);
+    }
     path = msg![env; path stringByAppendingPathComponent:name];
     if extension != nil {
         path = msg![env; path stringByAppendingPathExtension:extension];

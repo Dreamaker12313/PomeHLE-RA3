@@ -9,7 +9,7 @@
 //! that [UIToolbar](super::ui_view::ui_toolbar) shows items' custom views.
 
 use crate::frameworks::core_graphics::CGFloat;
-use crate::frameworks::foundation::NSInteger;
+use crate::frameworks::foundation::{NSInteger, NSUInteger};
 use crate::objc::{
     id, msg, nil, objc_classes, release, retain, ClassExports, HostObject, NSZonePtr, SEL,
 };
@@ -74,6 +74,11 @@ pub const CLASSES: ClassExports = objc_classes! {
 + (id)allocWithZone:(NSZonePtr)_zone {
     let host_object = Box::<UIBarButtonItemHostObject>::default();
     env.objc.alloc_object(this, host_object, &mut env.mem)
+}
+
+// NSCoding implementation for bar button items archived in nibs.
+- (id)initWithCoder:(id)_coder {
+    this
 }
 
 - (id)initWithCustomView:(id)view { // UIView*
@@ -141,6 +146,11 @@ pub const CLASSES: ClassExports = objc_classes! {
 }
 - (())setImage:(id)image { // UIImage*
     set_retained(env, this, image, |h| &mut h.image);
+}
+
+- (())addTarget:(id)target action:(SEL)action forControlEvents:(NSUInteger)_events {
+    () = msg![env; this setTarget:target];
+    () = msg![env; this setAction:action];
 }
 
 - (id)target {

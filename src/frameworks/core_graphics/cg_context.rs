@@ -656,7 +656,7 @@ fn CGContextShowTextAtPoint(
     let font = &env.objc.borrow::<CGFontHostObject>(host_obj.font).font;
     let glyph_ids = bytes
         .iter()
-        .map(|&b| font.glyph_id_for_char(b as u16))
+        .map(|&b| font.glyph_id_for_unicode(char::from(b)))
         .collect();
     show_glyphs_at_point(env, context, x, y, glyph_ids);
 }

@@ -1566,3 +1566,38 @@ SUP-AL90a（Android 12）重新构建安装后，冷启动到主菜单点击 New
 - 真机验证（最终 APK）：冷启动 Game Center OK → 标题 → NEW GAME → FRANK → 片头视频 → 便签×2 → 教程首屏：3D 商场/玻璃门/角色/僵尸全部正常（`dev-docs/arm64-evidence/dead-rising-fog-fixed-tutorial.png`）；点击屏幕进入 gameplay 后角色、尸群、攻击按钮、场景正常（`dead-rising-fog-fixed-gameplay.png`）；日志含 `re-asserting fog state (mode=0x2601 density=1 start=3400 end=3600)`（`dead-rising-fog-fixed-log.txt`），0 panic。修复前同场景黑屏对照 `dead-rising-fog-before-tutorial-black.png`。
 - 测试与构建：`cargo test --lib` 432 passed / 0 failed / 20 ignored；本轮修改的 `gles1_native.rs`、`gles_guest.rs`、`eagl.rs` 通过 `rustfmt --check`（全仓 `cargo fmt --check` 仍仅剩既有的 `src/font_policy.rs` 未格式化，未改动）。最终 hyperhlesync APK SHA-256 `9d596b378d29643717de5be17df781ef598f7252fa1b354483f39d126b25d10f`，已 `adb install -r` 到上述华为。手机 `PomeHLE_options.txt` 为原始模板、无诊断开关，`diag_exp.txt` 不存在；临时诊断代码已全部移除。未提交、未推送。
 - 未测/限制：未在高通 Android 设备重新回归最终 APK（该路径同样会执行额外雾状态重发；macOS 走 `gles1_on_gl2` 不受 `gles1_native.rs` 影响）；未拆分四个重发参数中哪几个为最小必要集；每 draw 在雾开启时增加 5 次状态查询 + 4 次 setter，性能影响未量化（Dead Rising 教程/gameplay 画面与交互正常）。
+
+### GCARD-01 · 2026-12-17 · MHP2G 公会卡片第 4 页「随从猫的记录」
+
+- 用户报告来自 PomeHLE v1.4.0，日版 1.00.02，ARMv7。附件第 159 行报 src/font.rs:190:50，单个 u16 经 char::from_u32 转换后 unwrap。只有 UTF-16 代理单元能在此返回 None，日志无法区分完整代理对与残缺输入，也没有指出具体姓名或字段。4e7d50ee 仍有相同代码。
+- GCARD-02 只读交叉审查确认 CoreText、CGFont 及 CTLine 的不同路径。Lead 改为按 Unicode 标量查主字体和回退字体。依照 Apple SDK CTFont.h，合法代理对在原缓冲区占 [glyph, 0]，占位零不判缺字。残缺单元返回缺字，行布局使用替换字符。行计数、测宽和绘制一致，字符串范围仍按 UTF-16 计。未添加游戏分支。
+- 隔离复现旧转换在 0xD83D 上 panic。新映射函数穷举 1,112,064 个合法标量及 2,048 个孤立代理单元后跟 ASCII 的情况通过。cargo test --lib 共 437 通过、0 失败、20 忽略。新增三项回归涵盖代理对、残缺序列与真实字体缺字。rustfmt 和 git diff --check 通过。
+- 尚无反馈者的同一存档。待在其角色下打开公会卡片第 4 页，切换随从猫与亲密度记录，翻到下一页再返回，确认没有退出、错位或后续文字丢失。
+
+### FONT-TC01 · P2G 繁体版波凱農場对话色块
+
+- 反馈图中「你、裡、場、下」等字下方出现同色实心块。华为系统字体样本未复现。用 NotoSansCJKtc-VF.otf 的 CFF2 字形复现相同现象。[字体绘制对照，上旧下新](font-tc01.png)
+- FONT-TC02 独立审查确认 ttf-parser 0.15.2 可能未闭合末轮廓，导致后续扫描行填充异常。共享绘制层仅对 CFF2 补齐闭合，其他格式沿用 rusttype 原路径。未打包测试字体。
+- 23 个字符 × 12 至 80 像素 × 字重 100、400、700、900 共 6348 次对照。底部超过五分之一连续整行覆盖率均大于 70% 的样本由 920 降至 0，无空白字形。cargo test --offline --lib 通过 438，失败 0，忽略 20。独立测试 APK v1.5.0 签名校验通过，arm64 库哈希与构建产物一致。
+- 反馈手机实际字体未确认，待用同一设备和字体与农场随从猫对话、翻页，检查白字、橙字与红字。尚未真机验收。
+
+### LIB01 · 荣耀 V20 安装游戏后启动器反复闪退（待原机复测）
+
+- PCT-AL10，HarmonyOS 2.0.0。尚缺游戏名、安装包版本和 Android crash buffer。CodeBuddy LIB02 只读核查，安装成功后和冷启动都会 rescan。游戏进程文件日志不覆盖这段扫描。
+- 确认新版读取本地化名称可能触发游戏渲染器加载并长驻系统字体。改为由 Android TextView 处理字体，保留语言顺序和游戏内字体检查。异常 CFBundleName 回退目录名，无效 CFBundleIdentifier 返回错误。加 PomeHLELauncher 日志。上述风险均未证实是用户的崩溃点。
+- 439 项通过，20 忽略。LIB01 独立包签名与 arm64 库校验通过。华为 SUP-AL90a API 31 有 37 个 .app 目录，修改前后冷启动均成功，修改后界面树可见 32 个 ImageView，未核实逐项计数。未复现原始安装。Lint 未报 NewApi，第三方 SDL 有 47 项 MissingPermission、1 项 UnspecifiedRegisterReceiverFlag。
+- 待反馈设备复现后查 adb logcat -b crash -d 和 PomeHLELauncher 日志。独立包不继承正式版游戏库，需用同一 IPA 复测安装和冷启动。不要清数据或卸载。
+
+### TRI1 · 华为 SUP-AL90a 三款游戏复测
+
+- 旧版本 13:47 两份崩溃日志和覆盖安装前的三个沙盒备份保留在本机临时目录 /private/tmp/pome-three-501/，不提交。独立测试包 TRI1 arm64 库 SHA256 4a88dbff9b1aa31133b2fdd36877a549dcbf10e270bb14fe7fa358b7f0168932 与构建产物相同。旧日志与复测使用相同自动系统版本。
+- TRI-PVZ，植物大战僵尸 5027.0.0，iOS 6.0。输入名字时 NSString get_bytes_buffer_inner 遇到 0x9c000100。CodeBuddy 非交互写入失败，Lead 实现 UTF-32 标量编码、字节长度与四字节终止符。pv4.png/log 复测越过崩溃到冒险模式菜单，L3，关卡未验。
+- TRI-WAR，Warship 2.1.27.2，iOS 11.1。独立审查确认 0xcdab4 调用 sections[0]，0x10b408 分组键为 nil。未分组查询保留单节，按查询结果提供 objects 和 numberOfObjects，未放宽 NSArray 边界。wa1.png/log 已进入地图，右侧白块。Core Data 持久化仍是桩，船只与战斗未验。
+- TRI-NAV，工艺战舰 2.7.0，iOS 6.0。旧 bs270x.log 显示点击触发 presentModalViewController: 无实际呈现。独立核查导航栈已持有子视图，Lead 增加窗口呈现、关闭及生命周期通知。bs1.png 复测到菜单，等单人游戏点击。1.5.2 同 ID，反馈版本未明确。
+- 440 项通过、20 忽略。全局 git diff --check 有此前 ns_sort_descriptor.rs:272 空白警告，本轮涉及文件通过。
+
+### TRI5 · 工艺战舰 2.7.0 单人地图
+
+- TRI2 用户已确认能进入。bs8.png 右方空白约 88/568；TRI3 临时视图追踪 tr2.log 观察到 568×320 横屏导航父视图、320×568 子页、480×320 背景和 1024 点设计宽度的按钮栏。切到「演练」时触点已命中不同 UIButton 和 UITableView，但该表没有 cell。未直接确认「建造军舰」是哪种控件。
+- Lead 补上 UIView 的 NIB 弹性布局、交互禁用标志和导航内容尺寸，消除重复出现回调。TRI-TABLE 补表格点选委托，Lead 复核并增加 allowsSelection 检查。临时 NIBDBG/VIEWDBG/HITDBG 已移除。
+- TRI4 发现重复 setAutoresizesSubviews:，未安装。TRI5 修正后 441 项通过、20 忽略。APK 签名与 arm64 库一致，华为安装成功，主菜单布局已随屏幕宽度伸展。待复测单人地图白条、船坞和建造入口。证据在 /private/tmp/pome-three-501/。

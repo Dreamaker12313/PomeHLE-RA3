@@ -186,10 +186,10 @@ fn CGFontGetGlyphsForUnichars(
     length: GuestUSize,
 ) -> bool {
     let font = &env.objc.borrow::<CGFontHostObject>(font).font;
-    for i in 0..length {
-        let c: unichar = env.mem.read(chars + i);
-        let x = font.glyph_id_for_char(c).0;
-        env.mem.write(glyphs + i, x);
+    let mut units: Vec<_> = (0..length).map(|i| env.mem.read(chars + i)).collect();
+    crate::font::map_utf16_glyphs(&mut units, |c| font.glyph_id_for_unicode(c).0);
+    for (i, glyph) in units.into_iter().enumerate() {
+        env.mem.write(glyphs + i as GuestUSize, glyph);
     }
     true
 }

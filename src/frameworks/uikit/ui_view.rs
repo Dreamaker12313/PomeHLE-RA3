@@ -106,6 +106,8 @@ pub struct UIViewHostObject {
     clears_context_before_drawing: bool,
     user_interaction_enabled: bool,
     multiple_touch_enabled: bool,
+    autoresizing_mask: NSUInteger,
+    autoresizes_subviews: bool,
 }
 impl HostObject for UIViewHostObject {}
 impl Default for UIViewHostObject {
@@ -122,6 +124,8 @@ impl Default for UIViewHostObject {
             clears_context_before_drawing: true,
             user_interaction_enabled: true,
             multiple_touch_enabled: false,
+            autoresizing_mask: 0,
+            autoresizes_subviews: true,
         }
     }
 }
@@ -138,6 +142,80 @@ struct UIViewAnimationDelegateHostObject {
     finished_animation_count: u32,
 }
 impl HostObject for UIViewAnimationDelegateHostObject {}
+
+// Each axis has three springs: leading margin, extent and trailing
+// margin. Flexible springs share the size change in proportion to length.
+fn resize_axis(parent: f32, delta: f32, pos: f32, size: f32, mask: u32) -> (f32, f32) {
+    let mask = mask & 7;
+    if mask == 0 || delta.abs() < 0.0001 {
+        return (pos, size);
+    }
+    let lengths = [pos, size, parent - pos - size];
+    let weights: [f32; 3] = std::array::from_fn(|i| {
+        if mask & (1 << i) != 0 {
+            lengths[i].max(0.0)
+        } else {
+            0.0
+        }
+    });
+    let total: f32 = weights.iter().sum();
+    let share = |i: usize| {
+        if mask & (1 << i) == 0 {
+            0.0
+        } else if total == 0.0 {
+            delta / mask.count_ones() as f32
+        } else {
+            delta * (weights[i] / total)
+        }
+    };
+    (pos + share(0), (size + share(1)).max(0.0))
+}
+
+fn resize_children(env: &mut Environment, parent: id, before: CGRect, after: CGRect) {
+    let host = env.objc.borrow::<UIViewHostObject>(parent);
+    if !host.autoresizes_subviews || before.size == after.size || host.subviews.is_empty() {
+        return;
+    }
+    // A child's setFrame: can detach other children during layout.
+    let children = host.subviews.clone();
+    for &child in &children {
+        retain(env, child);
+    }
+    for child in children {
+        let host = env.objc.borrow::<UIViewHostObject>(child);
+        let mask = host.autoresizing_mask;
+        if host.superview == parent && mask != 0 {
+            let frame: CGRect = msg![env; child frame];
+            let mut resized = frame;
+            let (x, w) = resize_axis(
+                before.size.width,
+                after.size.width - before.size.width,
+                frame.origin.x - before.origin.x,
+                frame.size.width,
+                mask,
+            );
+            let (y, h) = resize_axis(
+                before.size.height,
+                after.size.height - before.size.height,
+                frame.origin.y - before.origin.y,
+                frame.size.height,
+                mask >> 3,
+            );
+            resized.origin = CGPoint {
+                x: x + before.origin.x,
+                y: y + before.origin.y,
+            };
+            resized.size = CGSize {
+                width: w,
+                height: h,
+            };
+            if resized != frame {
+                () = msg![env; child setFrame:resized];
+            }
+        }
+        release(env, child);
+    }
+}
 
 pub fn set_view_controller(env: &mut Environment, view: id, controller: id) {
     let host_obj = env.objc.borrow_mut::<UIViewHostObject>(view);
@@ -321,7 +399,13 @@ pub const CLASSES: ClassExports = objc_classes! {
     log_dbg!("[UIView commitAnimations]");
 
     // TODO: What if there's interleaved UIView animations and CATransactions?
-    let animations = ca_transaction::ThreadLocalState::get_current_transaction(env).unwrap().get_animations();
+    // commitAnimations without a matching beginAnimations (or after the
+    // implicit transaction was already committed) is a no-op on iOS.
+    let Some(transaction) = ca_transaction::ThreadLocalState::get_current_transaction(env) else {
+        log_dbg!("[UIView commitAnimations] without an active transaction, skipping");
+        return;
+    };
+    let animations = transaction.get_animations();
 
     let delegate: id = msg_class![env; CATransaction valueForKey:(get_static_str(env, PomeHLE_kCATransactionAnimationDelegate))];
     if animations.is_empty() && delegate == nil {
@@ -440,6 +524,19 @@ pub const CLASSES: ClassExports = objc_classes! {
     let key_ns_string = get_static_str(env, "UIMultipleTouchEnabled");
     let multi_touch_enabled: bool = msg![env; coder decodeBoolForKey:key_ns_string];
 
+    let key = get_static_str(env, "UIUserInteractionDisabled");
+    if msg![env; coder decodeBoolForKey:key] {
+        env.objc.borrow_mut::<UIViewHostObject>(this).user_interaction_enabled = false;
+    }
+    let key = get_static_str(env, "UIAutoresizingMask");
+    let mask: NSInteger = msg![env; coder decodeIntegerForKey:key];
+    env.objc.borrow_mut::<UIViewHostObject>(this).autoresizing_mask = mask as NSUInteger;
+    let key = get_static_str(env, "UIAutoresizeSubviews");
+    if msg![env; coder containsValueForKey:key] {
+        let enabled: bool = msg![env; coder decodeBoolForKey:key];
+        env.objc.borrow_mut::<UIViewHostObject>(this).autoresizes_subviews = enabled;
+    }
+
     let key_ns_string = get_static_str(env, "UISubviews");
     let subviews: id = msg![env; coder decodeObjectForKey:key_ns_string];
     let subview_count: NSUInteger = msg![env; subviews count];
@@ -533,6 +630,51 @@ pub const CLASSES: ClassExports = objc_classes! {
 
 - (())setExclusiveTouch:(bool)exclusive {
     log!("TODO: ignoring setExclusiveTouch:{} for view {:?}", exclusive, this);
+}
+
+- (id)gestureRecognizers {
+    let recognizers = env.objc.borrow::<UIViewHostObject>(this)
+        .gesture_recognizers
+        .clone();
+    let array: id = msg_class![env; NSMutableArray new];
+    for recognizer in recognizers {
+        () = msg![env; array addObject:recognizer];
+    }
+    autorelease(env, array)
+}
+
+- (())addGestureRecognizer:(id)gesture_recognizer {
+    if gesture_recognizer == nil {
+        return;
+    }
+    retain(env, gesture_recognizer);
+    env.objc
+        .borrow_mut::<UIViewHostObject>(this)
+        .gesture_recognizers
+        .push(gesture_recognizer);
+    super::ui_gesture_recognizer::set_view(env, gesture_recognizer, this);
+}
+
+- (())removeGestureRecognizer:(id)gesture_recognizer {
+    if gesture_recognizer == nil {
+        return;
+    }
+    let removed = {
+        let house = env.objc.borrow_mut::<UIViewHostObject>(this);
+        if let Some(index) = house
+            .gesture_recognizers
+            .iter()
+            .position(|&r| r == gesture_recognizer)
+        {
+            Some(house.gesture_recognizers.remove(index))
+        } else {
+            None
+        }
+    };
+    if let Some(removed) = removed {
+        super::ui_gesture_recognizer::set_view(env, removed, nil);
+        release(env, removed);
+    }
 }
 
 - (())layoutSubviews {
@@ -737,6 +879,8 @@ pub const CLASSES: ClassExports = objc_classes! {
         clears_context_before_drawing: _,
         user_interaction_enabled: _,
         multiple_touch_enabled: _,
+        autoresizing_mask: _,
+        autoresizes_subviews: _,
     } = std::mem::take(env.objc.borrow_mut(this));
 
     for recognizer in gesture_recognizers {
@@ -847,7 +991,10 @@ pub const CLASSES: ClassExports = objc_classes! {
 }
 - (())setBounds:(CGRect)bounds {
     let layer = env.objc.borrow::<UIViewHostObject>(this).layer;
-    msg![env; layer setBounds:bounds]
+    let before: CGRect = msg![env; layer bounds];
+    () = msg![env; layer setBounds:bounds];
+    let after: CGRect = msg![env; layer bounds];
+    resize_children(env, this, before, after);
 }
 - (CGPoint)center {
     // FIXME: what happens if [layer anchorPoint] isn't (0.5, 0.5)?
@@ -864,7 +1011,20 @@ pub const CLASSES: ClassExports = objc_classes! {
 }
 - (())setFrame:(CGRect)frame {
     let layer = env.objc.borrow::<UIViewHostObject>(this).layer;
-    msg![env; layer setFrame:frame]
+    let before: CGRect = msg![env; layer bounds];
+    let vc = env.objc.borrow::<UIViewHostObject>(this).view_controller;
+    if vc != nil {
+        let vc_class = env
+            .objc
+            .try_get_class_name(crate::objc::ObjC::read_isa(vc, &env.mem))
+            .map(|s| s.to_string())
+            .unwrap_or_else(|| "?".to_string());
+        let before_frame: CGRect = msg![env; layer frame];
+        eprintln!("PomeHLE::view: setFrame vc={} vc_addr={:x} view={:x} before_frame={:?} before_bounds={:?} new={:?}", vc_class, vc.to_bits(), this.to_bits(), before_frame, before, frame);
+    }
+    () = msg![env; layer setFrame:frame];
+    let after: CGRect = msg![env; layer bounds];
+    resize_children(env, this, before, after);
 }
 - (CGAffineTransform)transform {
     let layer = env.objc.borrow::<UIViewHostObject>(this).layer;
@@ -937,13 +1097,15 @@ pub const CLASSES: ClassExports = objc_classes! {
 
 // Ending a view-editing session
 
-- (bool)endEditing:(bool)force {
-    assert!(force);
+- (bool)endEditing:(bool)_force {
     let responder: id = env.framework_state.uikit.ui_responder.first_responder;
+    if responder == nil {
+        return true;
+    }
     let class = msg![env; responder class];
     let ui_text_field_class = env.objc.get_known_class("UITextField", &mut env.mem);
-    if responder != nil && env.objc.class_is_subclass_of(class, ui_text_field_class) {
-        // we need to check if text field is in the current view hierarchy
+    if env.objc.class_is_subclass_of(class, ui_text_field_class) {
+        // Only resign if the first responder is in this view hierarchy.
         let mut to_find = responder;
         while to_find != nil {
             if to_find == this {
@@ -1016,10 +1178,16 @@ pub const CLASSES: ClassExports = objc_classes! {
 }
 
 - (())setAutoresizingMask:(NSUInteger)mask {
-    todo_objc_setter!(this, mask);
+    env.objc.borrow_mut::<UIViewHostObject>(this).autoresizing_mask = mask;
 }
 - (NSUInteger)autoresizingMask {
-    0
+    env.objc.borrow::<UIViewHostObject>(this).autoresizing_mask
+}
+- (())setAutoresizesSubviews:(bool)enabled {
+    env.objc.borrow_mut::<UIViewHostObject>(this).autoresizes_subviews = enabled;
+}
+- (bool)autoresizesSubviews {
+    env.objc.borrow::<UIViewHostObject>(this).autoresizes_subviews
 }
 - (())setNeedsLayout {
     // Layout happens when needed anyway.
@@ -1029,9 +1197,6 @@ pub const CLASSES: ClassExports = objc_classes! {
 }
 - (())setTintColor:(id)color { // UIColor*
     todo_objc_setter!(this, color);
-}
-- (())setAutoresizesSubviews:(bool)enabled {
-    todo_objc_setter!(this, enabled);
 }
 
 - (CGSize)sizeThatFits:(CGSize)size {
@@ -1150,7 +1315,17 @@ pub const CLASSES: ClassExports = objc_classes! {
 
 #[cfg(test)]
 mod tests {
-    use super::allows_hit_test;
+    use super::{allows_hit_test, resize_axis};
+
+    #[test]
+    fn springs_follow_container_width() {
+        assert_eq!(resize_axis(480., 88., 0., 480., 2), (0., 568.));
+        assert_eq!(resize_axis(480., 88., 25., 430., 2), (25., 518.));
+        assert_eq!(resize_axis(1024., -456., 993., 31., 1), (537., 31.));
+        assert_eq!(resize_axis(480., 88., 20., 440., 5), (64., 440.));
+        assert_eq!(resize_axis(0., 320., 0., 0., 2), (0., 320.));
+        assert_eq!(resize_axis(480., 88., 10., 32., 4), (10., 32.));
+    }
 
     #[test]
     fn hidden_transparent_or_disabled_views_do_not_receive_hits() {

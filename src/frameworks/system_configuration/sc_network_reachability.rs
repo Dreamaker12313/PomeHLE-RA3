@@ -5,7 +5,7 @@
  */
 //! SCNetworkReachability
 
-use crate::abi::GuestFunction;
+use crate::abi::{CallFromHost, GuestFunction};
 use crate::dyld::{export_c_func, FunctionExports};
 use crate::frameworks::core_foundation::cf_allocator::{kCFAllocatorDefault, CFAllocatorRef};
 use crate::frameworks::core_foundation::CFRelease;
@@ -13,7 +13,7 @@ use crate::frameworks::core_foundation::CFRetain;
 use crate::frameworks::core_foundation::CFTypeRef;
 use crate::libc::sys::socket::sockaddr;
 use crate::mem::{ConstPtr, MutPtr, MutVoidPtr, Ptr};
-use crate::objc::{msg, objc_classes, Class, ClassExports, HostObject};
+use crate::objc::{msg, objc_classes, release, retain, Class, ClassExports, HostObject};
 use crate::Environment;
 use std::net::SocketAddrV4;
 
@@ -38,8 +38,68 @@ struct SCNetworkReachabilityHostObject {
     address: Option<SocketAddrV4>,
     /// Created from a host name rather than an address.
     named: bool,
+    callback: Option<GuestFunction>,
+    info: MutVoidPtr,
+    scheduled: bool,
 }
 impl HostObject for SCNetworkReachabilityHostObject {}
+
+struct PendingReachabilityCallback {
+    target: SCNetworkReachabilityRef,
+    callout: GuestFunction,
+    info: MutVoidPtr,
+}
+
+#[derive(Default)]
+pub struct State {
+    pending: Vec<PendingReachabilityCallback>,
+}
+
+fn reachability_flags(env: &mut Environment, target: SCNetworkReachabilityRef) -> u32 {
+    if !env.options.network_access {
+        return 0;
+    }
+    let (named, address) = {
+        let host_object = env.objc.borrow::<SCNetworkReachabilityHostObject>(target);
+        (host_object.named, host_object.address)
+    };
+    if named || address.is_some_and(|addr| addr.ip().is_unspecified()) {
+        if let Some(reachable) = crate::frameworks::game_kit::local_route(env) {
+            return if reachable {
+                kSCNetworkReachabilityFlagsReachable
+            } else {
+                0
+            };
+        }
+    }
+    if address.is_some_and(|addr| addr.ip().is_link_local()) {
+        return kSCNetworkReachabilityFlagsReachable | kSCNetworkReachabilityFlagsIsDirect;
+    }
+    0
+}
+
+/// Deliver scheduled reachability callbacks on the main loop.
+pub(crate) fn pump(env: &mut Environment) {
+    let pending = std::mem::take(&mut env.framework_state.system_configuration.pending);
+    for item in pending {
+        let scheduled = {
+            let host_object = env
+                .objc
+                .borrow::<SCNetworkReachabilityHostObject>(item.target);
+            host_object.scheduled
+                && host_object.callback.is_some_and(|cb| {
+                    cb.addr_with_thumb_bit() == item.callout.addr_with_thumb_bit()
+                })
+        };
+        if scheduled {
+            let flags = reachability_flags(env, item.target);
+            let _: () = item
+                .callout
+                .call_from_host(env, (item.target, flags, item.info));
+        }
+        release(env, item.target);
+    }
+}
 
 // See comment for `_PomeHLE_SCNetworkReachability` class
 type SCNetworkReachabilityRef = CFTypeRef;
@@ -75,6 +135,9 @@ fn SCNetworkReachabilityCreateWithName(
         Box::new(SCNetworkReachabilityHostObject {
             address: None,
             named: true,
+            callback: None,
+            info: MutVoidPtr::null(),
+            scheduled: false,
         }),
         &mut env.mem,
     );
@@ -112,6 +175,9 @@ fn SCNetworkReachabilityCreateWithAddress(
         Box::new(SCNetworkReachabilityHostObject {
             address: Some(address_val.to_sockaddr_v4()),
             named: false,
+            callback: None,
+            info: MutVoidPtr::null(),
+            scheduled: false,
         }),
         &mut env.mem,
     );
@@ -229,55 +295,95 @@ fn SCNetworkReachabilitySetCallback(
     callout: GuestFunction, // SCNetworkReachabilityCallBack
     context: MutVoidPtr,    // SCNetworkReachabilityContext *
 ) -> bool {
-    crate::network_trace::callback_not_scheduled(
-        env,
-        "SCNetworkReachabilitySetCallback",
-        callout.addr_with_thumb_bit(),
-    );
     let target_class: Class = msg![env; target class];
     assert_eq!(
         target_class,
         env.objc
             .get_known_class("_PomeHLE_SCNetworkReachability", &mut env.mem)
     );
-    log!(
-        "TODO: SCNetworkReachabilitySetCallback({:?}, {:?}, {:?}) -> FALSE",
-        target,
-        callout,
-        context
-    );
-    false
+    let info = if context.is_null() {
+        MutVoidPtr::null()
+    } else {
+        // 32-bit guest layout: { CFIndex version; void *info; ... }.
+        let info_bits = env.mem.read(context.cast::<u32>() + 1);
+        MutVoidPtr::from_bits(info_bits)
+    };
+    let callout = if callout.addr_with_thumb_bit() == 0 {
+        None
+    } else {
+        Some(callout)
+    };
+    let host_object = env
+        .objc
+        .borrow_mut::<SCNetworkReachabilityHostObject>(target);
+    host_object.callback = callout;
+    host_object.info = info;
+    true
 }
 
 fn SCNetworkReachabilityScheduleWithRunLoop(
-    _env: &mut Environment,
+    env: &mut Environment,
     target: SCNetworkReachabilityRef,
-    run_loop: CFTypeRef,      // CFRunLoopRef
-    run_loop_mode: CFTypeRef, // CFStringRef
+    _run_loop: CFTypeRef,      // CFRunLoopRef
+    _run_loop_mode: CFTypeRef, // CFStringRef
 ) -> bool {
-    // Callbacks aren't supported (see SCNetworkReachabilitySetCallback).
-    log!(
-        "TODO: SCNetworkReachabilityScheduleWithRunLoop({:?}, {:?}, {:?}) -> FALSE",
-        target,
-        run_loop,
-        run_loop_mode
+    if target.is_null() {
+        return false;
+    }
+    let target_class: Class = msg![env; target class];
+    assert_eq!(
+        target_class,
+        env.objc
+            .get_known_class("_PomeHLE_SCNetworkReachability", &mut env.mem)
     );
-    false
+    let (callback, info, already_scheduled) = {
+        let host_object = env.objc.borrow::<SCNetworkReachabilityHostObject>(target);
+        (
+            host_object.callback,
+            host_object.info,
+            host_object.scheduled,
+        )
+    };
+    if already_scheduled {
+        return true;
+    }
+    let Some(callout) = callback else {
+        return false;
+    };
+    env.objc
+        .borrow_mut::<SCNetworkReachabilityHostObject>(target)
+        .scheduled = true;
+    retain(env, target);
+    env.framework_state
+        .system_configuration
+        .pending
+        .push(PendingReachabilityCallback {
+            target,
+            callout,
+            info,
+        });
+    true
 }
 
 fn SCNetworkReachabilityUnscheduleFromRunLoop(
-    _env: &mut Environment,
+    env: &mut Environment,
     target: SCNetworkReachabilityRef,
-    run_loop: CFTypeRef,      // CFRunLoopRef
-    run_loop_mode: CFTypeRef, // CFStringRef
+    _run_loop: CFTypeRef,      // CFRunLoopRef
+    _run_loop_mode: CFTypeRef, // CFStringRef
 ) -> bool {
-    log!(
-        "TODO: SCNetworkReachabilityUnscheduleFromRunLoop({:?}, {:?}, {:?}) -> FALSE",
-        target,
-        run_loop,
-        run_loop_mode
+    if target.is_null() {
+        return false;
+    }
+    let target_class: Class = msg![env; target class];
+    assert_eq!(
+        target_class,
+        env.objc
+            .get_known_class("_PomeHLE_SCNetworkReachability", &mut env.mem)
     );
-    false
+    env.objc
+        .borrow_mut::<SCNetworkReachabilityHostObject>(target)
+        .scheduled = false;
+    true
 }
 
 fn SCNetworkReachabilityCreateWithAddressPair(

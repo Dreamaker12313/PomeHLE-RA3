@@ -34,6 +34,14 @@ struct StmtEntry {
     /// (or the next call to `sqlite3_column_name` for the same column) so we
     /// keep one guest allocation per column index, reused across calls.
     column_name_ptrs: HashMap<i32, u32>,
+    /// Guest-side cached pointers for `sqlite3_column_text`. SQLite keeps
+    /// column text valid until the next step/reset/finalize, so cache it for
+    /// that lifetime rather than allocating on every call.
+    column_text_ptrs: HashMap<i32, u32>,
+    /// Index of the row to return on the next `sqlite3_step` call. We
+    /// re-execute the SQL each step and skip to this row, rather than
+    /// re-returning the first row forever.
+    row_index: usize,
     done: bool,
 }
 
@@ -290,6 +298,8 @@ pub fn sqlite3_prepare_v2(
             columns: Vec::new(),
             column_names: Vec::new(),
             column_name_ptrs: HashMap::new(),
+            column_text_ptrs: HashMap::new(),
+            row_index: 0,
             done: false,
         },
     );
@@ -417,7 +427,7 @@ pub fn sqlite3_bind_null(_env: &mut Environment, stmt: u32, index: i32) -> u32 {
 
 // ---------- sqlite3_step ----------
 pub fn sqlite3_step(_env: &mut Environment, stmt_handle: u32) -> u32 {
-    let (db_handle, sql, bindings, already_done) = {
+    let (db_handle, sql, bindings, already_done, target_row) = {
         let stmts = SQLITE_STATEMENTS.lock().unwrap();
         match stmts.get(&stmt_handle) {
             Some(entry) => {
@@ -429,6 +439,7 @@ pub fn sqlite3_step(_env: &mut Environment, stmt_handle: u32) -> u32 {
                     entry.sql.clone(),
                     entry.bindings.clone(),
                     entry.done,
+                    entry.row_index,
                 )
             }
             None => return SQLITE_MISUSE,
@@ -499,9 +510,22 @@ pub fn sqlite3_step(_env: &mut Environment, stmt_handle: u32) -> u32 {
             }
         }
     } else {
-        // SELECT statement - get one row
+        // SELECT statement - return the row at `target_row` and advance the
+        // cursor on the next step. Each call re-prepares and skips to the
+        // target row; this preserves SQLite's step-by-step contract without
+        // keeping borrowed rusqlite statements in the global map.
         let mut rows = real_stmt.raw_query();
-        match rows.next() {
+        let mut row_result = rows.next();
+        for _ in 0..target_row {
+            match row_result {
+                Ok(Some(_)) => row_result = rows.next(),
+                other => {
+                    row_result = other;
+                    break;
+                }
+            }
+        }
+        match row_result {
             Ok(Some(row)) => {
                 let mut columns = Vec::with_capacity(col_count);
                 for i in 0..col_count {
@@ -523,8 +547,10 @@ pub fn sqlite3_step(_env: &mut Environment, stmt_handle: u32) -> u32 {
                 drop(handles);
                 let mut stmts = SQLITE_STATEMENTS.lock().unwrap();
                 if let Some(entry) = stmts.get_mut(&stmt_handle) {
+                    entry.row_index = target_row + 1;
                     entry.columns = columns;
                     entry.column_names = column_names_snapshot;
+                    entry.column_text_ptrs.clear();
                 }
                 SQLITE_ROW
             }
@@ -536,6 +562,7 @@ pub fn sqlite3_step(_env: &mut Environment, stmt_handle: u32) -> u32 {
                 if let Some(entry) = stmts.get_mut(&stmt_handle) {
                     entry.done = true;
                     entry.columns.clear();
+                    entry.column_text_ptrs.clear();
                     // Keep `column_names` so post-loop calls to
                     // `sqlite3_column_name` still resolve, mirroring real
                     // SQLite's behaviour after SQLITE_DONE.
@@ -558,7 +585,9 @@ pub fn sqlite3_reset(_env: &mut Environment, stmt_handle: u32) -> u32 {
     match stmts.get_mut(&stmt_handle) {
         Some(entry) => {
             entry.done = false;
+            entry.row_index = 0;
             entry.columns.clear();
+            entry.column_text_ptrs.clear();
             SQLITE_OK
         }
         None => SQLITE_MISUSE,
@@ -657,6 +686,18 @@ pub fn sqlite3_column_text(env: &mut Environment, stmt_handle: u32, col: i32) ->
         }
     };
 
+    // SQLite guarantees the pointer is valid until the next step/reset/
+    // finalize, so return a cached guest string for this (statement, column)
+    // instead of leaking a fresh allocation on every call.
+    {
+        let stmts = SQLITE_STATEMENTS.lock().unwrap();
+        if let Some(entry) = stmts.get(&stmt_handle) {
+            if let Some(&cached) = entry.column_text_ptrs.get(&(col as i32)) {
+                return cached;
+            }
+        }
+    }
+
     // Allocate in guest memory
     let len = text.len() + 1; // +1 for null terminator
     let guest_ptr = env.mem.alloc(len.try_into().unwrap());
@@ -667,6 +708,10 @@ pub fn sqlite3_column_text(env: &mut Environment, stmt_handle: u32, col: i32) ->
     }
     let p: MutPtr<u8> = MutPtr::from_bits(base + text.len() as u32);
     env.mem.write(p, 0u8);
+    let mut stmts = SQLITE_STATEMENTS.lock().unwrap();
+    if let Some(entry) = stmts.get_mut(&stmt_handle) {
+        entry.column_text_ptrs.insert(col as i32, base);
+    }
     base
 }
 

@@ -287,10 +287,18 @@ fn unit_byte_offsets(text: &str) -> Vec<usize> {
     let mut offsets = Vec::with_capacity(text.len() + 1);
     let mut offset = 0;
     for c in text.chars() {
-        offsets.push(offset);
+        // One entry per UTF-16 code unit: a supplementary character occupies
+        // two units and both must resolve to the start of the same UTF-8
+        // character, so indexing by a unit offset can never go past the end
+        // or land inside a multi-byte sequence.
+        let units = c.len_utf16();
+        for _ in 0..units {
+            offsets.push(offset);
+        }
         offset += c.len_utf8();
     }
     offsets.push(text.len());
+    debug_assert_eq!(offsets.len(), text.encode_utf16().count() + 1);
     offsets
 }
 
@@ -2145,7 +2153,8 @@ mod tests {
     #[test]
     fn surrogate_pairs_are_never_split() {
         let offsets = unit_byte_offsets("a😀b");
-        assert_eq!(offsets, vec![0, 1, 5, 6]);
+        assert_eq!(offsets, vec![0, 1, 1, 5, 6]);
+        assert_eq!(offsets.len(), "a😀b".encode_utf16().count() + 1);
     }
 
     /// Regression: Apple's reserved system fonts (SFNS, PingFang UI) have no

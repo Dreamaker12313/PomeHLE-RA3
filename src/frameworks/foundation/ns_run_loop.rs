@@ -8,7 +8,7 @@
 //! Resources:
 //! - Apple's [Threading Programming Guide](https://developer.apple.com/library/archive/documentation/Cocoa/Conceptual/Multithreading/Introduction/Introduction.html)
 
-use super::{ns_string, ns_timer, NSTimeInterval};
+use super::{ns_string, ns_timer, NSInteger, NSTimeInterval, NSUInteger};
 use crate::dyld::{ConstantExports, HostConstant};
 use crate::environment::{ThreadBlock, ThreadId};
 use crate::frameworks::audio_toolbox::audio_queue::{handle_audio_queue, AudioQueueRef};
@@ -248,6 +248,26 @@ pub const CLASSES: ClassExports = objc_classes! {
         ports.remove(index);
         release(env, port);
     }
+}
+
+- (())performSelector:(SEL)selector
+               target:(id)target
+             argument:(id)argument
+                order:(NSUInteger)_order
+                modes:(id)_modes {
+    if selector.is_null() || target == nil {
+        return;
+    }
+    let _ = add_perform_request(
+        env,
+        this,
+        target,
+        selector,
+        argument,
+        Some(0.0),
+        false,
+    );
+    wake_cf_run_loop(env, this);
 }
 
 - (())run {

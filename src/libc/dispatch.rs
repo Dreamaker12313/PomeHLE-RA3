@@ -1251,6 +1251,7 @@ pub fn drain_main_queue(env: &mut Environment) {
     env.libc_state.dispatch.draining = true;
     crate::frameworks::game_kit::pump(env);
     crate::frameworks::foundation::ns_url_connection::pump(env);
+    crate::frameworks::system_configuration::pump(env);
     queue_due_work(env);
     let pending = std::mem::take(&mut env.libc_state.dispatch.pending);
     for work in pending {

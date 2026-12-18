@@ -23,6 +23,7 @@ use crate::objc::classes::___objc_personality_v0;
 use crate::objc::classes::imp_implementationWithBlock;
 use crate::objc::messages::ThreadInitializer;
 use crate::{Environment, MutexId};
+pub(crate) use classes::add_host_method_if_absent;
 use classes::class_addMethod;
 pub use classes::class_conformsToProtocol;
 use classes::class_copyIvarList;

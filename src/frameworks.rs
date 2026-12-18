@@ -91,6 +91,7 @@ pub struct State {
     openal: openal::State,
     opengles: opengles::State,
     store_kit: store_kit::State,
+    system_configuration: system_configuration::State,
     uikit: uikit::State,
 }
 

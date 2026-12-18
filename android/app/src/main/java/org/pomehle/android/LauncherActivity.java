@@ -360,9 +360,11 @@ public class LauncherActivity extends Activity {
                     file.delete();
                 }
             }
+            Log.i(TAG, "Scanning installed apps");
             String result = new String(
                 nativeScanApps(getAppsDir().getPath(), iconsDir.getPath(), Languages.preferred(this)),
                 StandardCharsets.UTF_8);
+            Log.i(TAG, "Native scan complete, loading library artwork");
             final List<App> found = new ArrayList<>();
             File postersDir = getPostersDir();
             for (String line : result.split("\n")) {
@@ -387,6 +389,7 @@ public class LauncherActivity extends Activity {
                 allApps.addAll(found);
                 loading = false;
                 refreshLibrary();
+                Log.i(TAG, "Library ready, apps=" + found.size());
                 fetchPosters();
             });
         });

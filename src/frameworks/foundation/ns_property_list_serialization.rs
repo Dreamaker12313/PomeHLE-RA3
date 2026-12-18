@@ -79,6 +79,71 @@ pub const CLASSES: ClassExports = objc_classes! {
     msg_class![env; NSData dataWithBytesNoCopy:ptr length:len]
 }
 
++ (id)dataWithPropertyList:(id)plist // id
+                    format:(NSPropertyListFormat)format
+                   options:(NSPropertyListMutabilityOptions)_opt
+                     error:(MutPtr<id>)error_string { // NSError **
+    if plist == nil {
+        return nil;
+    }
+
+    let value = serialize_plist(env, plist);
+    let mut buf = Vec::new();
+    let result = match format {
+        NSPropertyListXMLFormat_v1_0 => value.to_writer_xml(&mut buf),
+        NSPropertyListBinaryFormat_v1_0 => value.to_writer_binary(&mut buf),
+        _ => {
+            log!("Warning: NSPropertyListSerialization unsupported format {}", format);
+            if !error_string.is_null() {
+                // Leave *error untouched on unsupported formats, like older
+                // Foundation implementations which only return nil.
+            }
+            return nil;
+        }
+    };
+    if let Err(err) = result {
+        log!("Warning: NSPropertyListSerialization failed to serialize: {}", err);
+        return nil;
+    }
+    let len: u32 = buf.len().try_into().unwrap();
+    let ptr = env.mem.alloc(len);
+    env.mem.bytes_at_mut(ptr.cast(), len).copy_from_slice(&buf[..]);
+    msg_class![env; NSData dataWithBytesNoCopy:ptr length:len]
+}
+
++ (id)propertyListWithData:(id)data // NSData *
+                   options:(NSPropertyListMutabilityOptions)opt
+                    format:(MutPtr<NSPropertyListFormat>)format
+                     error:(MutPtr<id>)error_string { // NSError **
+    if data == nil {
+        eprintln!("PomeHLE::plist: propertyListWithData nil data");
+        return nil;
+    }
+    let slice = ns_data::to_rust_slice(env, data);
+    eprintln!("PomeHLE::plist: propertyListWithData data_len={} opt={} first={:02x?}", slice.len(), opt, &slice[..slice.len().min(8)]);
+
+    if let Ok(root) = Value::from_reader_xml(Cursor::new(slice)) {
+        if !format.is_null() {
+            env.mem.write(format, NSPropertyListXMLFormat_v1_0);
+        }
+        let property_list = deserialize_plist(env, &root, opt);
+        eprintln!("PomeHLE::plist: parsed XML root_kind={:?} result={:x}", root.as_array().map(|a| format!("array({})", a.len())).or_else(|| root.as_dictionary().map(|d| format!("dict({})", d.len()))), property_list.to_bits());
+        return autorelease(env, property_list);
+    }
+
+    if let Ok(root) = Value::from_reader(Cursor::new(slice)) {
+        if !format.is_null() {
+            env.mem.write(format, NSPropertyListBinaryFormat_v1_0);
+        }
+        let property_list = deserialize_plist(env, &root, opt);
+        eprintln!("PomeHLE::plist: parsed binary root_kind={:?} result={:x}", root.as_array().map(|a| format!("array({})", a.len())).or_else(|| root.as_dictionary().map(|d| format!("dict({})", d.len()))), property_list.to_bits());
+        return autorelease(env, property_list);
+    }
+    eprintln!("PomeHLE::plist: propertyListWithData parse FAILED");
+
+    nil
+}
+
 + (id)propertyListFromData:(id)data // NSData *
           mutabilityOption:(NSPropertyListMutabilityOptions)opt
                     format:(MutPtr<NSPropertyListFormat>)format

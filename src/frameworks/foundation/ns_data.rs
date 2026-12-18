@@ -234,9 +234,11 @@ pub const CLASSES: ClassExports = objc_classes! {
     let path = to_rust_string(env, path);
     log_dbg!("[(NSData*){:?} initWithContentsOfFile:{:?}]", this, path);
     let Ok(bytes) = env.fs.read(GuestPath::new(&path)) else {
+        eprintln!("PomeHLE::data: initWithContentsOfFile FAIL path={path}");
         release(env, this);
         return nil;
     };
+    eprintln!("PomeHLE::data: initWithContentsOfFile ok path={path} len={}", bytes.len());
     let size = bytes.len().try_into().unwrap();
     let alloc = env.mem.alloc(size);
     let slice = env.mem.bytes_at_mut(alloc.cast(), size);

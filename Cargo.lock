@@ -13,6 +13,7 @@ dependencies = [
  "PomeHLE_pvrt_decompress_wrapper",
  "PomeHLE_stb_image_wrapper",
  "PomeHLE_version",
+ "ab_glyph_rasterizer",
  "aes",
  "bzip2",
  "cargo-license",

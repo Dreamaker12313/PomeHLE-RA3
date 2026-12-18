@@ -142,7 +142,14 @@ impl State {
             }
 
             // Assuming all animations here are CABasicAnimation
-            // TODO: Handle other types of animations
+            // TODO: Handle other types of animations. Non-property animations
+            // like CATransition do not expose fromValue/toValue/keyPath.
+            if !env
+                .objc
+                .object_has_method_named(&env.mem, animation, "fromValue")
+            {
+                continue;
+            }
 
             let from_value: id = msg![env; animation fromValue];
             let to_value: id = msg![env; animation toValue];

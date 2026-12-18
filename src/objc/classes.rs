@@ -3054,6 +3054,20 @@ fn set_imp_at(env: &mut crate::Environment, cls: Class, sel: SEL, imp: IMP) {
     class_obj.methods.insert(sel, imp);
 }
 
+/// Add a host method only when neither `cls` nor a superclass already
+/// implements the selector. Used for Core Data's `@dynamic` accessors so
+/// guest-defined methods always take precedence.
+pub(crate) fn add_host_method_if_absent(
+    env: &mut crate::Environment,
+    cls: Class,
+    sel: SEL,
+    imp: IMP,
+) {
+    if env.objc.class_get_imp(cls, sel).is_none() {
+        set_imp_at(env, cls, sel, imp);
+    }
+}
+
 /// `strncpy`-style copy of `bytes` into the guest buffer `dst`, as
 /// `method_getReturnType` / `method_getArgumentType` specify: the remainder
 /// of the buffer is zero-filled and the result is not NUL-terminated if

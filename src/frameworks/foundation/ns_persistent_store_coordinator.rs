@@ -4,16 +4,26 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/.
  */
 //! `NSPersistentStoreCoordinator` and related Core Data classes.
-//! These are stubbed — Core Data persistence is not implemented.
+//!
+//! This implements the subset of Core Data needed by 32-bit apps: model
+//! loading (`momd` keyed archives), fetch templates, in-memory managed
+//! objects with `@dynamic` accessors, grouping fetched results, and a
+//! PomeHLE-owned SQLite snapshot beside the guest store path.
 
 use crate::dyld::{ConstantExports, HostConstant};
+use crate::frameworks::foundation::core_data_model::{Entity, Model, Property, PropertyKind};
+use crate::frameworks::foundation::core_data_store;
 use crate::frameworks::foundation::ns_string;
 use crate::frameworks::foundation::{NSInteger, NSUInteger};
-use crate::mem::MutPtr;
+use crate::fs::GuestPath;
+use crate::mem::{ConstPtr, ConstVoidPtr, MutPtr, Ptr};
 use crate::objc::{
-    autorelease, id, msg, msg_class, nil, objc_classes, release, retain, ClassExports, HostObject,
-    NSZonePtr,
+    add_host_method_if_absent, autorelease, id, msg, msg_class, nil, objc_classes, release, retain,
+    Class, ClassExports, HostObject, NSZonePtr, ObjC, IMP, SEL,
 };
+use plist::{Dictionary, Value};
+use std::collections::{BTreeMap, HashMap, HashSet};
+use std::io::Cursor;
 
 // MARK: - NSPersistentStoreCoordinator
 
@@ -23,8 +33,34 @@ struct NSPersistentStoreCoordinatorHostObject {
     managed_object_model: id,
     /// `NSArray<NSPersistentStore*>*`
     persistent_stores: id,
+    /// Objects inserted or loaded from the snapshot. Retained here so they
+    /// outlive the seeding loop that created them.
+    records: Vec<id>,
+    /// Fast membership index mirroring `records`.
+    record_set: HashSet<id>,
+    /// Per-entity view of `records` so fetches don't scan unrelated entities.
+    records_by_entity: HashMap<String, Vec<id>>,
+    /// Whether the on-disk snapshot has been loaded into `records`.
+    loaded: bool,
 }
 impl HostObject for NSPersistentStoreCoordinatorHostObject {}
+
+fn managed_object_entity_name(env: &crate::Environment, object: id) -> Option<String> {
+    let host = env
+        .objc
+        .get_host_object(object)?
+        .as_any()
+        .downcast_ref::<NSManagedObjectHostObject>()?;
+    if host.entity == nil {
+        return None;
+    }
+    let entity = env
+        .objc
+        .get_host_object(host.entity)?
+        .as_any()
+        .downcast_ref::<NSEntityDescriptionHostObject>()?;
+    Some(entity.native_name.clone())
+}
 
 // MARK: - NSPersistentStore
 
@@ -47,6 +83,11 @@ impl HostObject for NSPersistentStoreHostObject {}
 struct NSManagedObjectModelHostObject {
     /// `NSArray<NSEntityDescription*>*`
     entities: id,
+    /// Parsed compiled model (`mom` / `momd`).
+    model: Option<Model>,
+    /// Fetch request templates registered at runtime with
+    /// `setFetchRequestTemplate:forName:`.
+    runtime_templates: HashMap<String, id>,
 }
 impl HostObject for NSManagedObjectModelHostObject {}
 
@@ -62,6 +103,32 @@ struct NSManagedObjectContextHostObject {
     merge_policy: id,
 }
 impl HostObject for NSManagedObjectContextHostObject {}
+
+// MARK: - NSFetchedResultsController
+
+#[derive(Default)]
+struct NSFetchedResultsControllerHostObject {
+    /// `NSFetchRequest*`
+    fetch_request: id,
+    /// `NSManagedObjectContext*`
+    context: id,
+    /// `NSString*`
+    section_name_key_path: id,
+    /// `NSString*`
+    cache_name: id,
+    results: id,
+    sections: id,
+    /// `id<NSFetchedResultsControllerDelegate>` — weak
+    delegate: id,
+}
+#[derive(Default)]
+struct FetchSection {
+    objects: id,
+    name: id,
+}
+impl HostObject for FetchSection {}
+
+impl HostObject for NSFetchedResultsControllerHostObject {}
 
 /// For failure paths only: on success, Cocoa leaves `*error` alone and
 /// callers may pass an uninitialized pointer.
@@ -79,6 +146,8 @@ struct NSManagedObjectHostObject {
     entity: id,
     /// `NSManagedObjectContext*` — weak
     managed_object_context: id,
+    /// Stored property values, keyed by model property name.
+    values: HashMap<String, id>,
 }
 impl HostObject for NSManagedObjectHostObject {}
 
@@ -92,6 +161,11 @@ struct NSEntityDescriptionHostObject {
     managed_object_class_name: id,
     /// `NSDictionary<NSString*, NSPropertyDescription*>*`
     properties_by_name: id,
+    native_name: String,
+    native_class_name: String,
+    /// All properties including inherited superentity properties.
+    properties: HashMap<String, Property>,
+    accessors_installed: bool,
 }
 impl HostObject for NSEntityDescriptionHostObject {}
 
@@ -103,6 +177,8 @@ struct NSFetchRequestHostObject {
     entity: id,
     /// `NSString*`
     entity_name: id,
+    /// `NSTemplate` substitution variables resolved into property = value.
+    template_filters: Vec<(String, id)>,
     /// `NSPredicate*`
     predicate: id,
     /// `NSArray<NSSortDescriptor*>*`
@@ -125,20 +201,1055 @@ struct NSPropertyDescriptionHostObject {
     transient: bool,
     /// `NSDictionary*`
     user_info: id,
+    /// NSAttributeType (used by NSAttributeDescription)
+    attribute_type: NSInteger,
+    /// Default value (used by NSAttributeDescription)
+    default_value: id,
+    allows_external_binary_data_storage: bool,
 }
 impl HostObject for NSPropertyDescriptionHostObject {}
 
 // MARK: - NSAttributeDescription
 
-#[derive(Default)]
-struct NSAttributeDescriptionHostObject {
-    /// NSAttributeType (integer enum)
-    attribute_type: NSInteger,
-    /// `id` default value
-    default_value: id,
-    allows_external_binary_data_storage: bool,
+// MARK: - Core Data runtime helpers
+
+#[derive(Clone, Default)]
+struct EntitySnapshot {
+    name: String,
+    class_name: String,
+    properties: HashMap<String, Property>,
 }
-impl HostObject for NSAttributeDescriptionHostObject {}
+
+fn is_kind_of(env: &mut crate::Environment, object: id, target_name: &str) -> bool {
+    if object == nil {
+        return false;
+    }
+    let mut class = crate::objc::ObjC::read_isa(object, &env.mem);
+    for _ in 0..32 {
+        if env.objc.try_get_class_name(class) == Some(target_name) {
+            return true;
+        }
+        let next = env.objc.get_superclass(class);
+        if next == nil {
+            return false;
+        }
+        class = next;
+    }
+    false
+}
+
+fn setter_name_for(property: &str) -> String {
+    let mut chars = property.chars();
+    let Some(first) = chars.next() else {
+        return "set:".into();
+    };
+    let upper: String = first.to_uppercase().collect();
+    format!("set{}{}:", upper, chars.as_str())
+}
+
+fn derive_setter_key(selector: &str) -> Option<String> {
+    let middle = selector.strip_prefix("set")?.strip_suffix(':')?;
+    let mut chars = middle.chars();
+    let first = chars.next()?.to_ascii_lowercase();
+    Some(format!("{}{}", first, chars.as_str()))
+}
+
+fn entity_snapshot(env: &crate::Environment, entity: id) -> Option<EntitySnapshot> {
+    if entity == nil {
+        return None;
+    }
+    let host = env.objc.borrow::<NSEntityDescriptionHostObject>(entity);
+    Some(EntitySnapshot {
+        name: host.native_name.clone(),
+        class_name: host.native_class_name.clone(),
+        properties: host.properties.clone(),
+    })
+}
+
+fn managed_object_entity_snapshot(
+    env: &mut crate::Environment,
+    object: id,
+) -> Option<EntitySnapshot> {
+    let entity = env.objc.borrow::<NSManagedObjectHostObject>(object).entity;
+    entity_snapshot(env, entity)
+}
+
+fn plist_to_object(env: &mut crate::Environment, value: Value, attribute_type: u64) -> id {
+    match value {
+        Value::Boolean(value) => msg_class![env; NSNumber numberWithBool:value],
+        Value::Integer(value) => {
+            let value = value.as_signed().unwrap_or(0);
+            if attribute_type == 800 {
+                let flag = value != 0;
+                msg_class![env; NSNumber numberWithBool:flag]
+            } else {
+                msg_class![env; NSNumber numberWithLongLong:value]
+            }
+        }
+        Value::Real(value) => {
+            if attribute_type == 900 {
+                msg_class![env; NSDate dateWithTimeIntervalSinceReferenceDate:value]
+            } else {
+                msg_class![env; NSNumber numberWithDouble:value]
+            }
+        }
+        Value::String(value) => {
+            let string = ns_string::from_rust_string(env, value);
+            autorelease(env, string);
+            string
+        }
+        Value::Data(bytes) => {
+            if bytes.is_empty() {
+                msg_class![env; NSData data]
+            } else {
+                let alloc: crate::mem::MutVoidPtr = env.mem.alloc(bytes.len() as u32);
+                let ptr: crate::mem::MutPtr<u8> = alloc.cast();
+                env.mem
+                    .bytes_at_mut(ptr, bytes.len() as u32)
+                    .copy_from_slice(&bytes);
+                let length: NSUInteger = bytes.len() as NSUInteger;
+                let const_ptr: ConstVoidPtr = ptr.cast_const().cast();
+                let data: id = msg_class![env; NSData dataWithBytes:const_ptr length:length];
+                env.mem.free(alloc);
+                data
+            }
+        }
+        _ => nil,
+    }
+}
+
+fn object_to_plist(env: &mut crate::Environment, object: id, attribute_type: u64) -> Option<Value> {
+    if object == nil {
+        return None;
+    }
+    if is_kind_of(env, object, "NSNumber") {
+        if attribute_type == 800 || attribute_type == 100 {
+            let value: bool = msg![env; object boolValue];
+            return Some(Value::Boolean(value));
+        }
+        let type_ptr: ConstPtr<u8> = msg![env; object objCType];
+        let code = if type_ptr.is_null() {
+            0
+        } else {
+            env.mem.bytes_at(type_ptr, 1)[0]
+        };
+        if matches!(code, b'f' | b'd') {
+            let value: f64 = msg![env; object doubleValue];
+            Some(Value::Real(value))
+        } else {
+            let value: i64 = msg![env; object longLongValue];
+            Some(Value::Integer(value.into()))
+        }
+    } else if is_kind_of(env, object, "NSString") {
+        Some(Value::String(
+            ns_string::to_rust_string(env, object).into_owned(),
+        ))
+    } else if is_kind_of(env, object, "NSData") {
+        let length: NSUInteger = msg![env; object length];
+        if length == 0 {
+            return Some(Value::Data(Vec::new()));
+        }
+        let bytes: ConstVoidPtr = msg![env; object bytes];
+        if bytes.is_null() {
+            return None;
+        }
+        Some(Value::Data(env.mem.bytes_at(bytes.cast(), length).to_vec()))
+    } else if attribute_type == 900 || is_kind_of(env, object, "NSDate") {
+        let interval: f64 = msg![env; object timeIntervalSinceReferenceDate];
+        Some(Value::Real(interval))
+    } else {
+        None
+    }
+}
+
+fn managed_object_default_value(env: &mut crate::Environment, property: &Property) -> id {
+    if let Some(default) = property.default.clone() {
+        let attribute_type = match property.kind {
+            PropertyKind::Attribute { attribute_type } => attribute_type,
+            _ => 0,
+        };
+        return plist_to_object(env, default, attribute_type);
+    }
+    if property.is_to_many() {
+        return msg_class![env; NSMutableSet new];
+    }
+    nil
+}
+
+fn managed_object_raw_value(env: &crate::Environment, object: id, key: &str) -> Option<id> {
+    env.objc
+        .borrow::<NSManagedObjectHostObject>(object)
+        .values
+        .get(key)
+        .copied()
+}
+
+fn managed_object_value(env: &mut crate::Environment, object: id, key: &str) -> id {
+    if let Some((head, tail)) = key.split_once('.') {
+        let target = managed_object_value(env, object, head);
+        if target == nil {
+            return nil;
+        }
+        return managed_object_value(env, target, tail);
+    }
+    if let Some(value) = managed_object_raw_value(env, object, key) {
+        return value;
+    }
+    let Some(entity) = managed_object_entity_snapshot(env, object) else {
+        return nil;
+    };
+    let Some(property) = entity.properties.get(key).cloned() else {
+        return nil;
+    };
+    let value = managed_object_default_value(env, &property);
+    if value != nil {
+        // The property getter retains the default so it belongs to the object.
+        if let Some(default) = property.default {
+            let _ = default;
+            retain(env, value);
+        }
+        env.objc
+            .borrow_mut::<NSManagedObjectHostObject>(object)
+            .values
+            .insert(key.to_owned(), value);
+    }
+    value
+}
+
+fn managed_object_set_value(env: &mut crate::Environment, object: id, key: &str, value: id) {
+    if value != nil {
+        retain(env, value);
+    }
+    let old = {
+        let host = env.objc.borrow_mut::<NSManagedObjectHostObject>(object);
+        if value == nil {
+            host.values.remove(key).unwrap_or(nil)
+        } else {
+            host.values.insert(key.to_owned(), value).unwrap_or(nil)
+        }
+    };
+    if old != nil {
+        release(env, old);
+    }
+}
+
+fn array_objects(env: &mut crate::Environment, array: id) -> Vec<id> {
+    if array == nil {
+        return Vec::new();
+    }
+    let count: NSUInteger = msg![env; array count];
+    let mut objects = Vec::with_capacity(count as usize);
+    for i in 0..count {
+        let object: id = msg![env; array objectAtIndex:i];
+        if object != nil {
+            objects.push(object);
+        }
+    }
+    objects
+}
+
+fn relationship_objects(env: &mut crate::Environment, value: id) -> Vec<id> {
+    if value == nil {
+        return Vec::new();
+    }
+    if is_kind_of(env, value, "NSSet") {
+        let array: id = msg![env; value allObjects];
+        array_objects(env, array)
+    } else if is_kind_of(env, value, "NSArray") {
+        array_objects(env, value)
+    } else {
+        vec![value]
+    }
+}
+
+fn update_inverse_link(
+    env: &mut crate::Environment,
+    target: id,
+    source: id,
+    inverse_name: &str,
+    add: bool,
+) {
+    if target == nil || target == source {
+        return;
+    }
+    let Some(entity) = managed_object_entity_snapshot(env, target) else {
+        return;
+    };
+    let Some(property) = entity.properties.get(inverse_name).cloned() else {
+        return;
+    };
+    let PropertyKind::Relationship {
+        to_many: inverse_to_many,
+        ..
+    } = property.kind
+    else {
+        return;
+    };
+    if inverse_to_many {
+        let raw = managed_object_raw_value(env, target, inverse_name).unwrap_or(nil);
+        let set = if raw == nil || !is_kind_of(env, raw, "NSMutableSet") {
+            let new_set: id = if raw == nil {
+                msg_class![env; NSMutableSet new]
+            } else {
+                msg![env; raw mutableCopy]
+            };
+            managed_object_set_value(env, target, inverse_name, new_set);
+            release(env, new_set);
+            new_set
+        } else {
+            raw
+        };
+        if add {
+            () = msg![env; set addObject:source];
+        } else {
+            () = msg![env; set removeObject:source];
+        }
+    } else {
+        let current = managed_object_raw_value(env, target, inverse_name).unwrap_or(nil);
+        if add {
+            managed_object_set_value(env, target, inverse_name, source);
+        } else if current == source {
+            managed_object_set_value(env, target, inverse_name, nil);
+        }
+    }
+}
+
+fn managed_object_set_key_value(env: &mut crate::Environment, object: id, key: &str, value: id) {
+    let relationship = managed_object_entity_snapshot(env, object).and_then(|entity| {
+        entity.properties.get(key).and_then(|property| {
+            if let PropertyKind::Relationship {
+                to_many, inverse, ..
+            } = &property.kind
+            {
+                Some((*to_many, inverse.clone()))
+            } else {
+                None
+            }
+        })
+    });
+    let Some((to_many, inverse)) = relationship else {
+        managed_object_set_value(env, object, key, value);
+        return;
+    };
+    let old_raw = managed_object_raw_value(env, object, key).unwrap_or(nil);
+    if let Some(inverse) = inverse.as_deref() {
+        for target in relationship_objects(env, old_raw) {
+            update_inverse_link(env, target, object, inverse, false);
+        }
+    }
+    let new_value = if to_many {
+        let new_set: id = msg_class![env; NSMutableSet set];
+        for target in relationship_objects(env, value) {
+            () = msg![env; new_set addObject:target];
+        }
+        new_set
+    } else {
+        value
+    };
+    managed_object_set_value(env, object, key, new_value);
+    if let Some(inverse) = inverse.as_deref() {
+        for target in relationship_objects(env, new_value) {
+            update_inverse_link(env, target, object, inverse, true);
+        }
+    }
+}
+
+fn managed_getter(env: &mut crate::Environment, this: id, cmd: SEL) -> id {
+    let key = cmd.as_str(&env.mem).to_owned();
+    managed_object_value(env, this, &key)
+}
+
+fn managed_setter(env: &mut crate::Environment, this: id, cmd: SEL, value: id) {
+    let selector = cmd.as_str(&env.mem).to_owned();
+    if selector == "setName:" && value != nil {
+        let name = ns_string::to_rust_string(env, value).into_owned();
+        log!("Core Data setName object={:?} name={}", this, name);
+    }
+    let key = managed_object_entity_snapshot(env, this)
+        .and_then(|entity| {
+            entity
+                .properties
+                .values()
+                .find(|property| setter_name_for(&property.name) == selector)
+                .map(|property| property.name.clone())
+        })
+        .or_else(|| derive_setter_key(&selector));
+    let Some(key) = key else {
+        log!(
+            "Core Data: unknown accessor selector {} on {:?}",
+            selector,
+            this
+        );
+        return;
+    };
+    managed_object_set_key_value(env, this, &key, value);
+}
+
+static MANAGED_GETTER: fn(&mut crate::Environment, id, SEL) -> id = managed_getter;
+static MANAGED_SETTER: fn(&mut crate::Environment, id, SEL, id) = managed_setter;
+
+fn install_entity_accessors(env: &mut crate::Environment, entity: id) {
+    let (class_name, properties, already) = {
+        if entity == nil {
+            return;
+        }
+        let host = env.objc.borrow::<NSEntityDescriptionHostObject>(entity);
+        (
+            host.native_class_name.clone(),
+            host.properties.clone(),
+            host.accessors_installed,
+        )
+    };
+    if already {
+        return;
+    }
+    let Some(class) = env.objc.try_get_known_class(&class_name, &mut env.mem) else {
+        return;
+    };
+    for property in properties.values() {
+        let getter = env
+            .objc
+            .register_host_selector(property.name.clone(), &mut env.mem);
+        add_host_method_if_absent(env, class, getter, IMP::Host(&MANAGED_GETTER));
+        let setter_name = setter_name_for(&property.name);
+        let setter = env.objc.register_host_selector(setter_name, &mut env.mem);
+        add_host_method_if_absent(env, class, setter, IMP::Host(&MANAGED_SETTER));
+    }
+    env.objc
+        .borrow_mut::<NSEntityDescriptionHostObject>(entity)
+        .accessors_installed = true;
+}
+
+fn entity_description_for_name(env: &mut crate::Environment, model_object: id, name: &str) -> id {
+    if model_object == nil {
+        return nil;
+    }
+    let entities = env
+        .objc
+        .borrow::<NSManagedObjectModelHostObject>(model_object)
+        .entities;
+    if entities == nil {
+        return nil;
+    }
+    let count: NSUInteger = msg![env; entities count];
+    for i in 0..count {
+        let entity: id = msg![env; entities objectAtIndex:i];
+        if entity == nil {
+            continue;
+        }
+        let matches = env
+            .objc
+            .borrow::<NSEntityDescriptionHostObject>(entity)
+            .native_name
+            == name;
+        if matches {
+            return entity;
+        }
+    }
+    nil
+}
+
+fn model_for_context(env: &mut crate::Environment, context: id) -> id {
+    if context == nil {
+        return nil;
+    }
+    let coordinator = env
+        .objc
+        .borrow::<NSManagedObjectContextHostObject>(context)
+        .persistent_store_coordinator;
+    if coordinator == nil {
+        return nil;
+    }
+    env.objc
+        .borrow::<NSPersistentStoreCoordinatorHostObject>(coordinator)
+        .managed_object_model
+}
+
+fn coordinator_for_context(env: &crate::Environment, context: id) -> id {
+    if context == nil {
+        return nil;
+    }
+    env.objc
+        .borrow::<NSManagedObjectContextHostObject>(context)
+        .persistent_store_coordinator
+}
+
+fn first_store_url(env: &mut crate::Environment, coordinator: id) -> id {
+    if coordinator == nil {
+        return nil;
+    }
+    let stores = env
+        .objc
+        .borrow::<NSPersistentStoreCoordinatorHostObject>(coordinator)
+        .persistent_stores;
+    if stores == nil {
+        return nil;
+    }
+    let count: NSUInteger = msg![env; stores count];
+    if count == 0 {
+        return nil;
+    }
+    let store: id = msg![env; stores objectAtIndex:0u32];
+    if store == nil {
+        return nil;
+    }
+    msg![env; store URL]
+}
+
+fn read_plist_file(env: &mut crate::Environment, path: &str) -> Option<Value> {
+    let bytes = env.fs.read(GuestPath::new(path)).ok()?;
+    Value::from_reader(Cursor::new(bytes)).ok()
+}
+
+fn load_model_from_bundle(env: &mut crate::Environment, bundle: id) -> Option<Model> {
+    if bundle == nil {
+        return None;
+    }
+    let path: id = msg![env; bundle bundlePath];
+    if path == nil {
+        return None;
+    }
+    let root = ns_string::to_rust_string(env, path).into_owned();
+    let entries: Vec<String> = env
+        .fs
+        .enumerate_recursive(GuestPath::new(&root))
+        .ok()?
+        .into_iter()
+        .map(|entry| entry.as_str().to_owned())
+        .collect();
+    let mut model = Model::default();
+    let mut found = false;
+    let mut seen_momd = Vec::<String>::new();
+    for relative in &entries {
+        let Some((directory, filename)) = relative.rsplit_once('/') else {
+            continue;
+        };
+        if filename != "VersionInfo.plist" || !directory.ends_with(".momd") {
+            continue;
+        }
+        if seen_momd.iter().any(|seen| seen == directory) {
+            continue;
+        }
+        seen_momd.push(directory.to_owned());
+        let directory_path = format!("{root}/{directory}");
+        let version_file = format!("{directory_path}/VersionInfo.plist");
+        let version_name = read_plist_file(env, &version_file).and_then(|value| {
+            value
+                .as_dictionary()?
+                .get("NSManagedObjectModel_CurrentVersionName")?
+                .as_string()
+                .map(str::to_owned)
+        });
+        let mut loaded = None;
+        if let Some(version_name) = version_name {
+            let candidate = format!("{directory_path}/{version_name}.mom");
+            if let Ok(bytes) = env.fs.read(GuestPath::new(&candidate)) {
+                loaded = Model::parse(&bytes);
+            }
+        }
+        if loaded.is_none() {
+            let mut candidates: Vec<&String> = entries
+                .iter()
+                .filter(|entry| {
+                    entry
+                        .rsplit_once('/')
+                        .map(|(dir, file)| dir == directory && file.ends_with(".mom"))
+                        .unwrap_or(false)
+                })
+                .collect();
+            candidates.sort();
+            for candidate in candidates {
+                let path = format!("{root}/{candidate}");
+                if let Ok(bytes) = env.fs.read(GuestPath::new(&path)) {
+                    if let Some(parsed) = Model::parse(&bytes) {
+                        loaded = Some(parsed);
+                        break;
+                    }
+                }
+            }
+        }
+        if let Some(parsed) = loaded {
+            model.merge(parsed);
+            found = true;
+        }
+    }
+    // Models stored directly in the bundle (not in a .momd directory).
+    for relative in &entries {
+        if relative.contains(".momd/") || !relative.ends_with(".mom") {
+            continue;
+        }
+        let path = format!("{root}/{relative}");
+        if let Ok(bytes) = env.fs.read(GuestPath::new(&path)) {
+            if let Some(parsed) = Model::parse(&bytes) {
+                model.merge(parsed);
+                found = true;
+            }
+        }
+    }
+    if found {
+        Some(model)
+    } else {
+        None
+    }
+}
+
+fn create_entity_description(env: &mut crate::Environment, model: &Model, name: &str) -> id {
+    let Some(entity) = model.entities.get(name) else {
+        return nil;
+    };
+    let properties = model.all_properties(name);
+    let name_object = ns_string::from_rust_string(env, name.to_owned());
+    let class_object = ns_string::from_rust_string(env, entity.class.clone());
+    let description: id = msg_class![env; NSEntityDescription alloc];
+    let props_dictionary: id;
+    {
+        let host = env
+            .objc
+            .borrow_mut::<NSEntityDescriptionHostObject>(description);
+        host.name = name_object;
+        host.managed_object_class_name = class_object;
+        host.native_name = name.to_owned();
+        host.native_class_name = entity.class.clone();
+        host.properties = properties.clone();
+        props_dictionary = host.properties_by_name;
+    }
+    for (property_name, property) in &properties {
+        let key = ns_string::from_rust_string(env, property_name.clone());
+        let (description_object, is_attribute) = match property.kind {
+            PropertyKind::Relationship { to_many, .. } => {
+                let object: id = msg_class![env; NSRelationshipDescription alloc];
+                () = msg![env; object setName:key];
+                let max_count: NSUInteger = if to_many { 0 } else { 1 };
+                () = msg![env; object setMaxCount:max_count];
+                (object, false)
+            }
+            PropertyKind::Attribute { attribute_type } => {
+                let object: id = msg_class![env; NSAttributeDescription alloc];
+                () = msg![env; object setName:key];
+                let attr_type: NSInteger = attribute_type as NSInteger;
+                () = msg![env; object setAttributeType:attr_type];
+                if let Some(default) = property.default.clone() {
+                    let value = plist_to_object(env, default, attribute_type);
+                    if value != nil {
+                        () = msg![env; object setDefaultValue:value];
+                    }
+                }
+                (object, true)
+            }
+            PropertyKind::Other => {
+                let object: id = msg_class![env; NSPropertyDescription alloc];
+                () = msg![env; object setName:key];
+                (object, true)
+            }
+        };
+        let _ = is_attribute;
+        () = msg![env; props_dictionary setObject:description_object forKey:key];
+        release(env, description_object);
+        release(env, key);
+    }
+    description
+}
+
+fn set_model(env: &mut crate::Environment, model_object: id, model: Model) {
+    let old_entities = env
+        .objc
+        .borrow::<NSManagedObjectModelHostObject>(model_object)
+        .entities;
+    if old_entities != nil {
+        release(env, old_entities);
+    }
+    let entities: id = msg_class![env; NSMutableArray array];
+    let mut names: Vec<&String> = model.entities.keys().collect();
+    names.sort();
+    for name in names {
+        let description = create_entity_description(env, &model, name);
+        if description != nil {
+            () = msg![env; entities addObject:description];
+            release(env, description);
+        }
+    }
+    retain(env, entities);
+    let host = env
+        .objc
+        .borrow_mut::<NSManagedObjectModelHostObject>(model_object);
+    host.entities = entities;
+    host.model = Some(model);
+}
+
+fn new_managed_object(env: &mut crate::Environment, entity: id, context: id) -> id {
+    install_entity_accessors(env, entity);
+    let class_name = env
+        .objc
+        .borrow::<NSEntityDescriptionHostObject>(entity)
+        .native_class_name
+        .clone();
+    let class = env
+        .objc
+        .try_get_known_class(&class_name, &mut env.mem)
+        .unwrap_or_else(|| env.objc.get_known_class("NSManagedObject", &mut env.mem));
+    let object: id = msg![env; class alloc];
+    msg![env; object initWithEntity:entity insertIntoManagedObjectContext:context]
+}
+
+fn ensure_store_loaded(env: &mut crate::Environment, context: id) -> id {
+    let coordinator = coordinator_for_context(env, context);
+    if coordinator == nil {
+        return nil;
+    }
+    let already_loaded = env
+        .objc
+        .borrow::<NSPersistentStoreCoordinatorHostObject>(coordinator)
+        .loaded;
+    if already_loaded {
+        return coordinator;
+    }
+    env.objc
+        .borrow_mut::<NSPersistentStoreCoordinatorHostObject>(coordinator)
+        .loaded = true;
+    let url = first_store_url(env, coordinator);
+    if url == nil {
+        log!("Core Data snapshot: store URL is nil");
+        return coordinator;
+    }
+    let records = match core_data_store::load(env, url) {
+        Ok(records) => records,
+        Err(error) => {
+            log!("Core Data: failed to load snapshot: {}", error);
+            Vec::new()
+        }
+    };
+    log!(
+        "Core Data snapshot: loaded {} records (url={:?})",
+        records.len(),
+        url
+    );
+    if records.is_empty() {
+        return coordinator;
+    }
+    let model_object = env
+        .objc
+        .borrow::<NSPersistentStoreCoordinatorHostObject>(coordinator)
+        .managed_object_model;
+    let mut loaded_objects = Vec::with_capacity(records.len());
+    let mut pending_relationships = Vec::new();
+    for record in records {
+        let entity = entity_description_for_name(env, model_object, &record.entity);
+        if entity == nil {
+            log!(
+                "Core Data: snapshot entity {} has no description",
+                record.entity
+            );
+            continue;
+        }
+        let properties = env
+            .objc
+            .borrow::<NSEntityDescriptionHostObject>(entity)
+            .properties
+            .clone();
+        let object = new_managed_object(env, entity, nil);
+        if object == nil {
+            continue;
+        }
+        env.objc
+            .borrow_mut::<NSManagedObjectHostObject>(object)
+            .managed_object_context = context;
+        for (key, value) in record.fields {
+            let attribute_type = properties
+                .get(&key)
+                .and_then(|property| match property.kind {
+                    PropertyKind::Attribute { attribute_type } => Some(attribute_type),
+                    _ => None,
+                })
+                .unwrap_or(0);
+            let guest_value = plist_to_object(env, value, attribute_type);
+            if guest_value != nil {
+                retain(env, guest_value);
+                env.objc
+                    .borrow_mut::<NSManagedObjectHostObject>(object)
+                    .values
+                    .insert(key, guest_value);
+            }
+        }
+        loaded_objects.push(object);
+        pending_relationships.push((object, properties, record.relationships));
+    }
+    for (object, properties, relationships) in pending_relationships {
+        for (key, value) in relationships {
+            let Some(property) = properties.get(&key).cloned() else {
+                continue;
+            };
+            let PropertyKind::Relationship { to_many, .. } = property.kind else {
+                continue;
+            };
+            if to_many {
+                let set: id = msg_class![env; NSMutableSet new];
+                if let Some(indices) = value.as_array() {
+                    for index in indices {
+                        let target = index
+                            .as_unsigned_integer()
+                            .and_then(|index| loaded_objects.get(index as usize).copied())
+                            .unwrap_or(nil);
+                        if target != nil {
+                            () = msg![env; set addObject:target];
+                        }
+                    }
+                }
+                managed_object_set_value(env, object, &key, set);
+                release(env, set);
+            } else if let Some(index) = value.as_unsigned_integer() {
+                if let Some(target) = loaded_objects.get(index as usize).copied() {
+                    if target != nil {
+                        managed_object_set_value(env, object, &key, target);
+                    }
+                }
+            }
+        }
+    }
+    let loaded_with_models: Vec<(id, String)> = loaded_objects
+        .into_iter()
+        .map(|object| {
+            let entity = env.objc.borrow::<NSManagedObjectHostObject>(object).entity;
+            let name = if entity != nil {
+                env.objc
+                    .borrow::<NSEntityDescriptionHostObject>(entity)
+                    .native_name
+                    .clone()
+            } else {
+                String::new()
+            };
+            (object, name)
+        })
+        .collect();
+    {
+        let host = env
+            .objc
+            .borrow_mut::<NSPersistentStoreCoordinatorHostObject>(coordinator);
+        for (object, name) in loaded_with_models {
+            host.records.push(object);
+            host.record_set.insert(object);
+            host.records_by_entity.entry(name).or_default().push(object);
+        }
+    }
+    coordinator
+}
+
+fn serialize_managed_object(
+    env: &mut crate::Environment,
+    object: id,
+) -> Option<(String, Dictionary, HashMap<String, Property>)> {
+    let entity = managed_object_entity_snapshot(env, object)?;
+    let mut fields = Dictionary::new();
+    for (name, property) in &entity.properties {
+        let PropertyKind::Attribute { attribute_type } = property.kind else {
+            continue;
+        };
+        let Some(value) = managed_object_raw_value(env, object, name) else {
+            continue;
+        };
+        if value == nil {
+            continue;
+        }
+        if let Some(plist_value) = object_to_plist(env, value, attribute_type) {
+            fields.insert(name.clone(), plist_value);
+        }
+    }
+    Some((entity.name, fields, entity.properties))
+}
+
+fn context_fetch_objects(env: &mut crate::Environment, context: id, request: id) -> id {
+    let coordinator = ensure_store_loaded(env, context);
+    if coordinator == nil || request == nil {
+        return msg_class![env; NSArray array];
+    }
+    let (entity_name_source, filters, limit, offset) = {
+        let host = env.objc.borrow::<NSFetchRequestHostObject>(request);
+        let entity_name_source = if host.entity_name != nil {
+            Some((true, host.entity_name))
+        } else if host.entity != nil {
+            Some((false, host.entity))
+        } else {
+            None
+        };
+        (
+            entity_name_source,
+            host.template_filters.clone(),
+            host.fetch_limit as usize,
+            host.fetch_offset as usize,
+        )
+    };
+    let entity_name = match entity_name_source {
+        Some((true, entity_name_id)) => {
+            Some(ns_string::to_rust_string(env, entity_name_id).into_owned())
+        }
+        Some((false, entity)) => Some(
+            env.objc
+                .borrow::<NSEntityDescriptionHostObject>(entity)
+                .native_name
+                .clone(),
+        ),
+        None => None,
+    };
+    if entity_name.is_none() {
+        log!("Core Data fetch without entity: refusing to return all records");
+        return msg_class![env; NSArray array];
+    }
+    let entity_family: Option<Vec<String>> = entity_name.as_ref().map(|name| {
+        let model_object = env
+            .objc
+            .borrow::<NSPersistentStoreCoordinatorHostObject>(coordinator)
+            .managed_object_model;
+        if model_object == nil {
+            return vec![name.clone()];
+        }
+        env.objc
+            .borrow::<NSManagedObjectModelHostObject>(model_object)
+            .model
+            .as_ref()
+            .map(|model| model.entity_family(name))
+            .unwrap_or_else(|| vec![name.clone()])
+    });
+    let records = {
+        let host = env
+            .objc
+            .borrow::<NSPersistentStoreCoordinatorHostObject>(coordinator);
+        if let Some(entity_family) = &entity_family {
+            let mut candidates = Vec::new();
+            for name in entity_family {
+                if let Some(objects) = host.records_by_entity.get(name) {
+                    candidates.extend(objects.iter().copied());
+                }
+            }
+            candidates
+        } else {
+            host.records.clone()
+        }
+    };
+    let mut matched_objects = Vec::new();
+    for object in records {
+        if object == nil {
+            continue;
+        }
+        let mut matches = true;
+        for (property, expected) in &filters {
+            let actual = managed_object_value(env, object, property);
+            let equal = if actual == nil || *expected == nil {
+                actual == *expected
+            } else if let Some(equal) = ns_string::host_string_equals(env, actual, *expected) {
+                equal
+            } else {
+                let expected_value = *expected;
+                let equal: bool = msg![env; actual isEqual:expected_value];
+                equal
+            };
+            if !equal {
+                matches = false;
+                break;
+            }
+        }
+        if matches {
+            matched_objects.push(object);
+        }
+    }
+    let matched_count = matched_objects.len();
+    if matches!(
+        entity_name.as_deref(),
+        Some("BSManagedShip" | "BSManagedUnit")
+    ) && (matched_count < 50 || matched_count > 500)
+    {
+        log!(
+            "Core Data fetch entity={:?} matched={} filters={}",
+            entity_name,
+            matched_count,
+            filters.len()
+        );
+    }
+    if matched_objects.len() > 500 {
+        log!(
+            "Core Data fetch large: entity={:?} matched={} filters={}",
+            entity_name,
+            matched_objects.len(),
+            filters.len()
+        );
+    }
+    let mut objects: Vec<id> = matched_objects.into_iter().skip(offset).collect();
+    if limit > 0 && objects.len() > limit {
+        objects.truncate(limit);
+    }
+    let result: id = msg_class![env; NSMutableArray array];
+    for object in objects {
+        () = msg![env; result addObject:object];
+    }
+    result
+}
+
+fn save_context(env: &mut crate::Environment, context: id) -> Result<(), String> {
+    let coordinator = ensure_store_loaded(env, context);
+    if coordinator == nil {
+        return Ok(());
+    }
+    let url = first_store_url(env, coordinator);
+    if url == nil {
+        return Ok(());
+    }
+    let objects = env
+        .objc
+        .borrow::<NSPersistentStoreCoordinatorHostObject>(coordinator)
+        .records
+        .clone();
+    log!(
+        "Core Data save: context={:?} coordinator={:?} {} records",
+        context,
+        coordinator,
+        objects.len()
+    );
+    let mut serialized = Vec::with_capacity(objects.len());
+    for object in objects {
+        if let Some((entity, fields, properties)) = serialize_managed_object(env, object) {
+            serialized.push((object, entity, fields, properties));
+        }
+    }
+    let index_of: HashMap<id, usize> = serialized
+        .iter()
+        .enumerate()
+        .map(|(index, (object, ..))| (*object, index))
+        .collect();
+    let mut records = Vec::with_capacity(serialized.len());
+    for (object, entity, fields, properties) in serialized {
+        let mut relationships = Dictionary::new();
+        for (name, property) in &properties {
+            let PropertyKind::Relationship { to_many, .. } = property.kind else {
+                continue;
+            };
+            let Some(value) = managed_object_raw_value(env, object, name) else {
+                continue;
+            };
+            if value == nil {
+                continue;
+            }
+            if to_many {
+                let indices: Vec<Value> = relationship_objects(env, value)
+                    .into_iter()
+                    .filter_map(|target| {
+                        index_of
+                            .get(&target)
+                            .map(|index| Value::Integer((*index as u64).into()))
+                    })
+                    .collect();
+                if !indices.is_empty() {
+                    relationships.insert(name.clone(), Value::Array(indices));
+                }
+            } else if let Some(index) = index_of.get(&value) {
+                relationships.insert(name.clone(), Value::Integer((*index as u64).into()));
+            }
+        }
+        records.push(core_data_store::Record {
+            entity,
+            fields,
+            relationships,
+        });
+    }
+    core_data_store::save(env, url, &records)
+}
 
 // Apple Core Data — exported `NSString * const` identifiers used as
 // store-type tags, error-domain names, store-option keys, notification
@@ -355,6 +1466,10 @@ pub const CLASSES: ClassExports = objc_classes! {
     let host_object = Box::new(NSPersistentStoreCoordinatorHostObject {
         managed_object_model: nil,
         persistent_stores: stores,
+        records: Vec::new(),
+        record_set: HashSet::new(),
+        records_by_entity: HashMap::new(),
+        loaded: false,
     });
     env.objc.alloc_object(this, host_object, &mut env.mem)
 }
@@ -384,8 +1499,19 @@ pub const CLASSES: ClassExports = objc_classes! {
 }
 
 - (())dealloc {
-    let host = env.objc.borrow::<NSPersistentStoreCoordinatorHostObject>(this);
-    let (model, stores) = (host.managed_object_model, host.persistent_stores);
+    let (model, stores, records) = {
+        let host = env.objc.borrow::<NSPersistentStoreCoordinatorHostObject>(this);
+        (
+            host.managed_object_model,
+            host.persistent_stores,
+            host.records.clone(),
+        )
+    };
+    for record in records {
+        if record != nil {
+            release(env, record);
+        }
+    }
     release(env, model);
     release(env, stores);
     env.objc.dealloc_object(this, &mut env.mem)
@@ -431,32 +1557,64 @@ pub const CLASSES: ClassExports = objc_classes! {
     } else {
         "<nil>".to_string()
     };
-    log!(
-        "NSPersistentStoreCoordinator addPersistentStoreWithType:{} URL:{:?} — stubbed",
-        type_str, url
-    );
+    log!("NSPersistentStoreCoordinator addPersistentStoreWithType:{}", type_str);
 
-    // Allocate a stub store object.
     let store: id = msg_class![env; NSPersistentStore alloc];
     let store: id = msg![env; store initWithPersistentStoreCoordinator:this
                                                      configurationName:nil
                                                                    URL:url
                                                                options:options];
+    if store != nil && store_type != nil {
+        retain(env, store_type);
+        let old = std::mem::replace(
+            &mut env.objc.borrow_mut::<NSPersistentStoreHostObject>(store).type_,
+            store_type,
+        );
+        if old != nil {
+            release(env, old);
+        }
+    }
 
-    let stores = env.objc.borrow::<NSPersistentStoreCoordinatorHostObject>(this).persistent_stores;
+    let stores = env
+        .objc
+        .borrow::<NSPersistentStoreCoordinatorHostObject>(this)
+        .persistent_stores;
     () = msg![env; stores addObject:store];
+    env.objc
+        .borrow_mut::<NSPersistentStoreCoordinatorHostObject>(this)
+        .loaded = false;
     release(env, store);
 
-    // Return the store (retained by the array).
-    let stores = env.objc.borrow::<NSPersistentStoreCoordinatorHostObject>(this).persistent_stores;
-    let count: u32 = msg![env; stores count];
+    let count: NSUInteger = msg![env; stores count];
+    if count == 0 {
+        return nil;
+    }
     msg![env; stores objectAtIndex:(count - 1)]
 }
 
 - (bool)removePersistentStore:(id)store  // NSPersistentStore*
                         error:(MutPtr<id>)_error {
-    let stores = env.objc.borrow::<NSPersistentStoreCoordinatorHostObject>(this).persistent_stores;
+    let stores = env
+        .objc
+        .borrow::<NSPersistentStoreCoordinatorHostObject>(this)
+        .persistent_stores;
+    let records = {
+        let host = env
+            .objc
+            .borrow_mut::<NSPersistentStoreCoordinatorHostObject>(this);
+        host.record_set.clear();
+        host.records_by_entity.clear();
+        std::mem::take(&mut host.records)
+    };
     () = msg![env; stores removeObject:store];
+    for record in records {
+        if record != nil {
+            release(env, record);
+        }
+    }
+    env.objc
+        .borrow_mut::<NSPersistentStoreCoordinatorHostObject>(this)
+        .loaded = false;
     true
 }
 
@@ -599,28 +1757,107 @@ pub const CLASSES: ClassExports = objc_classes! {
     let entities = msg_class![env; NSMutableArray new];
     let host_object = Box::new(NSManagedObjectModelHostObject {
         entities,
+        model: None,
+        runtime_templates: HashMap::new(),
     });
     env.objc.alloc_object(this, host_object, &mut env.mem)
 }
 
-+ (id)mergedModelFromBundles:(id)_bundles { // NSArray<NSBundle*>*
-    log!("NSManagedObjectModel mergedModelFromBundles: stubbed -> empty model");
-    let model: id = msg_class![env; NSManagedObjectModel new];
-    autorelease(env, model)
++ (id)mergedModelFromBundles:(id)bundles { // NSArray<NSBundle*>*
+    let mut model = Model::default();
+    let mut found = false;
+    if bundles == nil {
+        let bundle: id = msg_class![env; NSBundle mainBundle];
+        if let Some(parsed) = load_model_from_bundle(env, bundle) {
+            model.merge(parsed);
+            found = true;
+        }
+    } else {
+        let initial_count: NSUInteger = msg![env; bundles count];
+        let bundles = if initial_count == 0 {
+            let main_bundle: id = msg_class![env; NSBundle mainBundle];
+            msg_class![env; NSArray arrayWithObject:main_bundle]
+        } else {
+            bundles
+        };
+        let count: NSUInteger = msg![env; bundles count];
+        for i in 0..count {
+            let bundle: id = msg![env; bundles objectAtIndex:i];
+            if let Some(parsed) = load_model_from_bundle(env, bundle) {
+                model.merge(parsed);
+                found = true;
+            }
+        }
+    }
+    let model_object: id = msg_class![env; NSManagedObjectModel alloc];
+    if found {
+        set_model(env, model_object, model);
+        log!(
+            "NSManagedObjectModel loaded {} entities, {} fetch templates",
+            env.objc
+                .borrow::<NSManagedObjectModelHostObject>(model_object)
+                .model
+                .as_ref()
+                .map(|m| m.entities.len())
+                .unwrap_or(0),
+            env.objc
+                .borrow::<NSManagedObjectModelHostObject>(model_object)
+                .model
+                .as_ref()
+                .map(|m| m.templates.len())
+                .unwrap_or(0)
+        );
+    } else {
+        log!("NSManagedObjectModel mergedModelFromBundles: no .mom/.momd found");
+    }
+    autorelease(env, model_object);
+    model_object
 }
 
-+ (id)modelByMergingModels:(id)_models { // NSArray<NSManagedObjectModel*>*
-    log!("NSManagedObjectModel modelByMergingModels: stubbed -> empty model");
-    let model: id = msg_class![env; NSManagedObjectModel new];
-    autorelease(env, model)
++ (id)modelByMergingModels:(id)models { // NSArray<NSManagedObjectModel*>*
+    let mut model = Model::default();
+    if models != nil {
+        let count: NSUInteger = msg![env; models count];
+        for i in 0..count {
+            let source: id = msg![env; models objectAtIndex:i];
+            if source != nil {
+                if let Some(parsed) = env
+                    .objc
+                    .borrow::<NSManagedObjectModelHostObject>(source)
+                    .model
+                    .clone()
+                {
+                    model.merge(parsed);
+                }
+            }
+        }
+    }
+    let model_object: id = msg_class![env; NSManagedObjectModel alloc];
+    set_model(env, model_object, model);
+    autorelease(env, model_object);
+    model_object
 }
 
 - (id)init {
     this
 }
 
-- (id)initWithContentsOfURL:(id)_url { // NSURL*
-    log!("NSManagedObjectModel initWithContentsOfURL: stubbed -> empty model");
+- (id)initWithContentsOfURL:(id)url { // NSURL*
+    if url == nil {
+        return this;
+    }
+    let is_file: bool = msg![env; url isFileURL];
+    if is_file {
+        let path: id = msg![env; url path];
+        if path != nil {
+            let path = ns_string::to_rust_string(env, path).into_owned();
+            if let Ok(bytes) = env.fs.read(GuestPath::new(&path)) {
+                if let Some(model) = Model::parse(&bytes) {
+                    set_model(env, this, model);
+                }
+            }
+        }
+    }
     this
 }
 
@@ -642,7 +1879,27 @@ pub const CLASSES: ClassExports = objc_classes! {
 }
 
 - (id)entitiesByName {
-    msg_class![env; NSDictionary new]
+    let entities = env.objc.borrow::<NSManagedObjectModelHostObject>(this).entities;
+    let dictionary: id = msg_class![env; NSMutableDictionary dictionary];
+    if entities != nil {
+        let count: NSUInteger = msg![env; entities count];
+        for i in 0..count {
+            let entity: id = msg![env; entities objectAtIndex:i];
+            if entity == nil {
+                continue;
+            }
+            let (name, native_name) = {
+                let host = env.objc.borrow::<NSEntityDescriptionHostObject>(entity);
+                (host.name, host.native_name.clone())
+            };
+            let _ = native_name;
+            if name != nil {
+                () = msg![env; dictionary setObject:entity forKey:name];
+            }
+        }
+    }
+    autorelease(env, dictionary);
+    dictionary
 }
 
 - (id)configurations {
@@ -656,6 +1913,190 @@ pub const CLASSES: ClassExports = objc_classes! {
 - (bool)isConfiguration:(id)_configuration
     compatibleWithStoreMetadata:(id)_metadata {
     true
+}
+
+- (id)fetchRequestFromTemplateWithName:(id)name substitutionVariables:(id)variables {
+    let runtime_name = if name != nil { Some(ns_string::to_rust_string(env, name).into_owned()) } else { None };
+    let runtime_template: id = if let Some(name) = &runtime_name {
+        env.objc
+            .borrow::<NSManagedObjectModelHostObject>(this)
+            .runtime_templates
+            .get(name)
+            .copied()
+            .unwrap_or(nil)
+    } else {
+        nil
+    };
+    if runtime_template != nil {
+        let req: id = msg_class![env; NSFetchRequest new];
+        autorelease(env, req);
+        let (entity, entity_name, predicate, sort, limit, offset, batch, as_faults, subentities) = {
+            let host = env.objc.borrow::<NSFetchRequestHostObject>(runtime_template);
+            (host.entity, host.entity_name, host.predicate, host.sort_descriptors, host.fetch_limit, host.fetch_offset, host.fetch_batch_size, host.returns_objects_as_faults, host.includes_subentities)
+        };
+        let predicate = if predicate != nil && variables != nil {
+            let substituted: id = msg![env; predicate predicateWithSubstitutionVariables:variables];
+            substituted
+        } else {
+            predicate
+        };
+        retain(env, entity);
+        retain(env, entity_name);
+        retain(env, predicate);
+        retain(env, sort);
+        {
+            let mut host = env.objc.borrow_mut::<NSFetchRequestHostObject>(req);
+            host.entity = entity;
+            host.entity_name = entity_name;
+            host.predicate = predicate;
+            host.sort_descriptors = sort;
+            host.fetch_limit = limit;
+            host.fetch_offset = offset;
+            host.fetch_batch_size = batch;
+            host.returns_objects_as_faults = as_faults;
+            host.includes_subentities = subentities;
+        }
+        return req;
+    }
+    let template = if let Some(name) = &runtime_name {
+        env.objc
+            .borrow::<NSManagedObjectModelHostObject>(this)
+            .model
+            .as_ref()
+            .and_then(|model| model.templates.get(name).cloned())
+    } else {
+        None
+    };
+    if name != nil {
+        let _name = ns_string::to_rust_string(env, name);
+        log!("Core Data fetchRequestFromTemplateWithName: {:?} found={}", _name, template.is_some());
+    }
+    let Some(template) = template else {
+        let req: id = msg_class![env; NSFetchRequest new];
+        autorelease(env, req);
+        return req;
+    };
+    let entity_name_obj = ns_string::from_rust_string(env, template.entity.clone());
+    let req: id = msg_class![env; NSFetchRequest fetchRequestWithEntityName:entity_name_obj];
+    release(env, entity_name_obj);
+    let entity = entity_description_for_name(env, this, &template.entity);
+    if entity != nil {
+        () = msg![env; req setEntity:entity];
+    }
+    let properties = env
+        .objc
+        .borrow::<NSEntityDescriptionHostObject>(entity)
+        .properties
+        .clone();
+    let mut filters = Vec::new();
+    for (property, value) in template.constants {
+        let attribute_type = properties
+            .get(&property)
+            .and_then(|property| match property.kind {
+                PropertyKind::Attribute { attribute_type } => Some(attribute_type),
+                _ => None,
+            })
+            .unwrap_or(0);
+        let object = match value {
+            Some(value) => plist_to_object(env, value, attribute_type),
+            None => nil,
+        };
+        if object != nil {
+            retain(env, object);
+        }
+        filters.push((property, object));
+    }
+    for (property, variable) in template.filters {
+        let variable_name = ns_string::from_rust_string(env, variable);
+        let value: id = if variables != nil {
+            msg![env; variables objectForKey:variable_name]
+        } else {
+            nil
+        };
+        release(env, variable_name);
+        if value != nil {
+            retain(env, value);
+        }
+        filters.push((property, value));
+    }
+    if matches!(
+        runtime_name.as_deref(),
+        Some("FreeUnits" | "UnitsWithType" | "ShipsWithType" | "AllShips" | "ForeignShips")
+    ) {
+        let mut details = Vec::new();
+        for (property, value) in &filters {
+            if *value == nil {
+                details.push(format!("{}=nil", property));
+            } else if is_kind_of(env, *value, "NSString") {
+                details.push(format!(
+                    "{}={:?}",
+                    property,
+                    ns_string::to_rust_string(env, *value).into_owned()
+                ));
+            } else {
+                let value_object = *value;
+                let desc: id = msg![env; value_object description];
+                details.push(format!(
+                    "{}={:?}",
+                    property,
+                    if desc == nil { String::from("<nil>") } else { ns_string::to_rust_string(env, desc).into_owned() }
+                ));
+            }
+        }
+        log!("Core Data template {:?} filters=[{}]", runtime_name, details.join(", "));
+    }
+    let old_filters = {
+        let host = env.objc.borrow_mut::<NSFetchRequestHostObject>(req);
+        std::mem::replace(&mut host.template_filters, filters)
+    };
+    for (_, value) in old_filters {
+        if value != nil {
+            release(env, value);
+        }
+    }
+    req
+}
+
+- (id)fetchRequestTemplateForName:(id)name {
+    if name == nil {
+        return nil;
+    }
+    let name = ns_string::to_rust_string(env, name).into_owned();
+    env.objc
+        .borrow::<NSManagedObjectModelHostObject>(this)
+        .runtime_templates
+        .get(&name)
+        .copied()
+        .unwrap_or(nil)
+}
+
+- (())setFetchRequestTemplate:(id)template forName:(id)name {
+    if name == nil {
+        return;
+    }
+    let name = ns_string::to_rust_string(env, name).into_owned();
+    if template != nil {
+        retain(env, template);
+    }
+    let old = env
+        .objc
+        .borrow_mut::<NSManagedObjectModelHostObject>(this)
+        .runtime_templates
+        .insert(name.clone(), template)
+        .unwrap_or(nil);
+    if old != nil {
+        release(env, old);
+    }
+    if template != nil {
+        let predicate: id = msg![env; template predicate];
+        if predicate != nil {
+            let fmt: id = msg![env; predicate predicateFormat];
+            log!("Core Data runtime template {} predicate={:?} entityName={:?}", name, ns_string::to_rust_string(env, fmt).into_owned(), {
+                let en: id = msg![env; template entityName];
+                if en == nil { String::new() } else { ns_string::to_rust_string(env, en).into_owned() }
+            });
+        }
+    }
 }
 
 @end
@@ -736,20 +2177,48 @@ pub const CLASSES: ClassExports = objc_classes! {
 }
 
 - (bool)hasChanges {
-    false
-}
-
-- (bool)save:(MutPtr<id>)_error {
-    log!("NSManagedObjectContext save: stubbed -> true");
     true
 }
 
+- (bool)save:(MutPtr<id>)_error {
+    match save_context(env, this) {
+        Ok(()) => true,
+        Err(error) => {
+            log!("NSManagedObjectContext save: failed: {}", error);
+            if !_error.is_null() {
+                env.mem.write(_error, nil);
+            }
+            false
+        }
+    }
+}
+
 - (())reset {
-    log!("NSManagedObjectContext reset: stubbed");
+    let coordinator = coordinator_for_context(env, this);
+    if coordinator != nil {
+        let count = env.objc.borrow::<NSPersistentStoreCoordinatorHostObject>(coordinator).records.len();
+        log!("Core Data reset: dropping {} in-memory records", count);
+        let records = {
+            let host = env
+                .objc
+                .borrow_mut::<NSPersistentStoreCoordinatorHostObject>(coordinator);
+            host.record_set.clear();
+            host.records_by_entity.clear();
+            std::mem::take(&mut host.records)
+        };
+        for record in records {
+            if record != nil {
+                release(env, record);
+            }
+        }
+        env.objc
+            .borrow_mut::<NSPersistentStoreCoordinatorHostObject>(coordinator)
+            .loaded = false;
+    }
 }
 
 - (())rollback {
-    log!("NSManagedObjectContext rollback: stubbed");
+    () = msg![env; this reset];
 }
 
 - (())undo {
@@ -760,16 +2229,18 @@ pub const CLASSES: ClassExports = objc_classes! {
     log!("NSManagedObjectContext redo: stubbed");
 }
 
-- (id)executeFetchRequest:(id)_request // NSFetchRequest*
+- (id)executeFetchRequest:(id)request // NSFetchRequest*
                     error:(MutPtr<id>)_error {
-    log!("NSManagedObjectContext executeFetchRequest:error: stubbed -> empty array");
-    let arr: id = msg_class![env; NSArray new];
-    autorelease(env, arr)
+    if !_error.is_null() {
+        // Leave *error alone on success; failure paths clear it only.
+    }
+    context_fetch_objects(env, this, request)
 }
 
-- (NSUInteger)countForFetchRequest:(id)_request // NSFetchRequest*
+- (NSUInteger)countForFetchRequest:(id)request // NSFetchRequest*
                               error:(MutPtr<id>)_error {
-    0
+    let results = context_fetch_objects(env, this, request);
+    msg![env; results count]
 }
 
 - (id)existingObjectWithID:(id)_object_id // NSManagedObjectID*
@@ -786,12 +2257,79 @@ pub const CLASSES: ClassExports = objc_classes! {
     nil
 }
 
-- (())insertObject:(id)_object { // NSManagedObject*
-    log!("NSManagedObjectContext insertObject: stubbed");
+- (())insertObject:(id)object { // NSManagedObject*
+    if object == nil {
+        return;
+    }
+    let coordinator = ensure_store_loaded(env, this);
+    {
+        let host = env.objc.borrow_mut::<NSManagedObjectHostObject>(object);
+        if host.managed_object_context == nil {
+            host.managed_object_context = this;
+        }
+    }
+    if coordinator == nil {
+        return;
+    }
+    let already_present = env
+        .objc
+        .borrow::<NSPersistentStoreCoordinatorHostObject>(coordinator)
+        .record_set
+        .contains(&object);
+    if !already_present {
+        retain(env, object);
+        let entity_name = managed_object_entity_name(env, object).unwrap_or_default();
+        let host = env
+            .objc
+            .borrow_mut::<NSPersistentStoreCoordinatorHostObject>(coordinator);
+        host.records.push(object);
+        host.record_set.insert(object);
+        host.records_by_entity
+            .entry(entity_name)
+            .or_default()
+            .push(object);
+    }
 }
 
-- (())deleteObject:(id)_object { // NSManagedObject*
-    log!("NSManagedObjectContext deleteObject: stubbed");
+- (())deleteObject:(id)object { // NSManagedObject*
+    if object == nil {
+        return;
+    }
+    let coordinator = coordinator_for_context(env, this);
+    if coordinator == nil {
+        return;
+    }
+    let entity_name = managed_object_entity_name(env, object);
+    let removed = {
+        let host = env.objc.borrow_mut::<NSPersistentStoreCoordinatorHostObject>(coordinator);
+        if let Some(index) = host.records.iter().position(|&item| item == object) {
+            let removed = host.records.remove(index);
+            host.record_set.remove(&removed);
+            if let Some(name) = &entity_name {
+                if let Some(objects) = host.records_by_entity.get_mut(name) {
+                    if let Some(index) = objects.iter().position(|&item| item == removed) {
+                        objects.remove(index);
+                    }
+                }
+            }
+            Some(removed)
+        } else {
+            None
+        }
+    };
+    if removed.is_some() {
+        let count = env.objc.borrow::<NSPersistentStoreCoordinatorHostObject>(coordinator).records.len();
+        if count >= 5690 || count % 1000 == 0 {
+            let entity = managed_object_entity_snapshot(env, object).map(|e| e.name).unwrap_or_default();
+            log!("Core Data deleteObject: entity={} now {} records", entity, count);
+        }
+    }
+    if let Some(removed) = removed {
+        env.objc
+            .borrow_mut::<NSManagedObjectHostObject>(removed)
+            .managed_object_context = nil;
+        release(env, removed);
+    }
 }
 
 - (())refreshObject:(id)_object mergeChanges:(bool)_merge {
@@ -810,12 +2348,16 @@ pub const CLASSES: ClassExports = objc_classes! {
     // Stub.
 }
 
-- (())performBlock:(id)_block {
-    log!("NSManagedObjectContext performBlock: stubbed (block not called)");
+- (())performBlock:(id)block {
+    if block != nil {
+        () = msg![env; block invoke];
+    }
 }
 
-- (())performBlockAndWait:(id)_block {
-    log!("NSManagedObjectContext performBlockAndWait: stubbed (block not called)");
+- (())performBlockAndWait:(id)block {
+    if block != nil {
+        () = msg![env; block invoke];
+    }
 }
 
 - (id)registeredObjects {
@@ -846,6 +2388,7 @@ pub const CLASSES: ClassExports = objc_classes! {
     let host_object = Box::new(NSManagedObjectHostObject {
         entity: nil,
         managed_object_context: nil,
+        values: HashMap::new(),
     });
     env.objc.alloc_object(this, host_object, &mut env.mem)
 }
@@ -863,7 +2406,18 @@ insertIntoManagedObjectContext:(id)context {           // NSManagedObjectContext
 }
 
 - (())dealloc {
-    let entity = env.objc.borrow::<NSManagedObjectHostObject>(this).entity;
+    let (entity, values) = {
+        let host = env.objc.borrow::<NSManagedObjectHostObject>(this);
+        (
+            host.entity,
+            host.values.values().copied().collect::<Vec<id>>(),
+        )
+    };
+    for value in values {
+        if value != nil {
+            release(env, value);
+        }
+    }
     release(env, entity);
     env.objc.dealloc_object(this, &mut env.mem)
 }
@@ -886,22 +2440,26 @@ insertIntoManagedObjectContext:(id)context {           // NSManagedObjectContext
 - (bool)isFault      { false }
 - (bool)hasChanges   { false }
 
-- (id)valueForKey:(id)_key {
-    log_dbg!("NSManagedObject valueForKey: stubbed -> nil");
-    nil
-}
-
-- (())setValue:(id)_value forKey:(id)_key {
-    log_dbg!("NSManagedObject setValue:forKey: stubbed");
-}
-
 - (())willAccessValueForKey:(id)_key  {}
 - (())didAccessValueForKey:(id)_key   {}
 - (())willChangeValueForKey:(id)_key  {}
 - (())didChangeValueForKey:(id)_key   {}
 
-- (id)primitiveValueForKey:(id)_key   { nil }
-- (())setPrimitiveValue:(id)_value forKey:(id)_key {}
+- (id)primitiveValueForKey:(id)key {
+    if key == nil {
+        return nil;
+    }
+    let key = ns_string::to_rust_string(env, key).into_owned();
+    managed_object_value(env, this, &key)
+}
+
+- (())setPrimitiveValue:(id)value forKey:(id)key {
+    if key == nil {
+        return;
+    }
+    let key = ns_string::to_rust_string(env, key).into_owned();
+    managed_object_set_key_value(env, this, &key, value);
+}
 
 - (id)changedValues         { msg_class![env; NSDictionary new] }
 - (id)changedValuesForCurrentEvent { msg_class![env; NSDictionary new] }
@@ -932,27 +2490,55 @@ insertIntoManagedObjectContext:(id)context {           // NSManagedObjectContext
         name: nil,
         managed_object_class_name: nil,
         properties_by_name: props,
+        native_name: String::new(),
+        native_class_name: "NSManagedObject".into(),
+        properties: HashMap::new(),
+        accessors_installed: false,
     });
     env.objc.alloc_object(this, host_object, &mut env.mem)
 }
 
-+ (id)entityForName:(id)_name                       // NSString*
-    inManagedObjectContext:(id)_context {            // NSManagedObjectContext*
-    log!("NSEntityDescription entityForName: stubbed -> nil");
-    nil
++ (id)entityForName:(id)name                       // NSString*
+    inManagedObjectContext:(id)context {            // NSManagedObjectContext*
+    if name == nil || context == nil {
+        return nil;
+    }
+    let entity_name = ns_string::to_rust_string(env, name).into_owned();
+    let model = model_for_context(env, context);
+    entity_description_for_name(env, model, &entity_name)
 }
 
-+ (id)insertNewObjectForEntityForName:(id)_name     // NSString*
-             inManagedObjectContext:(id)_context {  // NSManagedObjectContext*
-    log!("NSEntityDescription insertNewObjectForEntityForName: stubbed -> nil");
-    nil
++ (id)insertNewObjectForEntityForName:(id)name     // NSString*
+             inManagedObjectContext:(id)context {  // NSManagedObjectContext*
+    if name == nil || context == nil {
+        return nil;
+    }
+    let entity_name = ns_string::to_rust_string(env, name).into_owned();
+    let model = model_for_context(env, context);
+    let entity = entity_description_for_name(env, model, &entity_name);
+    if entity == nil {
+        log!("Core Data: entity {} is not in the model", entity_name);
+        return nil;
+    }
+    let object = new_managed_object(env, entity, context);
+    log!("Core Data insert entity={} class={} object={:?}", entity_name, env.objc.borrow::<NSEntityDescriptionHostObject>(entity).native_class_name, object);
+    if object == nil {
+        return nil;
+    }
+    () = msg![env; object awakeFromInsert];
+    autorelease(env, object);
+    object
 }
 
 - (())dealloc {
-    let host = env.objc.borrow::<NSEntityDescriptionHostObject>(this);
-    let (name, class_name, props) = (
-        host.name, host.managed_object_class_name, host.properties_by_name
-    );
+    let (name, class_name, props) = {
+        let host = env.objc.borrow::<NSEntityDescriptionHostObject>(this);
+        (
+            host.name,
+            host.managed_object_class_name,
+            host.properties_by_name,
+        )
+    };
     release(env, name);
     release(env, class_name);
     release(env, props);
@@ -967,7 +2553,14 @@ insertIntoManagedObjectContext:(id)context {           // NSManagedObjectContext
     let old = env.objc.borrow::<NSEntityDescriptionHostObject>(this).name;
     release(env, old);
     retain(env, name);
-    env.objc.borrow_mut::<NSEntityDescriptionHostObject>(this).name = name;
+    let native = if name != nil {
+        ns_string::to_rust_string(env, name).into_owned()
+    } else {
+        String::new()
+    };
+    let host = env.objc.borrow_mut::<NSEntityDescriptionHostObject>(this);
+    host.name = name;
+    host.native_name = native;
 }
 
 - (id)managedObjectClassName {
@@ -978,7 +2571,15 @@ insertIntoManagedObjectContext:(id)context {           // NSManagedObjectContext
     let old = env.objc.borrow::<NSEntityDescriptionHostObject>(this).managed_object_class_name;
     release(env, old);
     retain(env, name);
-    env.objc.borrow_mut::<NSEntityDescriptionHostObject>(this).managed_object_class_name = name;
+    let native = if name != nil {
+        ns_string::to_rust_string(env, name).into_owned()
+    } else {
+        "NSManagedObject".into()
+    };
+    let host = env.objc.borrow_mut::<NSEntityDescriptionHostObject>(this);
+    host.managed_object_class_name = name;
+    host.native_class_name = native;
+    host.accessors_installed = false;
 }
 
 - (id)propertiesByName {
@@ -1012,6 +2613,7 @@ insertIntoManagedObjectContext:(id)context {           // NSManagedObjectContext
     let host_object = Box::new(NSFetchRequestHostObject {
         entity: nil,
         entity_name: nil,
+        template_filters: Vec::new(),
         predicate: nil,
         sort_descriptors: nil,
         fetch_limit: 0,
@@ -1024,6 +2626,7 @@ insertIntoManagedObjectContext:(id)context {           // NSManagedObjectContext
 }
 
 + (id)fetchRequestWithEntityName:(id)name { // NSString*
+    log!("NSFetchRequest fetchRequestWithEntityName: {:?}", if name == nil { String::new() } else { ns_string::to_rust_string(env, name).into_owned() });
     let req: id = msg_class![env; NSFetchRequest alloc];
     let req: id = msg![env; req initWithEntityName:name];
     autorelease(env, req)
@@ -1036,10 +2639,21 @@ insertIntoManagedObjectContext:(id)context {           // NSManagedObjectContext
 }
 
 - (())dealloc {
-    let host = env.objc.borrow::<NSFetchRequestHostObject>(this);
-    let (entity, entity_name, predicate, sort) = (
-        host.entity, host.entity_name, host.predicate, host.sort_descriptors
-    );
+    let (entity, entity_name, filters, predicate, sort) = {
+        let host = env.objc.borrow::<NSFetchRequestHostObject>(this);
+        (
+            host.entity,
+            host.entity_name,
+            host.template_filters.clone(),
+            host.predicate,
+            host.sort_descriptors,
+        )
+    };
+    for (_, value) in filters {
+        if value != nil {
+            release(env, value);
+        }
+    }
     release(env, entity);
     release(env, entity_name);
     release(env, predicate);
@@ -1059,7 +2673,18 @@ insertIntoManagedObjectContext:(id)context {           // NSManagedObjectContext
 }
 
 - (id)entityName {
-    env.objc.borrow::<NSFetchRequestHostObject>(this).entity_name
+    let entity_name = env.objc.borrow::<NSFetchRequestHostObject>(this).entity_name;
+    if entity_name != nil {
+        return entity_name;
+    }
+    let entity = env.objc.borrow::<NSFetchRequestHostObject>(this).entity;
+    if entity != nil {
+        return env
+            .objc
+            .borrow::<NSEntityDescriptionHostObject>(entity)
+            .name;
+    }
+    nil
 }
 
 - (id)predicate {
@@ -1157,15 +2782,21 @@ insertIntoManagedObjectContext:(id)context {           // NSManagedObjectContext
         optional: true,
         transient: false,
         user_info: nil,
+        attribute_type: 0,
+        default_value: nil,
+        allows_external_binary_data_storage: false,
     });
     env.objc.alloc_object(this, host_object, &mut env.mem)
 }
 
 - (())dealloc {
-    let host = env.objc.borrow::<NSPropertyDescriptionHostObject>(this);
-    let (name, user_info) = (host.name, host.user_info);
+    let (name, user_info, default_value) = {
+        let host = env.objc.borrow::<NSPropertyDescriptionHostObject>(this);
+        (host.name, host.user_info, host.default_value)
+    };
     release(env, name);
     release(env, user_info);
+    release(env, default_value);
     env.objc.dealloc_object(this, &mut env.mem)
 }
 
@@ -1227,38 +2858,23 @@ insertIntoManagedObjectContext:(id)context {           // NSManagedObjectContext
 
 @implementation NSAttributeDescription: NSPropertyDescription
 
-+ (id)allocWithZone:(NSZonePtr)_zone {
-    let host_object = Box::new(NSAttributeDescriptionHostObject {
-        attribute_type: 0, // NSUndefinedAttributeType
-        default_value: nil,
-        allows_external_binary_data_storage: false,
-    });
-    env.objc.alloc_object(this, host_object, &mut env.mem)
-}
-
-- (())dealloc {
-    let default_value = env.objc.borrow::<NSAttributeDescriptionHostObject>(this).default_value;
-    release(env, default_value);
-    env.objc.dealloc_object(this, &mut env.mem)
-}
-
 - (NSInteger)attributeType {
-    env.objc.borrow::<NSAttributeDescriptionHostObject>(this).attribute_type
+    env.objc.borrow::<NSPropertyDescriptionHostObject>(this).attribute_type
 }
 
 - (())setAttributeType:(NSInteger)attr_type {
-    env.objc.borrow_mut::<NSAttributeDescriptionHostObject>(this).attribute_type = attr_type;
+    env.objc.borrow_mut::<NSPropertyDescriptionHostObject>(this).attribute_type = attr_type;
 }
 
 - (id)defaultValue {
-    env.objc.borrow::<NSAttributeDescriptionHostObject>(this).default_value
+    env.objc.borrow::<NSPropertyDescriptionHostObject>(this).default_value
 }
 
 - (())setDefaultValue:(id)value {
-    let old = env.objc.borrow::<NSAttributeDescriptionHostObject>(this).default_value;
+    let old = env.objc.borrow::<NSPropertyDescriptionHostObject>(this).default_value;
     release(env, old);
     retain(env, value);
-    env.objc.borrow_mut::<NSAttributeDescriptionHostObject>(this).default_value = value;
+    env.objc.borrow_mut::<NSPropertyDescriptionHostObject>(this).default_value = value;
 }
 
 - (id)attributeValueClassName { nil }
@@ -1268,11 +2884,11 @@ insertIntoManagedObjectContext:(id)context {           // NSManagedObjectContext
 - (())setValueTransformerName:(id)_name {}
 
 - (bool)allowsExternalBinaryDataStorage {
-    env.objc.borrow::<NSAttributeDescriptionHostObject>(this).allows_external_binary_data_storage
+    env.objc.borrow::<NSPropertyDescriptionHostObject>(this).allows_external_binary_data_storage
 }
 
 - (())setAllowsExternalBinaryDataStorage:(bool)value {
-    env.objc.borrow_mut::<NSAttributeDescriptionHostObject>(this).allows_external_binary_data_storage = value;
+    env.objc.borrow_mut::<NSPropertyDescriptionHostObject>(this).allows_external_binary_data_storage = value;
 }
 
 @end
@@ -1298,5 +2914,244 @@ insertIntoManagedObjectContext:(id)context {           // NSManagedObjectContext
 - (())setOrdered:(bool)_v {}
 
 @end
+
+// =========================================================================
+// NSFetchedResultsController
+// =========================================================================
+
+// A fetch without a section key has one section, even with no rows.
+@implementation _PomeHLEFetchSection: NSObject
++ (id)allocWithZone:(NSZonePtr)_zone {
+    env.objc.alloc_object(this, Box::<FetchSection>::default(), &mut env.mem)
+}
+- (id)objects {
+    env.objc.borrow::<FetchSection>(this).objects
+}
+- (NSUInteger)numberOfObjects {
+    let objects = env.objc.borrow::<FetchSection>(this).objects;
+    if objects == nil {
+        return 0;
+    }
+    msg![env; objects count]
+}
+- (id)name {
+    let name = env.objc.borrow::<FetchSection>(this).name;
+    if name != nil {
+        return name;
+    }
+    ns_string::get_static_str(env, "")
+}
+- (id)indexTitle { nil }
+- (())dealloc {
+    let (objects, name) = {
+        let host = env.objc.borrow::<FetchSection>(this);
+        (host.objects, host.name)
+    };
+    release(env, objects);
+    release(env, name);
+    env.objc.dealloc_object(this, &mut env.mem)
+}
+@end
+
+@implementation NSFetchedResultsController: NSObject
+
++ (id)allocWithZone:(NSZonePtr)_zone {
+    let host_object = Box::new(NSFetchedResultsControllerHostObject::default());
+    env.objc.alloc_object(this, host_object, &mut env.mem)
+}
+
+- (id)initWithFetchRequest:(id)fetch_request // NSFetchRequest*
+      managedObjectContext:(id)context        // NSManagedObjectContext*
+        sectionNameKeyPath:(id)section_key    // NSString*
+                 cacheName:(id)cache_name {   // NSString*
+    retain(env, context);
+    retain(env, fetch_request);
+    retain(env, section_key);
+    retain(env, cache_name);
+    let mut host = env.objc.borrow_mut::<NSFetchedResultsControllerHostObject>(this);
+    host.fetch_request = fetch_request;
+    host.context = context;
+    host.section_name_key_path = section_key;
+    host.cache_name = cache_name;
+    this
+}
+
+- (())dealloc {
+    let host = env.objc.borrow::<NSFetchedResultsControllerHostObject>(this);
+    let (fetch_request, section_key, cache_name) = (
+        host.fetch_request,
+        host.section_name_key_path,
+        host.cache_name,
+    );
+    let (results, sections, context) = (host.results, host.sections, host.context);
+    release(env, results);
+    release(env, sections);
+    release(env, context);
+    release(env, fetch_request);
+    release(env, section_key);
+    release(env, cache_name);
+    env.objc.dealloc_object(this, &mut env.mem)
+}
+
+- (id)fetchRequest {
+    env.objc.borrow::<NSFetchedResultsControllerHostObject>(this).fetch_request
+}
+
+- (id)managedObjectContext {
+    env.objc.borrow::<NSFetchedResultsControllerHostObject>(this).context
+}
+
+- (id)sectionNameKeyPath {
+    env.objc.borrow::<NSFetchedResultsControllerHostObject>(this).section_name_key_path
+}
+
+- (id)cacheName {
+    env.objc.borrow::<NSFetchedResultsControllerHostObject>(this).cache_name
+}
+
+- (id)delegate {
+    env.objc.borrow::<NSFetchedResultsControllerHostObject>(this).delegate
+}
+
+- (())setDelegate:(id)delegate {
+    env.objc.borrow_mut::<NSFetchedResultsControllerHostObject>(this).delegate = delegate;
+}
+
+- (bool)performFetch:(MutPtr<id>)error {
+    let host = env.objc.borrow::<NSFetchedResultsControllerHostObject>(this);
+    let (context, request, key) = (host.context, host.fetch_request, host.section_name_key_path);
+    let results: id = msg![env; context executeFetchRequest:request error:error];
+    if results == nil { return false; }
+    let sections: id = if key == nil {
+        let section: id = msg_class![env; _PomeHLEFetchSection alloc];
+        retain(env, results);
+        env.objc.borrow_mut::<FetchSection>(section).objects = results;
+        let array: id = msg_class![env; NSArray arrayWithObject:section];
+        release(env, section);
+        array
+    } else {
+        // Group rows by `valueForKeyPath:sectionNameKeyPath`, ordered by the
+        // section value just like Core Data's fetched results controller.
+        let count: NSUInteger = msg![env; results count];
+        let mut groups: BTreeMap<String, (id, Vec<id>)> = BTreeMap::new();
+        for i in 0..count {
+            let object: id = msg![env; results objectAtIndex:i];
+            if object == nil {
+                continue;
+            }
+            let name_object: id = msg![env; object valueForKeyPath:key];
+            let name_key = if name_object == nil {
+                String::new()
+            } else if is_kind_of(env, name_object, "NSString") {
+                ns_string::to_rust_string(env, name_object).into_owned()
+            } else {
+                let desc: id = msg![env; name_object description];
+                if desc != nil && is_kind_of(env, desc, "NSString") {
+                    ns_string::to_rust_string(env, desc).into_owned()
+                } else {
+                    format!("{:?}", name_object)
+                }
+            };
+            if let Some((_, objects)) = groups.get_mut(&name_key) {
+                objects.push(object);
+            } else {
+                if name_object != nil {
+                    retain(env, name_object);
+                }
+                groups.insert(name_key, (name_object, vec![object]));
+            }
+        }
+        let array: id = msg_class![env; NSMutableArray array];
+        for (_, (name_object, objects)) in groups {
+            let section: id = msg_class![env; _PomeHLEFetchSection alloc];
+            let capacity: NSUInteger = objects.len() as NSUInteger;
+            let section_objects: id =
+                msg_class![env; NSMutableArray arrayWithCapacity:capacity];
+            for object in objects {
+                () = msg![env; section_objects addObject:object];
+            }
+            retain(env, section_objects);
+            {
+                let host = env.objc.borrow_mut::<FetchSection>(section);
+                host.objects = section_objects;
+                host.name = name_object;
+            }
+            () = msg![env; array addObject:section];
+            release(env, section);
+        }
+        array
+    };
+    retain(env, results);
+    retain(env, sections);
+    let host = env.objc.borrow_mut::<NSFetchedResultsControllerHostObject>(this);
+    let old_results = std::mem::replace(&mut host.results, results);
+    let old_sections = std::mem::replace(&mut host.sections, sections);
+    release(env, old_sections);
+    release(env, old_results);
+    true
+}
+
+- (id)fetchedObjects {
+    env.objc.borrow::<NSFetchedResultsControllerHostObject>(this).results
+}
+
+- (id)sections {
+    env.objc.borrow::<NSFetchedResultsControllerHostObject>(this).sections
+}
+
+- (id)sectionIndexTitles {
+    nil
+}
+
+- (id)indexPathForObject:(id)_object {
+    nil
+}
+
+- (id)objectAtIndexPath:(id)index_path {
+    if index_path == nil {
+        return nil;
+    }
+    let sections = env
+        .objc
+        .borrow::<NSFetchedResultsControllerHostObject>(this)
+        .sections;
+    if sections == nil {
+        return nil;
+    }
+    let section_index: NSInteger = msg![env; index_path section];
+    let row: NSInteger = msg![env; index_path row];
+    if section_index < 0 || row < 0 {
+        return nil;
+    }
+    let section_count: NSUInteger = msg![env; sections count];
+    if section_index as NSUInteger >= section_count {
+        return nil;
+    }
+    let section_index_u: NSUInteger = section_index as NSUInteger;
+    let section: id = msg![env; sections objectAtIndex:section_index_u];
+    if section == nil {
+        return nil;
+    }
+    let objects = env.objc.borrow::<FetchSection>(section).objects;
+    if objects == nil {
+        return nil;
+    }
+    let row_count: NSUInteger = msg![env; objects count];
+    let result: id = if row as NSUInteger >= row_count {
+        nil
+    } else {
+        let row_u: NSUInteger = row as NSUInteger;
+        msg![env; objects objectAtIndex:row_u]
+    };
+    eprintln!("PomeHLE::cd: FRC objectAtIndexPath self={:x} section={} row={} sections_count={} objects_count={} -> {:x} class={:?}", this.to_bits(), section_index, row, section_count, row_count, result.to_bits(), env.objc.try_get_class_name(crate::objc::ObjC::read_isa(result, &env.mem)));
+    result
+}
+
+- (id)sectionForSectionIndexTitle:(id)_title atIndex:(NSInteger)_index {
+    nil
+}
+
+@end
+
 
 };

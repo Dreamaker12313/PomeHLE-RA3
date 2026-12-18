@@ -301,16 +301,15 @@ pub const CLASSES: ClassExports = objc_classes! {
             .drawable_renderbuffer_sizes
             .get(&view_layer)
             .is_some_and(|&(w, h)| w > 0 && w < h);
-        // Some iOS 6 EAGL views allocate a portrait buffer before the root
-        // controller attaches. Give views with their own layout implementation
-        // a chance to resize that buffer once the landscape frame is set.
+        // Some iOS 6 EAGL views allocate a portrait buffer before the
+        // controller attaches (root or modal). Give views with their own
+        // layout implementation a chance to resize that buffer once the
+        // landscape frame is set.
         let can_relayout_portrait_eagl = should
             && is_landscape
             && has_portrait_eagl_renderbuffer
             && env.options.effective_ios_version.is_at_least(6, 0)
             && !is_ios7_or_later
-            && env.framework_state.uikit.ui_view.ui_window.root_view_controllers.get(&this)
-                == Some(&vc)
             && {
                 let view_class = ObjC::read_isa(view, &env.mem);
                 let base_class = env.objc.get_known_class("UIView", &mut env.mem);
