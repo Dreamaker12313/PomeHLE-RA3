@@ -526,14 +526,15 @@ fn handle_touches_down(env: &mut Environment, map: HashMap<FingerId, Coords>) {
     release(env, pool);
 }
 
-/// Keep an already captured P2G touch inside its original input canvas.
+/// Keep an already captured P2G touch inside its active input canvas.
 /// Letterbox bars and the expanded scene both allow a finger to move past
-/// the original screen edge. New touches retain their normal hit testing.
-fn active_touch_coords(options: &crate::options::Options, app_id: &str, (x, y): Coords) -> Coords {
+/// the original screen edge. The bounds must be in the same coordinate
+/// space as the transformed touch coordinates (portrait before iOS 8,
+/// interface-oriented on iOS 8+). New touches retain their normal hit testing.
+fn active_touch_coords(app_id: &str, (width, height): (u32, u32), (x, y): Coords) -> Coords {
     if !crate::frameworks::opengles::p2g_wide::supports(app_id) {
         return (x, y);
     }
-    let (width, height) = options.device_screen_size.unwrap_or((320, 480));
     (
         x.clamp(0.0, width.saturating_sub(1) as f32),
         y.clamp(0.0, height.saturating_sub(1) as f32),
@@ -568,7 +569,8 @@ fn handle_touches_move(env: &mut Environment, map: HashMap<FingerId, Coords>) {
             continue;
         };
 
-        let coords = active_touch_coords(&env.options, env.bundle.bundle_identifier(), coords);
+        let bounds = env.window().input_coordinate_bounds();
+        let coords = active_touch_coords(env.bundle.bundle_identifier(), bounds, coords);
         let location = CGPoint {
             x: coords.0,
             y: coords.1,
@@ -671,7 +673,8 @@ fn handle_touches_up(env: &mut Environment, map: HashMap<FingerId, Coords>) {
 
         log_dbg!("Finger {:?} touch up: {:?}", finger_id, coords);
 
-        let coords = active_touch_coords(&env.options, env.bundle.bundle_identifier(), coords);
+        let bounds = env.window().input_coordinate_bounds();
+        let coords = active_touch_coords(env.bundle.bundle_identifier(), bounds, coords);
         let location = CGPoint {
             x: coords.0,
             y: coords.1,
@@ -722,56 +725,62 @@ fn handle_touches_up(env: &mut Environment, map: HashMap<FingerId, Coords>) {
 #[cfg(test)]
 mod tests {
     use super::active_touch_coords;
-    use crate::options::Options;
+    use crate::window::{input_coordinate_bounds, DeviceOrientation};
 
     #[test]
     fn p2g_drag_stays_captured_in_letterbox_and_expanded_margins() {
-        for wide in [false, true] {
-            let options = Options {
-                p2g_wide_screen: wide,
-                device_screen_size: Some((320, 568)),
-                ..Default::default()
-            };
-            for (input, expected) in [
-                ((150.0, -80.0), (150.0, 0.0)),
-                ((150.0, 700.0), (150.0, 567.0)),
-                ((-50.0, 200.0), (0.0, 200.0)),
-                ((400.0, 200.0), (319.0, 200.0)),
-                ((-80.0, -80.0), (0.0, 0.0)),
-                ((150.0, 100.0), (150.0, 100.0)),
-            ] {
-                assert_eq!(
-                    active_touch_coords(&options, "jp.co.capcom.mhp2gjp", input),
-                    expected
-                );
-            }
+        let bounds = (320, 568);
+        for (input, expected) in [
+            ((150.0, -80.0), (150.0, 0.0)),
+            ((150.0, 700.0), (150.0, 567.0)),
+            ((-50.0, 200.0), (0.0, 200.0)),
+            ((400.0, 200.0), (319.0, 200.0)),
+            ((-80.0, -80.0), (0.0, 0.0)),
+            ((150.0, 100.0), (150.0, 100.0)),
+        ] {
+            assert_eq!(
+                active_touch_coords("jp.co.capcom.mhp2gjp", bounds, input),
+                expected
+            );
+        }
+    }
+    #[test]
+    fn p2g_ios8_landscape_drag_keeps_right_side_coordinates() {
+        let bounds = input_coordinate_bounds((320, 568), DeviceOrientation::LandscapeLeft, true);
+        assert_eq!(bounds, (568, 320));
+        for (input, expected) in [
+            ((369.0, 162.0), (369.0, 162.0)),
+            ((520.0, 162.0), (520.0, 162.0)),
+            ((567.0, 319.0), (567.0, 319.0)),
+            ((600.0, 400.0), (567.0, 319.0)),
+            ((-10.0, -10.0), (0.0, 0.0)),
+        ] {
+            assert_eq!(
+                active_touch_coords("jp.co.capcom.mhp2gjp.tb.9K6HTZG27T", bounds, input),
+                expected
+            );
         }
     }
     #[test]
     fn other_apps_keep_normal_outside_touch_coordinates() {
-        let options = Options::default();
         assert_eq!(
-            active_touch_coords(&options, "com.example.game", (150.0, -80.0)),
+            active_touch_coords("com.example.game", (320, 568), (150.0, -80.0)),
             (150.0, -80.0)
         );
         assert_eq!(
-            active_touch_coords(&options, "com.example.game", (400.0, 700.0)),
+            active_touch_coords("com.example.game", (320, 568), (400.0, 700.0)),
             (400.0, 700.0)
         );
     }
     #[test]
     fn p2g_drag_uses_selected_screen_bounds() {
         for size in [(320, 480), (320, 568), (768, 1024)] {
-            let options = Options {
-                device_screen_size: Some(size),
-                ..Default::default()
-            };
             assert_eq!(
-                active_touch_coords(&options, "jp.co.capcom.mhp2gjp", (-50.0, 200.0)),
+                active_touch_coords("jp.co.capcom.mhp2gjp", size, (-50.0, 200.0)),
                 (0.0, 200.0)
             );
             assert_eq!(
-                active_touch_coords(&options, "jp.co.capcom.mhp2gjp", (2000.0, 2000.0)),
+                active_touch_coords("jp.co.capcom.mhp2gjp", size, (2000.0, 2000.0)),
                 ((size.0 - 1) as f32, (size.1 - 1) as f32)
             );
         }

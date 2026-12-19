@@ -1,0 +1,38 @@
+MOVIE SCROLL WRAPPER PASS
+PomeHLE v1.5.0-1-g85e95b3a — https://github.com/shawnw67/PomeHLE
+
+PomeHLE: Base path for PomeHLE files: .
+App bundle info:
+- Display name: MovieScroll
+- Version: 1.0
+- Identifier: org.pomehle.tests.moviescroll
+- Internal name (canonical): MovieScroll.app
+- Minimum OS version: (not specified)
+- Required device capabilities: (not specified)
+- Device family: iPhone
+
+No options found for this app in PomeHLE_default_options.txt
+No options found for this app in ./PomeHLE_options.txt
+
+App Info.plist version fields: DTPlatformVersion=(none), DTSDKName=(none), MinimumOSVersion=(none)
+Effective iOS version: 7.1.2 (profile 7.1.2, Darwin 14.0.0, Build 11D257, CF 847.27, NSFoundation 1047.25, libc++=true)
+iOS version selection reason: global default 7.1.2 (DTPlatformVersion=None, DTSDKName=None unavailable or invalid)
+
+PomeHLE::environment: iPhone device family is chosen.
+PomeHLE::device_profiles: Device: iPhone1,1 (iPhone1,1), 320x480 points, 320x480 pixels.
+PomeHLE::mach_o: Loading armv7 slice for "MovieScroll"
+PomeHLE::environment: Loaded system dylib "/usr/lib/libsqlite3.dylib" from "PomeHLE_dylibs/libsqlite3.dylib" (effective iOS 7.1.2)
+PomeHLE::mach_o: Loading armv7 slice for "libsqlite3.dylib"
+PomeHLE::environment: Loaded system dylib "/usr/lib/libxml2.2.dylib" from "PomeHLE_dylibs/libxml2.2.dylib" (effective iOS 7.1.2)
+PomeHLE::mach_o: Loading armv7 slice for "libxml2.2.dylib"
+PomeHLE::environment: Loaded system dylib "/usr/lib/libstdc++.6.dylib" from "PomeHLE_dylibs/libstdc++.6.0.9.dylib" (effective iOS 7.1.2)
+PomeHLE::mach_o: Loading armv7 slice for "libstdc++.6.dylib"
+PomeHLE::environment: Loaded system dylib "/usr/lib/libgcc_s.1.dylib" from "PomeHLE_dylibs/libgcc_s.1.dylib" (effective iOS 7.1.2)
+PomeHLE::mach_o: Loading armv7 slice for "libgcc_s.1.dylib"
+PomeHLE::mach_o: Adapted ARM32 return value of 10 bundled GNU C++ constructor/destructor symbols
+PomeHLE::dyld: Warning: unhandled external relocation "dyld_stub_binder" in "libstdc++.6.dylib" at 0x374d5024
+PomeHLE::dyld: Warning: unhandled external relocation "dyld_stub_binder" in "libgcc_s.1.dylib" at 0x30009000
+CPU emulation begins now.
+PomeHLE::environment: Found sorted order ["libgcc_s.1.dylib", "libsqlite3.dylib", "libxml2.2.dylib", "libstdc++.6.dylib", "MovieScroll"]
+PomeHLE::frameworks::media_player::movie_player: MPMoviePlayerController currentPlaybackTime queried [this log will only be shown once]
+App called exit(), exiting.

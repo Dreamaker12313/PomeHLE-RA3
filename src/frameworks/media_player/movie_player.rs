@@ -199,6 +199,26 @@ pub const CONSTANTS: ConstantExports = &[
         "_MPMoviePlayerPlaybackDidFinishReasonUserInfoKey",
         HostConstant::NSString(MPMoviePlayerPlaybackDidFinishReasonUserInfoKey),
     ),
+    (
+        "_MPMediaPlaybackIsPreparedToPlayDidChangeNotification",
+        HostConstant::NSString("MPMediaPlaybackIsPreparedToPlayDidChangeNotification"),
+    ),
+    (
+        "_MPMovieDurationAvailableNotification",
+        HostConstant::NSString("MPMovieDurationAvailableNotification"),
+    ),
+    (
+        "_MPMoviePlayerWillEnterFullscreenNotification",
+        HostConstant::NSString("MPMoviePlayerWillEnterFullscreenNotification"),
+    ),
+    (
+        "_MPMoviePlayerDidEnterFullscreenNotification",
+        HostConstant::NSString("MPMoviePlayerDidEnterFullscreenNotification"),
+    ),
+    (
+        "_MPMoviePlayerWillExitFullscreenNotification",
+        HostConstant::NSString("MPMoviePlayerWillExitFullscreenNotification"),
+    ),
 ];
 
 struct MPMoviePlayerControllerHostObject {
@@ -208,6 +228,7 @@ struct MPMoviePlayerControllerHostObject {
     playback_rate: f32,
     repeat_mode: NSInteger,
     should_autoplay: bool,
+    initial_playback_time: NSTimeInterval,
     view: id,
 }
 impl HostObject for MPMoviePlayerControllerHostObject {}
@@ -227,6 +248,7 @@ pub const CLASSES: ClassExports = objc_classes! {
         playback_rate: 1.0,
         repeat_mode: 0,
         should_autoplay: true,
+        initial_playback_time: 0.0,
         view: nil,
     });
     env.objc.alloc_object(this, host_object, &mut env.mem)
@@ -356,8 +378,15 @@ pub const CLASSES: ClassExports = objc_classes! {
 - (())setRepeatMode:(NSInteger)mode {
     env.objc.borrow_mut::<MPMoviePlayerControllerHostObject>(this).repeat_mode = mode;
 }
+- (NSTimeInterval)initialPlaybackTime {
+    env.objc.borrow::<MPMoviePlayerControllerHostObject>(this).initial_playback_time
+}
 - (())setInitialPlaybackTime:(NSTimeInterval)initial_time {
-    todo_objc_setter!(this, initial_time);
+    if initial_time.is_finite() {
+        env.objc
+            .borrow_mut::<MPMoviePlayerControllerHostObject>(this)
+            .initial_playback_time = initial_time;
+    }
 }
 
 - (id)view {
@@ -371,6 +400,41 @@ pub const CLASSES: ClassExports = objc_classes! {
     let view: id = msg_class![env; UIView new];
     env.objc.borrow_mut::<MPMoviePlayerControllerHostObject>(this).view = view;
     view
+}
+
+- (NSTimeInterval)currentPlaybackTime {
+    log_once!("MPMoviePlayerController currentPlaybackTime queried");
+    let Some((audio, started, elapsed, rate)) = State::get(env)
+        .playback
+        .as_ref()
+        .filter(|playback| playback.player == this)
+        .map(|playback| (playback.audio, playback.started, playback.elapsed, playback.rate))
+    else {
+        return 0.0;
+    };
+    if rate == 0.0 {
+        return elapsed.as_secs_f64();
+    }
+    let audio_clock = audio.and_then(|(source, _)| {
+        let al = env
+            .framework_state
+            .audio_toolbox
+            .make_al_context_current(&mut env.openal_manager);
+        let mut seconds: ALfloat = 0.0;
+        let mut state: ALint = 0;
+        unsafe {
+            al.GetSourcef(source, AL_SEC_OFFSET, &mut seconds);
+            al.GetSourcei(source, AL_SOURCE_STATE, &mut state);
+        }
+        // If the audio output doesn't work, fall back to the wall clock.
+        if seconds <= 0.0 && state != AL_STOPPED && started.elapsed() > Duration::from_secs(1) {
+            return None;
+        }
+        Some(Duration::from_secs_f32(seconds.max(0.0)))
+    });
+    audio_clock
+        .unwrap_or_else(|| elapsed + started.elapsed().mul_f32(rate))
+        .as_secs_f64()
 }
 
 - (MPMoviePlaybackState)playbackState {
@@ -387,7 +451,19 @@ pub const CLASSES: ClassExports = objc_classes! {
 }
 
 - (())prepareToPlay {
-    // Local files are prepared when the player is initialized.
+    // Local files are prepared when the player is initialized, so observers
+    // are notified on the next run loop turn. Some apps wait for this
+    // notification before sending `play` (e.g. FIFA 14's intro movie). If
+    // `shouldAutoplay` is set, iOS also starts playback on preparation.
+    State::get(env).pending_notifications.push_back((
+        "MPMediaPlaybackIsPreparedToPlayDidChangeNotification",
+        this,
+        Instant::now(),
+    ));
+    let should_autoplay = env.objc.borrow::<MPMoviePlayerControllerHostObject>(this).should_autoplay;
+    if should_autoplay {
+        let _: () = msg![env; this play];
+    }
 }
 
 // Apparently an undocumented, private API, but Spore Origins uses it.

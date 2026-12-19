@@ -1118,6 +1118,17 @@ impl ObjC {
         }
     }
 
+    /// Like [ObjC::try_get_class_name], but takes an object pointer rather
+    /// than a class pointer, returning `None` for `nil` instead of trying to
+    /// read the isa pointer from the null page.
+    pub fn try_get_class_name_of_object(&self, object: id, mem: &Mem) -> Option<&str> {
+        if object == nil {
+            None
+        } else {
+            self.try_get_class_name(ObjC::read_isa(object, mem))
+        }
+    }
+
     pub fn is_unimplemented_class(&self, class: Class) -> bool {
         if class == nil {
             return false;

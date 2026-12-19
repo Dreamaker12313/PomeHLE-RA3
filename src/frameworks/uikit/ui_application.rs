@@ -22,6 +22,10 @@ pub struct State {
     /// [UIApplication sharedApplication]
     shared_application: Option<id>,
     pub(super) status_bar_hidden: bool,
+    /// Orientation requested by `setStatusBarOrientation:` before a view
+    /// controller was attached to a window. Applied (or rejected) once the
+    /// root view is mounted.
+    pending_status_bar_orientation: Option<UIInterfaceOrientation>,
     /// Whether the app was told it will resign active (see
     /// [will_resign_active]) and hasn't become active again since.
     resigned_active: bool,
@@ -50,6 +54,18 @@ type UIRemoteNotificationType = NSUInteger;
 type UIStatusBarAnimation = NSInteger;
 type UIStatusBarStyle = NSInteger;
 
+pub(crate) fn interface_orientation_to_device_orientation(
+    orientation: UIInterfaceOrientation,
+) -> Option<DeviceOrientation> {
+    match orientation {
+        UIDeviceOrientationPortrait => Some(DeviceOrientation::Portrait),
+        UIDeviceOrientationPortraitUpsideDown => Some(DeviceOrientation::PortraitUpsideDown),
+        UIDeviceOrientationLandscapeLeft => Some(DeviceOrientation::LandscapeLeft),
+        UIDeviceOrientationLandscapeRight => Some(DeviceOrientation::LandscapeRight),
+        _ => None,
+    }
+}
+
 #[derive(Default)]
 struct UIUserNotificationSettingsHostObject {
     types: NSUInteger,
@@ -57,6 +73,46 @@ struct UIUserNotificationSettingsHostObject {
 }
 
 impl HostObject for UIUserNotificationSettingsHostObject {}
+
+pub(crate) fn apply_status_bar_orientation(
+    env: &mut Environment,
+    vc: id,
+    orientation: UIInterfaceOrientation,
+) -> bool {
+    let Some(target) = interface_orientation_to_device_orientation(orientation) else {
+        return false;
+    };
+    if !super::ui_view::ui_window::view_controller_supports_orientation(env, vc, orientation) {
+        return false;
+    }
+    let prev_orientation = env.window().current_rotation();
+    env.on_parent_stack_in_coroutine(|window, _| window.rotate_device(target));
+    if prev_orientation != env.window().current_rotation() {
+        generate_device_orientation_notification(env);
+    }
+    true
+}
+
+/// Apply a `setStatusBarOrientation:` request that arrived before the view
+/// controller was mounted, if that controller supports the orientation.
+pub(crate) fn apply_pending_status_bar_orientation(env: &mut Environment, vc: id) {
+    let Some(orientation) = env
+        .framework_state
+        .uikit
+        .ui_application
+        .pending_status_bar_orientation
+        .take()
+    else {
+        return;
+    };
+    if !apply_status_bar_orientation(env, vc, orientation) {
+        log_dbg!(
+            "Ignoring pending status bar orientation {} rejected by view controller {:?}",
+            orientation,
+            vc
+        );
+    }
+}
 
 pub const CLASSES: ClassExports = objc_classes! {
 
@@ -143,16 +199,27 @@ pub const CLASSES: ClassExports = objc_classes! {
     }
 }
 - (())setStatusBarOrientation:(UIInterfaceOrientation)orientation {
-    let prev_orientation = env.window().current_rotation();
-    env.on_parent_stack_in_coroutine(|window, _| {window.rotate_device(match orientation {
-        UIDeviceOrientationPortrait => DeviceOrientation::Portrait,
-        UIDeviceOrientationPortraitUpsideDown => DeviceOrientation::PortraitUpsideDown,
-        UIDeviceOrientationLandscapeLeft => DeviceOrientation::LandscapeLeft,
-        UIDeviceOrientationLandscapeRight => DeviceOrientation::LandscapeRight,
-        _ => unimplemented!("Orientation {} not handled yet", orientation),
-    })});
-    if prev_orientation != env.window().current_rotation() {
-        generate_device_orientation_notification(env);
+    let Some(_) = interface_orientation_to_device_orientation(orientation) else {
+        log!("Ignoring invalid status bar orientation {}", orientation);
+        return;
+    };
+    // On iOS, setting the status bar orientation asks the interface to
+    // rotate, but UIKit still consults the view controller's supported
+    // orientations. If no view controller is mounted yet, remember the
+    // request and apply it when the controller's view joins a window.
+    let Some(vc) = super::ui_view::ui_window::active_root_view_controller(env) else {
+        env.framework_state
+            .uikit
+            .ui_application
+            .pending_status_bar_orientation = Some(orientation);
+        return;
+    };
+    if !apply_status_bar_orientation(env, vc, orientation) {
+        log_dbg!(
+            "Ignoring status bar orientation {} rejected by view controller {:?}",
+            orientation,
+            vc
+        );
     }
 }
 - (())setStatusBarOrientation:(UIInterfaceOrientation)orientation
@@ -754,3 +821,26 @@ pub const CONSTANTS: ConstantExports = &[
 ];
 
 pub const FUNCTIONS: FunctionExports = &[export_c_func!(UIApplicationMain(_, _, _, _))];
+
+#[cfg(test)]
+mod status_bar_orientation_tests {
+    use super::*;
+
+    #[test]
+    fn interface_orientation_maps_to_device_orientation() {
+        assert_eq!(
+            interface_orientation_to_device_orientation(UIInterfaceOrientationPortrait),
+            Some(DeviceOrientation::Portrait)
+        );
+        assert_eq!(
+            interface_orientation_to_device_orientation(UIInterfaceOrientationLandscapeLeft),
+            Some(DeviceOrientation::LandscapeRight)
+        );
+        assert_eq!(
+            interface_orientation_to_device_orientation(UIInterfaceOrientationLandscapeRight),
+            Some(DeviceOrientation::LandscapeLeft)
+        );
+        assert_eq!(interface_orientation_to_device_orientation(0), None);
+        assert_eq!(interface_orientation_to_device_orientation(99), None);
+    }
+}

@@ -67,12 +67,18 @@ fn longjmp(env: &mut Environment, jmp_buf: MutPtr<JmpBuf>, status: u32) {
     let fp = env.cpu.regs()[abi::FRAME_POINTER];
 
     let buf = env.mem.read(jmp_buf);
+    let target_fp = buf.fp;
     let cur_stack = env.stack_for_longjmp(lr, fp);
     let other_stack = env.stack_for_longjmp(buf.lr, buf.fp);
-    if cur_stack.last() != other_stack.last()
+    if !longjmp_target_is_active(&cur_stack, target_fp)
         && !ALLOWED_FOR_LONGJMP_BYPASS.contains(&env.bundle.bundle_identifier())
     {
-        panic!("longjmp across host stack frames, current {cur_stack:?}, other {other_stack:?}");
+        let cur_lrs: Vec<u32> = cur_stack.iter().map(|&(_, lr)| lr).collect();
+        let other_lrs: Vec<u32> = other_stack.iter().map(|&(_, lr)| lr).collect();
+        panic!(
+            "longjmp across host stack frames, current {cur_lrs:?}, other {other_lrs:?} (target fp {:#x})",
+            target_fp
+        );
     }
     let regs = env.cpu.regs_mut();
     regs[0] = status;
@@ -108,6 +114,17 @@ fn _setjmp(env: &mut Environment, jmp_buf: MutPtr<JmpBuf>) -> i32 {
     setjmp(env, jmp_buf)
 }
 
+/// A longjmp is safe only if the saved frame is still on the current guest
+/// call chain. `setjmp` and the call that later longjmps may have different
+/// return addresses in the same active frame (e.g. a thread entry function
+/// calling setjmp and then its body), so compare frame pointers rather than
+/// only the outermost return address.
+fn longjmp_target_is_active(current_frames: &[(u32, u32)], saved_fp: u32) -> bool {
+    current_frames
+        .iter()
+        .any(|&(frame_fp, _)| frame_fp == saved_fp)
+}
+
 pub const FUNCTIONS: FunctionExports = &[
     export_c_func!(setjmp(_)),
     export_c_func!(longjmp(_, _)),
@@ -116,3 +133,29 @@ pub const FUNCTIONS: FunctionExports = &[
     export_c_func!(_longjmp(_, _)),
     export_c_func!(_setjmp(_)),
 ];
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn longjmp_target_in_same_active_frame_is_allowed() {
+        // Thread entry frame 0x3030 called setjmp and then the thread body;
+        // the body's return address differs from setjmp's return address, but
+        // both belong to frame 0x3030.
+        let current = [
+            (0x3000, 0x13c08f),
+            (0x3010, 0x6dfc7),
+            (0x3020, 0x712d1),
+            (0x3030, 0x13be87),
+        ];
+        assert!(longjmp_target_is_active(&current, 0x3030));
+    }
+
+    #[test]
+    fn longjmp_target_from_another_or_popped_frame_is_rejected() {
+        let current = [(0x3000, 0x13c08f), (0x3030, 0x13be87)];
+        assert!(!longjmp_target_is_active(&current, 0x2ff0));
+        assert!(!longjmp_target_is_active(&current, 0x3040));
+    }
+}

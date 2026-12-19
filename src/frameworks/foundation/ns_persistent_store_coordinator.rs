@@ -3143,7 +3143,16 @@ insertIntoManagedObjectContext:(id)context {           // NSManagedObjectContext
         let row_u: NSUInteger = row as NSUInteger;
         msg![env; objects objectAtIndex:row_u]
     };
-    eprintln!("PomeHLE::cd: FRC objectAtIndexPath self={:x} section={} row={} sections_count={} objects_count={} -> {:x} class={:?}", this.to_bits(), section_index, row, section_count, row_count, result.to_bits(), env.objc.try_get_class_name(crate::objc::ObjC::read_isa(result, &env.mem)));
+    eprintln!(
+        "PomeHLE::cd: FRC objectAtIndexPath self={:x} section={} row={} sections_count={} objects_count={} -> {:x} class={:?}",
+        this.to_bits(),
+        section_index,
+        row,
+        section_count,
+        row_count,
+        result.to_bits(),
+        env.objc.try_get_class_name_of_object(result, &env.mem)
+    );
     result
 }
 

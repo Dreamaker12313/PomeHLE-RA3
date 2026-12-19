@@ -708,7 +708,7 @@ pub const CLASSES: ClassExports = objc_classes! {
         eprintln!("PomeHLE::table: reload this={:x} dataSource=nil", this.to_bits());
         return;
     }
-    eprintln!("PomeHLE::table: reload this={:x} dataSource={:x} class={:?}", this.to_bits(), data_source.to_bits(), env.objc.try_get_class_name(crate::objc::ObjC::read_isa(data_source, &env.mem)));
+    eprintln!("PomeHLE::table: reload this={:x} dataSource={:x} class={:?}", this.to_bits(), data_source.to_bits(), env.objc.try_get_class_name_of_object(data_source, &env.mem));
     layout_table(env, this, true);
     let mut host = env.objc.borrow_mut::<UITableViewHostObject>(this);
     if !host.cells.is_empty() {
@@ -814,7 +814,7 @@ pub const CLASSES: ClassExports = objc_classes! {
     if !inside { return; }
     let path: id = msg![env; this indexPathForCell:cell];
     let delegate: id = msg![env; this delegate];
-    eprintln!("PomeHLE::table: select path={:?} delegate={:x} class={:?} has_sel={}", path != nil, delegate.to_bits(), env.objc.try_get_class_name(crate::objc::ObjC::read_isa(delegate, &env.mem)), env.objc.object_has_method_named(&env.mem, delegate, "tableView:didSelectRowAtIndexPath:"));
+    eprintln!("PomeHLE::table: select path={:?} delegate={:x} class={:?} has_sel={}", path != nil, delegate.to_bits(), env.objc.try_get_class_name_of_object(delegate, &env.mem), env.objc.object_has_method_named(&env.mem, delegate, "tableView:didSelectRowAtIndexPath:"));
     if path == nil || delegate == nil { return; }
     // A delegate may reload the table during a callback.
     retain(env, path);

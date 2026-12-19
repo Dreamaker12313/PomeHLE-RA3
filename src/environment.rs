@@ -1161,15 +1161,18 @@ impl Environment {
         )
     }
 
-    pub fn stack_for_longjmp(&self, mut lr: u32, fp: u32) -> Vec<u32> {
+    /// Walk the guest frame-pointer chain for a longjmp target or caller.
+    /// Returns `(frame_pointer, return_address)` pairs, normally from the
+    /// innermost frame outwards.
+    pub fn stack_for_longjmp(&self, mut lr: u32, mut fp: u32) -> Vec<(u32, u32)> {
         let stack_range = self.threads[self.current_thread].stack.clone().unwrap();
         let mut frames = Vec::new();
-        let mut fp: mem::ConstPtr<u8> = mem::Ptr::from_bits(fp);
         let return_to_host_routine_addr = self.dyld.return_to_host_routine().addr_with_thumb_bit();
-        while stack_range.contains(&fp.to_bits()) && lr != return_to_host_routine_addr {
-            frames.push(lr);
-            lr = self.mem.read((fp + 4).cast());
-            fp = self.mem.read(fp.cast());
+        while stack_range.contains(&fp) && lr != return_to_host_routine_addr {
+            frames.push((fp, lr));
+            let frame: mem::ConstPtr<u8> = mem::Ptr::from_bits(fp);
+            lr = self.mem.read((frame + 4).cast());
+            fp = self.mem.read(frame.cast());
         }
         frames
     }

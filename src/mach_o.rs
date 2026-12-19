@@ -23,7 +23,7 @@ use crate::arch::GuestArch;
 use crate::fs::{Fs, GuestPath};
 use crate::mem::{GuestUSize, Mem, Ptr};
 use mach_object::{
-    cpu_subtype_t, vm_prot_t, Bind, BindSymbolType, DyLib, LoadCommand, MachCommand, OFile, Rebase,
+    cpu_subtype_t, vm_prot_t, Bind, BindSymbolType, LoadCommand, MachCommand, OFile, Rebase,
     Symbol, SymbolIter, ThreadState, N_ARM_THUMB_DEF, S_LAZY_SYMBOL_POINTERS,
     S_MOD_INIT_FUNC_POINTERS, S_NON_LAZY_SYMBOL_POINTERS, S_SYMBOL_STUBS,
 };
@@ -1162,8 +1162,12 @@ impl MachO {
                 LoadCommand::EncryptionInfo { id, .. } if id != 0 => {
                     return Err("The executable is encrypted. PomeHLE can't run encrypted apps!");
                 }
-                LoadCommand::LoadDyLib(DyLib { name, .. }) => {
-                    dynamic_libraries.push(String::from(&*name));
+                LoadCommand::LoadDyLib(dylib)
+                | LoadCommand::LoadWeakDyLib(dylib)
+                | LoadCommand::ReexportDyLib(dylib)
+                | LoadCommand::LoadUpwardDylib(dylib)
+                | LoadCommand::LazyLoadDylib(dylib) => {
+                    dynamic_libraries.push(dylib.name.as_str().to_string());
                 }
                 // Old-style entry point PC command
                 LoadCommand::UnixThread { state, .. } => {

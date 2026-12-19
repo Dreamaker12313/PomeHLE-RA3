@@ -226,6 +226,12 @@ const CONSTANTS: ConstantExports = &[
     // these are only needed for linking.
     ("___objc_personality_v0", HostConstant::NullPtr),
     ("_OBJC_EHTYPE_$_NSException", HostConstant::NullPtr),
+    // Ivar offset variables: the symbol is the address of a long holding the
+    // offset. This is the universal NSObject.isa ivar at offset 0.
+    (
+        "_OBJC_IVAR_$_NSObject.isa",
+        HostConstant::Custom(|env| env.mem.alloc_and_write(0u32).cast_void().cast_const()),
+    ),
 ];
 
 /// Called by `for (x in y)` loops if the collection changes while looping.

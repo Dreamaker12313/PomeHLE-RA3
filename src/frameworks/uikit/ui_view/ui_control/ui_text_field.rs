@@ -19,8 +19,8 @@ use crate::frameworks::uikit::ui_view::ui_window::{
 };
 use crate::impl_HostObject_with_superclass;
 use crate::objc::{
-    id, msg, msg_class, msg_super, nil, objc_classes, release, todo_objc_setter, ClassExports,
-    NSZonePtr, SEL,
+    autorelease, id, msg, msg_class, msg_super, nil, objc_classes, release, todo_objc_setter,
+    ClassExports, NSZonePtr, SEL,
 };
 use crate::Environment;
 
@@ -128,6 +128,19 @@ pub const CLASSES: ClassExports = objc_classes! {
 - (id)text {
     let text_label = env.objc.borrow_mut::<UITextFieldHostObject>(this).text_label;
     msg![env; text_label text]
+}
+// UITextField stores its display text in an internal UILabel. Attributes are
+// not supported by that label, so keep the plain text and construct an
+// attributed string on demand.
+- (id)attributedText {
+    let text: id = msg![env; this text];
+    let attributed: id = msg_class![env; NSAttributedString alloc];
+    let attributed: id = msg![env; attributed initWithString:text];
+    autorelease(env, attributed)
+}
+- (())setAttributedText:(id)attributed_text { // NSAttributedString*
+    let text: id = msg![env; attributed_text string];
+    () = msg![env; this setText:text];
 }
 - (())setText:(id)text { // NSString*
     let text_label = env.objc.borrow_mut::<UITextFieldHostObject>(this).text_label;

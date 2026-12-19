@@ -1,0 +1,304 @@
+PomeHLE v1.5.0-1-g85e95b3a — https://github.com/shawnw67/PomeHLE
+
+PomeHLE: Base path for PomeHLE files: .
+App bundle info:
+- Display name: FIFA 14
+- Version: 1.3.1
+- Identifier: com.ea.fifa14.inc
+- Internal name (canonical): FIFA14.app
+- Minimum OS version: 5.0
+- Required device capabilities: armv7, opengles-2, gamekit, gyroscope
+- Device family: iPhone, iPad
+
+Warning: app requires OpenGL ES 2.0+ support. Only OpenGL ES 1.1 is currently supported.
+Warning: Could not open PomeHLE_default_options.txt: No such file or directory (os error 2)
+Warning: Could not open ./PomeHLE_options.txt: No such file or directory (os error 2)
+
+App Info.plist version fields: DTPlatformVersion=6.1, DTSDKName=iphoneos6.1, MinimumOSVersion=5.0
+Effective iOS version: 6.1 (profile 6.0, Darwin 13.0.0, Build 10A403, CF 793.00, NSFoundation 992.00, libc++=true)
+iOS version selection reason: Info.plist DTPlatformVersion="6.1"
+
+PomeHLE::environment: iPhone device family is chosen.
+PomeHLE::device_profiles: Device: iPhone 4S (iPhone4,1), 320x480 points, 640x960 pixels.
+PomeHLE::gles: Creating an OpenGL ES 1.1 context:
+PomeHLE::gles: Trying: Native OpenGL ES 1.1
+PomeHLE::gles: => Failed: Could not initialize OpenGL / GLES library.
+PomeHLE::gles: Trying: OpenGL ES 1.1 via PomeHLE GLES1-on-GL2 layer
+PomeHLE::gles: => Success!
+PomeHLE::window: Driver info: OpenGL 2.1 Metal - 91.7 / Apple / Apple M4
+PomeHLE::environment: Launch image: GuestPathBuf("/var/mobile/Applications/00000000-0000-0000-0000-000000000000/FIFA14.app/Default@2x.png")
+PomeHLE::environment: Showing launch image (640x960).
+PomeHLE::mach_o: Loading armv7 slice for "FIFA14"
+PomeHLE::environment: Loaded system dylib "/usr/lib/libz.1.dylib" from "PomeHLE_dylibs/libz.1.dylib" (effective iOS 6.1)
+PomeHLE::mach_o: Loading armv7 slice for "libz.1.dylib"
+PomeHLE::environment: Warning: app binary depends on unimplemented or missing dylib "/System/Library/Frameworks/CoreVideo.framework/CoreVideo"
+PomeHLE::environment: Loaded system dylib "/usr/lib/libxml2.2.dylib" from "PomeHLE_dylibs/libxml2.2.dylib" (effective iOS 6.1)
+PomeHLE::mach_o: Loading armv7 slice for "libxml2.2.dylib"
+PomeHLE::environment: Loaded system dylib "/usr/lib/libsqlite3.dylib" from "PomeHLE_dylibs/libsqlite3.dylib" (effective iOS 6.1)
+PomeHLE::mach_o: Loading armv7 slice for "libsqlite3.dylib"
+PomeHLE::environment: Warning: app binary depends on unimplemented or missing dylib "/System/Library/Frameworks/AdSupport.framework/AdSupport"
+PomeHLE::environment: Warning: app binary depends on unimplemented or missing dylib "/System/Library/Frameworks/iAd.framework/iAd"
+PomeHLE::environment: Warning: app binary depends on unimplemented or missing dylib "/System/Library/Frameworks/EventKit.framework/EventKit"
+PomeHLE::environment: Warning: app binary depends on unimplemented or missing dylib "/System/Library/Frameworks/MobileCoreServices.framework/MobileCoreServices"
+PomeHLE::environment: Loaded system dylib "/usr/lib/libstdc++.6.dylib" from "PomeHLE_dylibs/libstdc++.6.0.9.dylib" (effective iOS 6.1)
+PomeHLE::mach_o: Loading armv7 slice for "libstdc++.6.dylib"
+PomeHLE::environment: Loaded system dylib "/usr/lib/libgcc_s.1.dylib" from "PomeHLE_dylibs/libgcc_s.1.dylib" (effective iOS 6.1)
+PomeHLE::mach_o: Loading armv7 slice for "libgcc_s.1.dylib"
+PomeHLE::mach_o: Adapted ARM32 return value of 10 bundled GNU C++ constructor/destructor symbols
+PomeHLE::dyld: Warning: unhandled external relocation "_NSMetadataItemFSNameKey" in "FIFA14" at 0xaf3d08
+PomeHLE::dyld: Warning: unhandled external relocation "_UIWindowDidBecomeHiddenNotification" in "FIFA14" at 0xaf4800
+PomeHLE::dyld: Warning: unhandled external relocation "_NSMetadataQueryDidUpdateNotification" in "FIFA14" at 0xaf3d18
+PomeHLE::dyld: Warning: unhandled external relocation "_kCLDistanceFilterNone" in "FIFA14" at 0xaf4d18
+PomeHLE::dyld: Warning: unhandled external relocation "_NSMetadataQueryUbiquitousDocumentsScope" in "FIFA14" at 0xaf3d1c
+PomeHLE::dyld: Warning: unhandled external relocation "_AVFileTypeMPEG4" in "FIFA14" at 0xaf3d44
+PomeHLE::dyld: Warning: unhandled external relocation "_SKStoreProductParameterITunesItemIdentifier" in "FIFA14" at 0xaf45c0
+PomeHLE::dyld: Warning: unhandled external relocation "_AVVideoCodecH264" in "FIFA14" at 0xaf3d50
+PomeHLE::dyld: Warning: unhandled external relocation "_kCLErrorDomain" in "FIFA14" at 0xaf4d1c
+PomeHLE::dyld: Warning: unhandled external relocation "_NSMetadataQueryDidFinishGatheringNotification" in "FIFA14" at 0xaf3d14
+PomeHLE::dyld: Warning: unhandled external relocation "_NSMetadataUbiquitousItemPercentDownloadedKey" in "FIFA14" at 0xaf3d24
+PomeHLE::dyld: Warning: unhandled external relocation "_UIApplicationStatusBarOrientationUserInfoKey" in "FIFA14" at 0xaf4868
+PomeHLE::dyld: Warning: unhandled external relocation "dyld_stub_binder" in "FIFA14" at 0xaf3014
+PomeHLE::dyld: Warning: unhandled external relocation "_kCVPixelBufferPixelFormatTypeKey" in "FIFA14" at 0xaf3d6c
+PomeHLE::dyld: Warning: unhandled external relocation "_UIWindowDidBecomeVisibleNotification" in "FIFA14" at 0xaf4804
+PomeHLE::dyld: Warning: unhandled external relocation "_AVVideoCodecKey" in "FIFA14" at 0xaf3d54
+PomeHLE::dyld: Warning: unhandled external relocation "_NSMetadataUbiquitousItemIsDownloadedKey" in "FIFA14" at 0xaf3d20
+PomeHLE::dyld: Warning: unhandled external relocation "_AVAssetExportPresetPassthrough" in "FIFA14" at 0xaf3d40
+PomeHLE::dyld: Warning: unhandled external relocation "_AVVideoHeightKey" in "FIFA14" at 0xaf3d58
+PomeHLE::dyld: Warning: unhandled external relocation "_NSMetadataItemFSSizeKey" in "FIFA14" at 0xaf3d0c
+PomeHLE::dyld: Warning: unhandled external relocation "_kUTTypeImage" in "FIFA14" at 0xaf4754
+PomeHLE::dyld: Warning: unhandled external relocation "_NSMetadataItemURLKey" in "FIFA14" at 0xaf3d10
+PomeHLE::dyld: Warning: unhandled external relocation "_AVVideoWidthKey" in "FIFA14" at 0xaf3d5c
+PomeHLE::dyld: Warning: unhandled non-lazy symbol "dyld_stub_binder" at 0xaf3014 in "FIFA14"
+PomeHLE::dyld: Warning: unhandled non-lazy symbol "_NSMetadataItemFSNameKey" at 0xaf3d08 in "FIFA14"
+PomeHLE::dyld: Warning: unhandled non-lazy symbol "_NSMetadataItemFSSizeKey" at 0xaf3d0c in "FIFA14"
+PomeHLE::dyld: Warning: unhandled non-lazy symbol "_NSMetadataItemURLKey" at 0xaf3d10 in "FIFA14"
+PomeHLE::dyld: Warning: unhandled non-lazy symbol "_NSMetadataQueryDidFinishGatheringNotification" at 0xaf3d14 in "FIFA14"
+PomeHLE::dyld: Warning: unhandled non-lazy symbol "_NSMetadataQueryDidUpdateNotification" at 0xaf3d18 in "FIFA14"
+PomeHLE::dyld: Warning: unhandled non-lazy symbol "_NSMetadataQueryUbiquitousDocumentsScope" at 0xaf3d1c in "FIFA14"
+PomeHLE::dyld: Warning: unhandled non-lazy symbol "_NSMetadataUbiquitousItemIsDownloadedKey" at 0xaf3d20 in "FIFA14"
+PomeHLE::dyld: Warning: unhandled non-lazy symbol "_NSMetadataUbiquitousItemPercentDownloadedKey" at 0xaf3d24 in "FIFA14"
+PomeHLE::dyld: Warning: unhandled non-lazy symbol "_AVAssetExportPresetPassthrough" at 0xaf3d40 in "FIFA14"
+PomeHLE::dyld: Warning: unhandled non-lazy symbol "_AVFileTypeMPEG4" at 0xaf3d44 in "FIFA14"
+PomeHLE::dyld: Warning: unhandled non-lazy symbol "_AVVideoCodecH264" at 0xaf3d50 in "FIFA14"
+PomeHLE::dyld: Warning: unhandled non-lazy symbol "_AVVideoCodecKey" at 0xaf3d54 in "FIFA14"
+PomeHLE::dyld: Warning: unhandled non-lazy symbol "_AVVideoHeightKey" at 0xaf3d58 in "FIFA14"
+PomeHLE::dyld: Warning: unhandled non-lazy symbol "_AVVideoWidthKey" at 0xaf3d5c in "FIFA14"
+PomeHLE::dyld: Warning: unhandled non-lazy symbol "_kCVPixelBufferPixelFormatTypeKey" at 0xaf3d6c in "FIFA14"
+PomeHLE::dyld: Warning: unhandled non-lazy symbol "_SKStoreProductParameterITunesItemIdentifier" at 0xaf45c0 in "FIFA14"
+PomeHLE::dyld: Warning: unhandled non-lazy symbol "_kUTTypeImage" at 0xaf4754 in "FIFA14"
+PomeHLE::dyld: Warning: unhandled non-lazy symbol "_UIWindowDidBecomeHiddenNotification" at 0xaf4800 in "FIFA14"
+PomeHLE::dyld: Warning: unhandled non-lazy symbol "_UIWindowDidBecomeVisibleNotification" at 0xaf4804 in "FIFA14"
+PomeHLE::dyld: Warning: unhandled non-lazy symbol "_UIApplicationStatusBarOrientationUserInfoKey" at 0xaf4868 in "FIFA14"
+PomeHLE::dyld: Warning: unhandled non-lazy symbol "_kCLDistanceFilterNone" at 0xaf4d18 in "FIFA14"
+PomeHLE::dyld: Warning: unhandled non-lazy symbol "_kCLErrorDomain" at 0xaf4d1c in "FIFA14"
+PomeHLE::dyld: Warning: unhandled external relocation "dyld_stub_binder" in "libstdc++.6.dylib" at 0x374d5024
+PomeHLE::dyld: Warning: unhandled external relocation "dyld_stub_binder" in "libgcc_s.1.dylib" at 0x30009000
+PomeHLE::objc::classes: Note: substituting fake class for FBRequest to improve compatibility
+PomeHLE::objc::classes: Note: substituting fake class for FBLoginDialog to improve compatibility
+PomeHLE::objc::classes: Note: substituting fake class for FBDialog to improve compatibility
+PomeHLE::objc::classes: Note: substituting fake class for FBProfilePictureView to improve compatibility
+PomeHLE::objc::classes: Note: substituting fake class for FBRequestBody to improve compatibility
+PomeHLE::objc::classes: Note: substituting fake class for FBRequestMetadata to improve compatibility
+PomeHLE::objc::classes: Note: substituting fake class for FBRequestConnection to improve compatibility
+PomeHLE::objc::classes: Note: substituting fake class for FBURLConnection to improve compatibility
+PomeHLE::objc::classes: Note: substituting fake class for FBSession to improve compatibility
+PomeHLE::objc::classes: Note: substituting fake class for FBSessionTokenCachingStrategyNoOpInstance to improve compatibility
+PomeHLE::objc::classes: Note: substituting fake class for FBSessionTokenCachingStrategy to improve compatibility
+PomeHLE::objc::classes: Note: substituting fake class for FBFrictionlessRequestSettings to improve compatibility
+PomeHLE::objc::classes: Note: substituting fake class for FBCacheIndex to improve compatibility
+PomeHLE::objc::classes: Note: substituting fake class for FBCacheEntityInfo to improve compatibility
+PomeHLE::objc::classes: Note: substituting fake class for FBDataDiskCache to improve compatibility
+PomeHLE::objc::classes: Note: substituting fake class for FBSessionManualTokenCachingStrategy to improve compatibility
+PomeHLE::objc::classes: Note: substituting fake class for FBGraphObjectTableCell to improve compatibility
+PomeHLE::objc::classes: Note: substituting fake class for FBGraphObject to improve compatibility
+PomeHLE::objc::classes: Note: substituting fake class for FBGraphObjectArray to improve compatibility
+PomeHLE::objc::classes: Note: substituting fake class for FBUtility to improve compatibility
+PomeHLE::objc::classes: Note: substituting fake class for FBFriendPickerViewController to improve compatibility
+PomeHLE::objc::classes: Note: substituting fake class for FBGraphObjectTableDataSource to improve compatibility
+PomeHLE::objc::classes: Note: substituting fake class for FBGraphObjectTableSelection to improve compatibility
+PomeHLE::objc::classes: Note: substituting fake class for FBLogger to improve compatibility
+PomeHLE::objc::classes: Note: substituting fake class for FBPlacePickerViewController to improve compatibility
+PomeHLE::objc::classes: Note: substituting fake class for FBGraphObjectPagingLoader to improve compatibility
+PomeHLE::objc::classes: Note: substituting fake class for FBTestSession to improve compatibility
+PomeHLE::objc::classes: Note: substituting fake class for FBFriendPickerCacheDescriptor to improve compatibility
+PomeHLE::objc::classes: Note: substituting fake class for FBPlacePickerCacheDescriptor to improve compatibility
+PomeHLE::objc::classes: Note: substituting fake class for FBCacheDescriptor to improve compatibility
+PomeHLE::objc::classes: Note: substituting fake class for FBLoginView to improve compatibility
+PomeHLE::objc::classes: Note: substituting fake class for FBSettings to improve compatibility
+PomeHLE::objc::classes: Note: substituting fake class for FBUserSettingsViewController to improve compatibility
+PomeHLE::objc::classes: Note: substituting fake class for FBViewController to improve compatibility
+PomeHLE::objc::classes: Note: substituting fake class for FBNativeDialogs to improve compatibility
+PomeHLE::objc::classes: Note: substituting fake class for FBErrorUtility to improve compatibility
+PomeHLE::objc::classes: Note: substituting fake class for FBSystemAccountStoreAdapter to improve compatibility
+PomeHLE::objc::classes: Note: substituting fake class for FBInsights to improve compatibility
+PomeHLE::objc::classes: Note: substituting fake class for FBSessionInsightsState to improve compatibility
+PomeHLE::objc::classes: Note: substituting fake class for FBAccessTokenData to improve compatibility
+PomeHLE::objc::classes: Note: substituting fake class for FBFetchedAppSettings to improve compatibility
+PomeHLE::objc::classes: Note: substituting fake class for FBWebDialogInternalDelegate to improve compatibility
+PomeHLE::objc::classes: Note: substituting fake class for FBWebDialogs to improve compatibility
+PomeHLE::objc::classes: Note: substituting fake class for FBAppBridge to improve compatibility
+PomeHLE::objc::classes: Note: substituting fake class for FBCrypto to improve compatibility
+PomeHLE::objc::classes: Note: substituting fake class for FBAppBridgeTypeToJSONConverter to improve compatibility
+PomeHLE::objc::classes: Note: substituting fake class for FBShareDialogParams to improve compatibility
+PomeHLE::objc::classes: Note: substituting fake class for FBOpenGraphActionShareDialogParams to improve compatibility
+PomeHLE::objc::classes: Note: substituting fake class for FBFrictionlessRecipientCache to improve compatibility
+PomeHLE::objc::classes: Note: substituting fake class for FBLoginDialogParams to improve compatibility
+PomeHLE::objc::classes: Note: substituting fake class for FBDialogsParams to improve compatibility
+PomeHLE::objc::classes: Note: substituting fake class for FBAppCall to improve compatibility
+PomeHLE::objc::classes: Note: substituting fake class for FBDialogsData to improve compatibility
+PomeHLE::objc::classes: Note: substituting fake class for FBAppLinkData to improve compatibility
+PomeHLE::objc::classes: Note: substituting fake class for FBDialogs to improve compatibility
+CPU emulation begins now.
+PomeHLE::environment: Found sorted order ["libgcc_s.1.dylib", "libz.1.dylib", "libsqlite3.dylib", "libstdc++.6.dylib", "libxml2.2.dylib", "FIFA14"]
+FIFA14[0] NIMBLE 13.3.3.4 SETUP (1.2.28.919)
+PomeHLE::frameworks::foundation::ns_locale: The app requested your current locale. ["CN", "CN"] will be reported based on your system region settings.
+PomeHLE::frameworks::foundation::ns_locale: The app requested your preferred languages. ["zh-Hans"] will reported based on your --preferred-languages= option.
+FIFA14[0] NIM LOG: Log level(400)
+FIFA14[0] NIM LOG: Log file path: /var/mobile/Applications/00000000-0000-0000-0000-000000000000/Documents/Nimble.log
+FIFA14[0] NIM NET: Get reachability flag failed
+FIFA14 void InitDataPath()
+PomeHLE::frameworks::foundation::ns_locale: The app requested your preferred languages. ["zh-Hans"] will reported based on your --preferred-languages= option.
+PomeHLE::frameworks::uikit::ui_view_controller: Unable to load 0x364847f0 RootViewController view controller's view by nib, using plain UIView
+PomeHLE::view: setFrame vc=RootViewController vc_addr=364847f0 view=364848a0 before_frame=CGRect { origin: CGPoint { x: 0.0, y: 0.0 }, size: CGSize { width: 320.0, height: 480.0 } } before_bounds=CGRect { origin: CGPoint { x: 0.0, y: 0.0 }, size: CGSize { width: 320.0, height: 480.0 } } new=CGRect { origin: CGPoint { x: 0.0, y: 0.0 }, size: CGSize { width: 320.0, height: 480.0 } }
+PomeHLE::view: setFrame vc=RootViewController vc_addr=364847f0 view=364848a0 before_frame=CGRect { origin: CGPoint { x: -80.0, y: 80.0 }, size: CGSize { width: 480.0, height: 320.0 } } before_bounds=CGRect { origin: CGPoint { x: 0.0, y: 0.0 }, size: CGSize { width: 320.0, height: 480.0 } } new=CGRect { origin: CGPoint { x: 0.0, y: 0.0 }, size: CGSize { width: 320.0, height: 480.0 } }
+PomeHLE::libc::posix_io::statvfs: TODO: statvfs(0xfffff728 Ok("/var/mobile/Applications/00000000-0000-0000-0000-000000000000/Documents/"), 0xfffff6fc) -> 0
+PomeHLE::libc::posix_io::stat: Warning: stat() call, this function is mostly unimplemented [this log will only be shown once]
+FIFA14 void Fifa12::Init()
+PomeHLE::frameworks::system_configuration::sc_network_reachability: TODO: SCNetworkReachabilityCreateWithName((null), 0xa1591a Ok("www.apple.com")) -> 0x364851c0
+FIFA14[0] [NET]Internet is not reachable ||| 3G NO
+PomeHLE::gles: Creating an OpenGL ES 2.0 context:
+PomeHLE::gles: Trying: OpenGL ES 1.1 via PomeHLE GLES1-on-GL2 layer (OpenGL 2.1 shaders, used for OpenGL ES 2.0)
+PomeHLE::gles: => Success!
+PomeHLE::frameworks::opengles::eagl: Driver info: OpenGL 2.1 Metal - 91.7 / Apple / Apple M4
+PomeHLE::frameworks::opengles::eagl: fix_texture_min_filter: OFF. If textured geometry renders as flat black or white shapes on this device, enable the fix-up with --fix-texture-min-filter (or remove --no-fix-texture-min-filter from your options).
+PomeHLE::frameworks::uikit::ui_view::ui_control::ui_text_field: TODO: [(UITextField*) 0x36485510 setAutocorrectionType:1]
+PomeHLE::libc::signal: TODO: sigaction(13, 0xfffffc0c, (null))
+PomeHLE::gles: Creating an OpenGL ES 2.0 context:
+PomeHLE::gles: Trying: OpenGL ES 1.1 via PomeHLE GLES1-on-GL2 layer (OpenGL 2.1 shaders, used for OpenGL ES 2.0)
+PomeHLE::gles: => Success!
+PomeHLE::frameworks::opengles::eagl: Driver info: OpenGL 2.1 Metal - 91.7 / Apple / Apple M4
+PomeHLE::frameworks::opengles::gles_guest: First glViewport(0, 0, 960, 640) [this log will only be shown once]
+
+ ++ device type 3 ++ 
+
+void Fifa12::InitFileSystem()
+LANGUAGE zh-Hans
+LOCALE zh-Hans_CN
+LANGUAGE zh_CN
+init audio paths data/audio/aemsbank.big data/audio/chants.big
+PomeHLE::frameworks::audio_toolbox::audio_session: TODO: AudioSessionInitialize((null), (null), GuestFunction(0x12bd65), (null)) -> 0
+PomeHLE::frameworks::audio_toolbox::audio_session: TODO: AudioSessionSetProperty(1633902964, 4, 0xfffffc34 ([105, 98, 109, 97])) -> 0
+PomeHLE::frameworks::audio_toolbox::audio_session: TODO: AudioSessionSetActive(true) -> 0
+PomeHLE::libc::pthread::thread: TODO: pthread_attr_setschedpolicy(0xfffff9f8, 4) (ignored)
+PomeHLE::libc::pthread::thread: TODO: pthread_attr_setschedparam(0xfffff9f8, sched_param { sched_priority: 47 }) (ignored)
+PomeHLE::objc::properties: TODO: Lock when atomic is set to true in objc_getProperty [this log will only be shown once]
+PomeHLE::objc::properties: TODO: Lock when atomic is set to true in objc_setProperty [this log will only be shown once]
+PomeHLE::frameworks::uikit::ui_view::ui_control::ui_text_field: TODO: [(UITextField*) 0x36485510 setReturnKeyType:9]
+init display viewport 0 960.000000x640.000000 
+PomeHLE::frameworks::opengles::gles_guest: First glClearColor(0, 0, 0, 1) [this log will only be shown once]
+PomeHLE::libc::pthread::thread: TODO: pthread_attr_setschedpolicy(0xfffff7cc, 4) (ignored)
+PomeHLE::libc::pthread::thread: TODO: pthread_attr_setschedparam(0xfffff7cc, sched_param { sched_priority: 33 }) (ignored)
+PomeHLE::libc::pthread::thread: TODO: pthread_attr_setschedpolicy(0x3303dbac, 4) (ignored)
+PomeHLE::libc::pthread::thread: TODO: pthread_attr_setschedparam(0x3303dbac, sched_param { sched_priority: 33 }) (ignored)
+PomeHLE::libc::posix_io::stat: Warning: fstat() call, this function is mostly unimplemented [this log will only be shown once]
+PomeHLE::frameworks::audio_toolbox::audio_queue: Warning: Stream format has non-sensical values: AudioStreamBasicDescription { sample_rate: 44100.0, format_id: "'lpcm'", format_flags: ["kAudioFormatFlagIsSignedInteger"], bytes_per_packet: 2, frames_per_packet: 1, bytes_per_frame: 2, channels_per_frame: 2, bits_per_channel: 16 }
+PomeHLE::frameworks::opengles::gles_guest: First glTexParameteri(target=0xde1, pname=0x2801, param=0x2601) [this log will only be shown once]
+PomeHLE::frameworks::opengles::gles_guest: First glTexImage2D(960x640, internalformat=0x1908, format=0x1908, type=0x1401) (app uploading texture data) [this log will only be shown once]
+PomeHLE::frameworks::opengles::gles_guest: First glClear(mask=0x4500) [this log will only be shown once]
+PomeHLE::frameworks::opengles::gles_guest: First glDrawArrays(mode=0x5, first=0, count=4) (app submitting first draw) [this log will only be shown once]
+PomeHLE::objc::messages: Call to faked class "FBSession" (0xb6924c) class method "alloc". Behaving as if message was sent to nil.
+PomeHLE::objc::messages: Call to faked class "FBSession" (0xb6924c) class method "setActiveSession:". Behaving as if message was sent to nil.
+belgi: -[AppDelegate applicationDidBecomeActive:]
+PomeHLE::objc::messages: Call to faked class "FBAppCall" (0xb6992c) class method "handleDidBecomeActive". Behaving as if message was sent to nil.
+PomeHLE::window: Guest presented its first non-blank frame; hiding launch image.
+PomeHLE::frameworks::audio_toolbox::audio_unit: AudioUnit render diag: rate=44100 hw_rate=44100 max_slice=1024 mixer=false mixer_rate=1 planar=true frames=1024 elapsed_ms=87.30 queued=0 produce=6
+PomeHLE::frameworks::audio_toolbox::audio_unit: AudioUnit render diag: rate=44100 hw_rate=44100 max_slice=1024 mixer=false mixer_rate=1 planar=true frames=1024 elapsed_ms=87.30 queued=0 produce=6
+PomeHLE::frameworks::audio_toolbox::audio_unit: AudioUnit render diag: rate=44100 hw_rate=44100 max_slice=1024 mixer=false mixer_rate=1 planar=true frames=1024 elapsed_ms=87.30 queued=0 produce=6
+FIFA14[0] NIM Running connection <NimbleNetworkConnection: 0x364837c0, url: http://www.akamai.com> failed for error Error Domain=NSURLErrorDomain Code=-1009
+FIFA14[0] NIM NET: Get reachability flag failed
+FIFA14[0] [NET]Internet is not reachable ||| 3G NO
+PomeHLE::frameworks::audio_toolbox::audio_unit: AudioUnit render diag: rate=44100 hw_rate=44100 max_slice=1024 mixer=false mixer_rate=1 planar=true frames=867 elapsed_ms=19.68 queued=2 produce=4
+PomeHLE::frameworks::audio_toolbox::audio_unit: AudioUnit render diag: rate=44100 hw_rate=44100 max_slice=1024 mixer=false mixer_rate=1 planar=true frames=1024 elapsed_ms=19.68 queued=2 produce=4
+FIFA14[0] NIM Running connection <NimbleNetworkConnection: 0x36489020, url: http://www.akamai.com> failed for error Error Domain=NSURLErrorDomain Code=-1009
+PomeHLE::frameworks::audio_toolbox::audio_unit: AudioUnit render diag: rate=44100 hw_rate=44100 max_slice=1024 mixer=false mixer_rate=1 planar=true frames=262 elapsed_ms=5.96 queued=4 produce=2
+PomeHLE::frameworks::audio_toolbox::audio_unit: AudioUnit render diag: rate=44100 hw_rate=44100 max_slice=1024 mixer=false mixer_rate=1 planar=true frames=1024 elapsed_ms=5.96 queued=4 produce=2
+[Graphics] SetViewport(0, 0, 960, 640)
+PomeHLE::libc::posix_io: Warning: open("/var/mobile/Applications/00000000-0000-0000-0000-000000000000/FIFA14.app/situation.ini", 0x0) failed with: DoesNotExist, returning -1
+PomeHLE::libc::posix_io: Warning: open("/var/mobile/Applications/00000000-0000-0000-0000-000000000000/Documents/situation.ini", 0x0) failed with: DoesNotExist, returning -1
+PomeHLE::libc::posix_io: Warning: open("/var/mobile/Applications/00000000-0000-0000-0000-000000000000/FIFA14.app/situation.ini", 0x0) failed with: DoesNotExist, returning -1
+PomeHLE::libc::posix_io: Warning: open("/var/mobile/Applications/00000000-0000-0000-0000-000000000000/FIFA14.app/user.ini", 0x0) failed with: DoesNotExist, returning -1
+PomeHLE::libc::posix_io: Warning: open("/var/mobile/Applications/00000000-0000-0000-0000-000000000000/Documents/user.ini", 0x0) failed with: DoesNotExist, returning -1
+PomeHLE::libc::posix_io: Warning: open("/var/mobile/Applications/00000000-0000-0000-0000-000000000000/FIFA14.app/user.ini", 0x0) failed with: DoesNotExist, returning -1
+PomeHLE::libc::posix_io: Warning: open("/var/mobile/Applications/00000000-0000-0000-0000-000000000000/FIFA14.app/data/audio/mix_onp.ini", 0x0) failed with: DoesNotExist, returning -1
+PomeHLE::libc::posix_io: Warning: open("/var/mobile/Applications/00000000-0000-0000-0000-000000000000/Documents/data/audio/mix_onp.ini", 0x0) failed with: DoesNotExist, returning -1
+PomeHLE::libc::posix_io: Warning: open("/var/mobile/Applications/00000000-0000-0000-0000-000000000000/FIFA14.app/data/audio/mix_onp.ini", 0x0) failed with: DoesNotExist, returning -1
+PomeHLE::libc::posix_io: Warning: open("/var/mobile/Applications/00000000-0000-0000-0000-000000000000/FIFA14.app/data/gui/cro_base", 0x0) failed with: DoesNotExist, returning -1
+PomeHLE::libc::posix_io: Warning: open("/var/mobile/Applications/00000000-0000-0000-0000-000000000000/FIFA14.app/data/gui/cro_base_small", 0x0) failed with: DoesNotExist, returning -1
+PomeHLE::libc::posix_io: Warning: open("/var/mobile/Applications/00000000-0000-0000-0000-000000000000/FIFA14.app/data/gui/cro_feonly", 0x0) failed with: DoesNotExist, returning -1
+PomeHLE::libc::posix_io: Warning: open("/var/mobile/Applications/00000000-0000-0000-0000-000000000000/FIFA14.app/data/gui/cro_base_micro", 0x0) failed with: DoesNotExist, returning -1
+PomeHLE::libc::posix_io: Warning: open("/var/mobile/Applications/00000000-0000-0000-0000-000000000000/FIFA14.app/data/gui/cro_playerheads", 0x0) failed with: DoesNotExist, returning -1
+PomeHLE::libc::posix_io: Warning: open("/var/mobile/Applications/00000000-0000-0000-0000-000000000000/FIFA14.app/gui.ini", 0x0) failed with: DoesNotExist, returning -1
+PomeHLE::libc::posix_io: Warning: open("/var/mobile/Applications/00000000-0000-0000-0000-000000000000/Documents/gui.ini", 0x0) failed with: DoesNotExist, returning -1
+PomeHLE::libc::posix_io: Warning: open("/var/mobile/Applications/00000000-0000-0000-0000-000000000000/FIFA14.app/gui.ini", 0x0) failed with: DoesNotExist, returning -1
+Save File Sizes...
+    - Profile (TRCProfile::SaveData) = 14264 B; 13 KB
+    - Squads (TRCRoster::SaveData) = 268660 B; 262 KB
+    - Tournament (TRCCompetition::SaveData) = 2752720 B; 2688 KB
+    - Tournament2 (TRCCompetition2::SaveData) = 1499212 B; 1464 KB
+    - Career/Manager Mode (TRCCareer::SaveData) = 3423796 B; 3343 KB
+    - Be A Pro (TRCBeAPro::SaveData) = 540212 (527 KB)
+    - Season Mode (TRCSeason::SaveData) = 536288 B; 523 KB
+PomeHLE::libc::posix_io: Warning: open("/var/mobile/Applications/00000000-0000-0000-0000-000000000000/FIFA14.app/Cmn_MasterControls.abk", 0x0) failed with: DoesNotExist, returning -1
+PomeHLE::libc::posix_io: Warning: open("/var/mobile/Applications/00000000-0000-0000-0000-000000000000/Documents/Cmn_MasterControls.abk", 0x0) failed with: DoesNotExist, returning -1
+PomeHLE::libc::posix_io: Warning: open("/var/mobile/Applications/00000000-0000-0000-0000-000000000000/FIFA14.app/Cmn_MasterControls.abk", 0x0) failed with: DoesNotExist, returning -1
+### HttpMgr_Log: ###
+Creating module with a 4096kbyte buffer
+PomeHLE::libc::posix_io: Warning: open("/var/mobile/Applications/00000000-0000-0000-0000-000000000000/Documents//roster/", 0x0) failed with: DoesNotExist, returning -1
+PomeHLE::libc::posix_io: Warning: open("/var/mobile/Applications/00000000-0000-0000-0000-000000000000/Documents//roster", 0x0) failed with: DoesNotExist, returning -1
+PomeHLE::libc::posix_io: Warning: open("/var/mobile/Applications/00000000-0000-0000-0000-000000000000/Library/Caches//fut", 0x0) failed with: DoesNotExist, returning -1
+PomeHLE::libc::posix_io: Warning: open("/var/mobile/Applications/00000000-0000-0000-0000-000000000000/Library/Caches//fut/cache", 0x0) failed with: DoesNotExist, returning -1
+PomeHLE::libc::posix_io: Warning: open("/var/mobile/Applications/00000000-0000-0000-0000-000000000000/Library/Caches//fut/cache/competitions", 0x0) failed with: DoesNotExist, returning -1
+PomeHLE::libc::posix_io: Warning: open("/var/mobile/Applications/00000000-0000-0000-0000-000000000000/Library/Caches//fut/cache/packs", 0x0) failed with: DoesNotExist, returning -1
+PomeHLE::libc::posix_io: Warning: open("/var/mobile/Applications/00000000-0000-0000-0000-000000000000/Library/Caches//fut/cache/packs/loc", 0x0) failed with: DoesNotExist, returning -1
+PomeHLE::libc::posix_io: Warning: open("/var/mobile/Applications/00000000-0000-0000-0000-000000000000/Library/Caches//fut/cache/packs/images", 0x0) failed with: DoesNotExist, returning -1
+PomeHLE::libc::posix_io: Warning: open("/var/mobile/Applications/00000000-0000-0000-0000-000000000000/Library/Caches//fut/cache/mtx", 0x0) failed with: DoesNotExist, returning -1
+PomeHLE::libc::posix_io: Warning: open("/var/mobile/Applications/00000000-0000-0000-0000-000000000000/Library/Caches//fut/cache/leaderboards", 0x0) failed with: DoesNotExist, returning -1
+PomeHLE::libc::posix_io: Warning: open("/var/mobile/Applications/00000000-0000-0000-0000-000000000000/Library/Caches//fut/cache/mm", 0x0) failed with: DoesNotExist, returning -1
+PomeHLE::libc::posix_io: Warning: open("/var/mobile/Applications/00000000-0000-0000-0000-000000000000/Library/Caches//fut/cache/mm/mobilefuthub", 0x0) failed with: DoesNotExist, returning -1
+PomeHLE::libc::posix_io: Warning: open("/var/mobile/Applications/00000000-0000-0000-0000-000000000000/Library/Caches//fut/cache/intro", 0x0) failed with: DoesNotExist, returning -1
+PomeHLE::libc::posix_io: Warning: open("/var/mobile/Applications/00000000-0000-0000-0000-000000000000/Library/Caches/fut/cache/cache.json", 0x0) failed with: DoesNotExist, returning -1
+PomeHLE::libc::posix_io: Warning: open("/var/mobile/Applications/00000000-0000-0000-0000-000000000000/Documents//ipspFlags.dat", 0x0) failed with: DoesNotExist, returning -1
+
+ ++ device type 3 ++ 
+
+PomeHLE::libc::stdio: Tolerating unrecognized fopen() mode flag: 116
+PomeHLE::frameworks::audio_toolbox::audio_unit: AudioUnit render diag: rate=44100 hw_rate=44100 max_slice=1024 mixer=false mixer_rate=1 planar=true frames=1024 elapsed_ms=172.97 queued=0 produce=6
+PomeHLE::frameworks::audio_toolbox::audio_unit: AudioUnit render diag: rate=44100 hw_rate=44100 max_slice=1024 mixer=false mixer_rate=1 planar=true frames=1024 elapsed_ms=172.97 queued=0 produce=6
+PomeHLE::frameworks::audio_toolbox::audio_unit: AudioUnit render diag: rate=44100 hw_rate=44100 max_slice=1024 mixer=false mixer_rate=1 planar=true frames=1024 elapsed_ms=172.97 queued=0 produce=6
+PomeHLE::frameworks::audio_toolbox::audio_unit: AudioUnit render diag: rate=44100 hw_rate=44100 max_slice=1024 mixer=false mixer_rate=1 planar=true frames=43 elapsed_ms=0.98 queued=2 produce=4
+PomeHLE::frameworks::audio_toolbox::audio_unit: AudioUnit render diag: rate=44100 hw_rate=44100 max_slice=1024 mixer=false mixer_rate=1 planar=true frames=1024 elapsed_ms=0.98 queued=2 produce=4
+CONN: switching net status from -2 to -1
+PomeHLE::frameworks::uikit::ui_view: TODO: [(UIView*) 0x36489e10 setContentMode:3]
+PomeHLE::frameworks::media_player::movie_player: TODO: [(MPMoviePlayerController*)0x36489660 initWithContentURL:0x36484ae0 (GuestPathBuf("/var/mobile/Applications/00000000-0000-0000-0000-000000000000/FIFA14.app/video/iphone/ealogo.mp4"))]
+PomeHLE::frameworks::media_player::movie_player: TODO: [(MPMoviePlayerController*) 0x36489660 setScalingMode:2]
+PomeHLE::frameworks::media_player::movie_player: TODO: [(MPMoviePlayerController*) 0x36489660 setControlStyle:0]
+PomeHLE::libc::posix_io: Warning: open("/var/mobile/Applications/00000000-0000-0000-0000-000000000000/FIFA14.app/Cmn_Menu_FE.abk", 0x0) failed with: DoesNotExist, returning -1
+PomeHLE::libc::posix_io: Warning: open("/var/mobile/Applications/00000000-0000-0000-0000-000000000000/Documents/Cmn_Menu_FE.abk", 0x0) failed with: DoesNotExist, returning -1
+PomeHLE::libc::posix_io: Warning: open("/var/mobile/Applications/00000000-0000-0000-0000-000000000000/FIFA14.app/Cmn_Menu_FE.abk", 0x0) failed with: DoesNotExist, returning -1
+PomeHLE::libc::posix_io: Warning: open("/var/mobile/Applications/00000000-0000-0000-0000-000000000000/FIFA14.app/download/console_cl.bin", 0x0) failed with: DoesNotExist, returning -1
+PomeHLE::libc::posix_io: Warning: open("/var/mobile/Applications/00000000-0000-0000-0000-000000000000/Documents/download/console_cl.bin", 0x0) failed with: DoesNotExist, returning -1
+PomeHLE::libc::posix_io: Warning: open("/var/mobile/Applications/00000000-0000-0000-0000-000000000000/FIFA14.app/download/console_cl.bin", 0x0) failed with: DoesNotExist, returning -1
+PomeHLE::libc::posix_io: Warning: open("/var/mobile/Applications/00000000-0000-0000-0000-000000000000/FIFA14.app/Profile", 0x0) failed with: DoesNotExist, returning -1
+PomeHLE::libc::posix_io: Warning: open("/var/mobile/Applications/00000000-0000-0000-0000-000000000000/Documents/Profile", 0x0) failed with: DoesNotExist, returning -1
+PomeHLE::libc::posix_io: Warning: open("/var/mobile/Applications/00000000-0000-0000-0000-000000000000/FIFA14.app/Profile", 0x0) failed with: DoesNotExist, returning -1
+### HttpMgr_Log: ###
+Download failed sslerr=-1)
+### HttpMgr_Log: ###
+Download failed sslerr=-1)
+PomeHLE::libc::posix_io: Warning: open("/var/mobile/Applications/00000000-0000-0000-0000-000000000000/Documents/scriptsave", 0x0) failed with: DoesNotExist, returning -1
+PomeHLE::libc::posix_io: Warning: open("/var/mobile/Applications/00000000-0000-0000-0000-000000000000/FIFA14.app/data/gui/screens/artwork/Backgrounds/OLP-Background-960x640_splash.jpg", 0x0) failed with: DoesNotExist, returning -1
+PomeHLE::frameworks::media_player::movie_player: [(MPMoviePlayerController*)0x36489660 play]
+PomeHLE::frameworks::media_player::movie_player: Playing movie GuestPathBuf("/var/mobile/Applications/00000000-0000-0000-0000-000000000000/FIFA14.app/video/iphone/ealogo.mp4")
+PomeHLE::frameworks::media_player::movie_player: Movie playback finished
+PomeHLE::frameworks::media_player::movie_player: TODO: [(MPMoviePlayerController*)0x36489660 pause]
+PomeHLE::frameworks::media_player::movie_player: [(MPMoviePlayerController*)0x36489660 stop]

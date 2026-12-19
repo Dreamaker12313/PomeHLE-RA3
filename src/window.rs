@@ -96,6 +96,18 @@ fn size_for_orientation(
         DeviceOrientation::LandscapeRight => (height * scale_hack, width * scale_hack),
     }
 }
+pub(crate) fn input_coordinate_bounds(
+    portrait_size: (u32, u32),
+    orientation: DeviceOrientation,
+    ios8_coords: bool,
+) -> (u32, u32) {
+    let orientation = if ios8_coords {
+        orientation
+    } else {
+        DeviceOrientation::Portrait
+    };
+    size_for_orientation(portrait_size, orientation, NonZeroU32::new(1).unwrap())
+}
 fn transform_screen_coords(
     (in_x, in_y): Coords,
     (vx, vy, vw, vh): (i32, i32, u32, u32),
@@ -2688,6 +2700,18 @@ impl Window {
         )
     }
 
+    /// The bounds of the coordinate space guest touch handlers receive.
+    /// Before iOS 8.0, touches stay in portrait space regardless of the
+    /// interface orientation; on iOS 8.0+, touches are in the current
+    /// interface orientation's space.
+    pub fn input_coordinate_bounds(&self) -> (u32, u32) {
+        input_coordinate_bounds(
+            self.portrait_size,
+            self.device_orientation,
+            self.ios8_coords,
+        )
+    }
+
     /// Get the region of the on-screen window (x, y, width, height) used to
     /// display the app content.
     ///
@@ -3152,6 +3176,33 @@ mod selected_screen_geometry_tests {
                 );
             }
         }
+    }
+
+    #[test]
+    fn touch_coordinate_bounds_follow_effective_version_and_orientation() {
+        let portrait = (320, 568);
+        // Pre-iOS 8 touches stay in portrait coordinates even in landscape.
+        assert_eq!(
+            input_coordinate_bounds(portrait, DeviceOrientation::LandscapeLeft, false),
+            (320, 568)
+        );
+        // iOS 8+ uses the interface orientation's coordinate space.
+        assert_eq!(
+            input_coordinate_bounds(portrait, DeviceOrientation::LandscapeLeft, true),
+            (568, 320)
+        );
+        assert_eq!(
+            input_coordinate_bounds(portrait, DeviceOrientation::LandscapeRight, true),
+            (568, 320)
+        );
+        assert_eq!(
+            input_coordinate_bounds(portrait, DeviceOrientation::Portrait, true),
+            (320, 568)
+        );
+        assert_eq!(
+            input_coordinate_bounds(portrait, DeviceOrientation::PortraitUpsideDown, true),
+            (320, 568)
+        );
     }
 
     #[test]

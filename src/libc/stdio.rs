@@ -152,6 +152,7 @@ fn fopen(env: &mut Environment, filename: ConstPtr<u8>, mode: ConstPtr<u8>) -> M
         _ => unreachable!(),
     };
 
+    let _ = &filename;
     match posix_io::open_direct(env, filename, flags) {
         -1 => Ptr::null(),
         fd => {

@@ -6,12 +6,14 @@
 //! `UIScrollView`.
 
 pub mod ui_text_view;
+use crate::frameworks::core_graphics::cg_affine_transform::CGAffineTransform;
 use crate::frameworks::core_graphics::{CGFloat, CGPoint, CGRect, CGSize};
 use crate::frameworks::foundation::NSInteger;
 use crate::objc::{
     id, impl_HostObject_with_superclass, msg, nil, objc_classes, todo_objc_setter, ClassExports,
     NSZonePtr, SEL,
 };
+use crate::Environment;
 
 type UIScrollViewIndicatorStyle = NSInteger;
 
@@ -22,6 +24,9 @@ pub struct UIScrollViewHostObject {
     scroll_enabled: bool,
     content_offset: CGPoint,
     content_size: CGSize,
+    minimum_zoom_scale: CGFloat,
+    maximum_zoom_scale: CGFloat,
+    zoom_scale: CGFloat,
 }
 impl_HostObject_with_superclass!(UIScrollViewHostObject);
 impl Default for UIScrollViewHostObject {
@@ -35,6 +40,9 @@ impl Default for UIScrollViewHostObject {
                 width: 0.0,
                 height: 0.0,
             },
+            minimum_zoom_scale: 1.0,
+            maximum_zoom_scale: 1.0,
+            zoom_scale: 1.0,
         }
     }
 }
@@ -122,6 +130,34 @@ pub const CLASSES: ClassExports = objc_classes! {
     todo_objc_setter!(this, style);
 }
 
+- (CGFloat)minimumZoomScale {
+    env.objc.borrow::<UIScrollViewHostObject>(this).minimum_zoom_scale
+}
+- (())setMinimumZoomScale:(CGFloat)scale {
+    if scale.is_finite() {
+        env.objc.borrow_mut::<UIScrollViewHostObject>(this).minimum_zoom_scale = scale;
+    }
+}
+
+- (CGFloat)maximumZoomScale {
+    env.objc.borrow::<UIScrollViewHostObject>(this).maximum_zoom_scale
+}
+- (())setMaximumZoomScale:(CGFloat)scale {
+    if scale.is_finite() {
+        env.objc.borrow_mut::<UIScrollViewHostObject>(this).maximum_zoom_scale = scale;
+    }
+}
+
+- (CGFloat)zoomScale {
+    env.objc.borrow::<UIScrollViewHostObject>(this).zoom_scale
+}
+- (())setZoomScale:(CGFloat)scale {
+    set_zoom_scale(env, this, scale);
+}
+- (())setZoomScale:(CGFloat)scale animated:(bool)_animated {
+    set_zoom_scale(env, this, scale);
+}
+
 - (())touchesMoved:(id)touches // NSSet* of UITouch*
          withEvent:(id)_event { // UIEvent*
     let scroll_enabled: bool = msg![env; this scrollEnabled];
@@ -175,3 +211,49 @@ pub const CLASSES: ClassExports = objc_classes! {
 @end
 
 };
+
+/// Apply a new zoom scale, clamping it to the scroll view's configured range,
+/// scaling the zooming view returned by the delegate, and notifying the
+/// delegate (matching UIScrollView's basic zoom contract).
+fn set_zoom_scale(env: &mut Environment, this: id, scale: CGFloat) {
+    if !scale.is_finite() || scale <= 0.0 {
+        return;
+    }
+    let (minimum, maximum, delegate) = {
+        let host = env.objc.borrow::<UIScrollViewHostObject>(this);
+        (
+            host.minimum_zoom_scale,
+            host.maximum_zoom_scale,
+            host.delegate,
+        )
+    };
+    let zoom_scale = if minimum <= maximum {
+        scale.clamp(minimum, maximum)
+    } else {
+        scale
+    };
+    env.objc
+        .borrow_mut::<UIScrollViewHostObject>(this)
+        .zoom_scale = zoom_scale;
+    if delegate == nil {
+        return;
+    }
+    let view_sel: SEL = env
+        .objc
+        .register_host_selector("viewForZoomingInScrollView:".to_string(), &mut env.mem);
+    let responds_to_view: bool = msg![env; delegate respondsToSelector:view_sel];
+    if responds_to_view {
+        let view: id = msg![env; delegate viewForZoomingInScrollView:this];
+        if view != nil {
+            let transform = CGAffineTransform::make_scale(zoom_scale, zoom_scale);
+            () = msg![env; view setTransform:transform];
+        }
+    }
+    let did_zoom_sel: SEL = env
+        .objc
+        .register_host_selector("scrollViewDidZoom:".to_string(), &mut env.mem);
+    let responds_to_did_zoom: bool = msg![env; delegate respondsToSelector:did_zoom_sel];
+    if responds_to_did_zoom {
+        () = msg![env; delegate scrollViewDidZoom:this];
+    }
+}

@@ -31,7 +31,7 @@ pub use bundle::BundleData;
 
 use crate::paths;
 use std::cell::RefCell;
-use std::collections::HashMap;
+use std::collections::BTreeMap;
 use std::fs;
 use std::fs::File;
 use std::io::{Read, Seek, Write};
@@ -76,13 +76,13 @@ enum FsNode {
         writeable: bool,
     },
     Directory {
-        children: HashMap<String, FsNode>,
+        children: BTreeMap<String, FsNode>,
         writeable: Option<PathBuf>,
     },
 }
 impl FsNode {
     fn from_host_dir(host_path: &Path, writeable: bool) -> Self {
-        let mut children = HashMap::new();
+        let mut children = BTreeMap::new();
         for entry in std::fs::read_dir(host_path).unwrap() {
             let entry = entry.unwrap();
             let kind = entry.file_type().unwrap();
@@ -126,7 +126,7 @@ impl FsNode {
 
     fn dir() -> Self {
         FsNode::Directory {
-            children: HashMap::new(),
+            children: BTreeMap::new(),
             writeable: None,
         }
     }
@@ -800,7 +800,7 @@ impl Fs {
             usr_lib = usr_lib.with_child("libc++.1.dylib", FsNode::resource_file(libcxx_resource));
         }
 
-        let mut app_dir_children = HashMap::new();
+        let mut app_dir_children = BTreeMap::new();
         let bundle_node = app_bundle.into_fs_node();
         let legacy_gods_bundle = (bundle_id == "com.wiyun.thegods").then(|| bundle_node.clone());
         app_dir_children.insert(bundle_dir_name, bundle_node);
@@ -947,7 +947,7 @@ impl Fs {
         red_alert_bundle: Option<&GuestPathBuf>,
         parents: &[&str],
         name: &'a str,
-        children: &HashMap<String, FsNode>,
+        children: &BTreeMap<String, FsNode>,
     ) -> std::borrow::Cow<'a, str> {
         if children.contains_key(name) {
             return std::borrow::Cow::Borrowed(name);
@@ -1266,7 +1266,6 @@ impl Fs {
         assert!(!truncate || write || append);
 
         let path = path.as_ref();
-
         // Host font files are read-only and live outside the guest tree.
         if read && !write && !append && !create && !truncate && self.lookup_node(path).is_none() {
             if let Some(host_path) = Self::host_font_file(path) {
@@ -1531,7 +1530,7 @@ impl Fs {
         children.insert(
             new_dir_name,
             FsNode::Directory {
-                children: HashMap::new(),
+                children: BTreeMap::new(),
                 writeable: Some(host_path),
             },
         );
@@ -1571,5 +1570,48 @@ mod resource_name_tests {
 
         assert_eq!(alias, Some("/res/libstdc++.6.0.9.dylib"));
         assert_eq!(alias, canonical);
+    }
+}
+
+#[cfg(test)]
+mod directory_order_tests {
+    use super::*;
+
+    #[test]
+    fn enumerate_directory_names_in_sorted_order() {
+        let fonts = FsNode::dir()
+            .with_child(
+                "HelveticaNeueLTStd-MdCn.ttf",
+                FsNode::resource_file("/res/Helvetica.ttf".to_string()),
+            )
+            .with_child(
+                "GBYenRound-Bold.ttf",
+                FsNode::resource_file("/res/GBYenRound.ttf".to_string()),
+            )
+            .with_child(
+                "AsiaDinaru-EA-Euro.ttf",
+                FsNode::resource_file("/res/AsiaDinaru.ttf".to_string()),
+            )
+            .with_child(
+                "FIFA09_JA_PSP.ttf",
+                FsNode::resource_file("/res/FIFA09.ttf".to_string()),
+            );
+        let fs = Fs {
+            root: FsNode::dir().with_child("fonts", fonts),
+            working_directory: GuestPathBuf::from("/".to_string()),
+            home_directory: GuestPathBuf::from("/".to_string()),
+            red_alert_bundle: None,
+        };
+
+        let names: Vec<&str> = fs.enumerate(GuestPath::new("/fonts")).unwrap().collect();
+        assert_eq!(
+            names,
+            vec![
+                "AsiaDinaru-EA-Euro.ttf",
+                "FIFA09_JA_PSP.ttf",
+                "GBYenRound-Bold.ttf",
+                "HelveticaNeueLTStd-MdCn.ttf",
+            ]
+        );
     }
 }

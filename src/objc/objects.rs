@@ -211,6 +211,48 @@ impl super::ObjC {
         mem.read(object).isa
     }
 
+    /// Adopt an Objective-C object constructed directly in guest memory
+    /// (e.g. `calloc` followed by a direct `isa` write, as JSONKit does for
+    /// `JKDictionary`). Such objects bypass `+alloc`/`NSAllocateObject`, so
+    /// there is no host-side entry yet. Give them a trivial host object with
+    /// an initial refcount of 1, matching `+alloc`, so retain/release/dealloc
+    /// work normally. Only heap allocation starts whose `isa` names a valid
+    /// non-metaclass class are adopted; stack blocks and static objects are
+    /// left alone.
+    pub fn adopt_guest_object(&mut self, object: id, mem: &mut Mem) -> bool {
+        if object == nil || self.objects.contains_key(&object) {
+            return false;
+        }
+        let isa = Self::read_isa(object, mem);
+        let Some(class_entry) = self.objects.get(&isa) else {
+            return false;
+        };
+        let Some(class_host_object) = class_entry
+            .host_object
+            .as_any()
+            .downcast_ref::<ClassHostObject>()
+        else {
+            return false;
+        };
+        if class_host_object.is_metaclass {
+            return false;
+        }
+        let Some(allocation_size) = mem.default_allocation_size(object.cast_const().cast()) else {
+            return false;
+        };
+        if allocation_size < class_host_object.instance_size {
+            return false;
+        }
+        self.objects.insert(
+            object,
+            HostObjectEntry {
+                host_object: Box::new(TrivialHostObject),
+                refcount: Some(NonZeroU32::new(1).unwrap()),
+            },
+        );
+        true
+    }
+
     fn alloc_object_inner(
         &mut self,
         isa: Class,
@@ -224,7 +266,17 @@ impl super::ObjC {
 
         let ptr: MutPtr<objc_object> = mem.alloc(instance_size).cast();
         mem.write(ptr, guest_object);
-        assert!(!self.objects.contains_key(&ptr));
+        if let Some(existing) = self.objects.get(&ptr) {
+            panic!(
+                "alloc_object_inner: ptr {:?} already tracked (existing host object: {:?}, refcount: {:?}); new isa: {:?} ({:?}), size {}",
+                ptr,
+                existing.host_object.type_name(),
+                existing.refcount,
+                isa,
+                self.try_get_class_name(isa),
+                instance_size
+            );
+        }
         self.objects.insert(
             ptr,
             HostObjectEntry {

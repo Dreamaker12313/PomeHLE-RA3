@@ -85,6 +85,7 @@ const CONSTANTS: ConstantExports = &[
     ),
     // From UIKit's additions to `NSAttributedString`.
     ("_NSFontAttributeName", HostConstant::NSString("NSFont")),
+    ("_NSShadowAttributeName", HostConstant::NSString("NSShadow")),
 ];
 
 /// PomeHLE doesn't emulate an active Guided Access session.
@@ -101,6 +102,7 @@ const FUNCTIONS: FunctionExports = &[
 ];
 
 pub mod ns_paragraph_style;
+pub mod ns_shadow;
 pub mod ui_accelerometer;
 pub mod ui_action_sheet;
 pub mod ui_activity;
@@ -172,6 +174,7 @@ pub const DYLIB: crate::dyld::HostDylib = crate::dyld::HostDylib {
         ui_activity::CLASSES,
         ui_action_sheet::CLASSES,
         ns_paragraph_style::CLASSES,
+        ns_shadow::CLASSES,
         ui_accelerometer::CLASSES,
         ui_activity_indicator_view::CLASSES,
         ui_application::CLASSES,

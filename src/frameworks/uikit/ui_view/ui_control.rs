@@ -233,7 +233,7 @@ pub const CLASSES: ClassExports = objc_classes! {
 - (())touchesBegan:(id)touches // NSSet* of UITouch*
          withEvent:(id)event { // UIEvent*
     let enabled: bool = msg![env; this isEnabled];
-    eprintln!("PomeHLE::control: touchesBegan this={:x} class={:?} enabled={}", this.to_bits(), env.objc.try_get_class_name(crate::objc::ObjC::read_isa(this, &env.mem)), enabled);
+    eprintln!("PomeHLE::control: touchesBegan this={:x} class={:?} enabled={}", this.to_bits(), env.objc.try_get_class_name_of_object(this, &env.mem), enabled);
     if !enabled {
         return;
     }
@@ -304,7 +304,7 @@ pub const CLASSES: ClassExports = objc_classes! {
 
     let new_pos: CGPoint = msg![env; touch locationInView:this];
     let is_inside = msg![env; this pointInside:new_pos withEvent:event];
-    eprintln!("PomeHLE::control: touchesEnded this={:x} class={:?} local={:?} inside={}", this.to_bits(), env.objc.try_get_class_name(crate::objc::ObjC::read_isa(this, &env.mem)), new_pos, is_inside);
+    eprintln!("PomeHLE::control: touchesEnded this={:x} class={:?} local={:?} inside={}", this.to_bits(), env.objc.try_get_class_name_of_object(this, &env.mem), new_pos, is_inside);
 
     // TODO: unclear if this is meant to be affected by tracking
     send_actions(env, this, event, match is_inside {

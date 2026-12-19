@@ -56,6 +56,7 @@ pub struct AudioBuffer {
     pub data_byte_size: u32,
     pub data: MutVoidPtr,
 }
+unsafe impl SafeRead for AudioBuffer {}
 
 // TODO: Other scopes
 const kAudioUnitScope_Global: AudioUnitScope = 0;
@@ -1343,6 +1344,19 @@ pub fn render_audio_unit(env: &mut Environment, audio_unit: AudioUnit) {
             == (kAudioFormatFlagIsSignedInteger | kAudioFormatFlagIsNonInterleaved)
         && stream_format.format_flags & kAudioFormatFlagIsBigEndian == 0;
     let planar_stereo = planar_stereo_float || planar_stereo_int;
+    // Some apps (FIFA 14's EAAudioCore) hand a stereo 16-bit stream to a
+    // format converter without setting kAudioFormatFlagIsNonInterleaved, but
+    // with a frame size of one 16-bit sample rather than one interleaved
+    // stereo frame. An interleaved stereo frame would need 4 bytes, so the
+    // stream is unambiguous: two non-interleaved 16-bit planes. Their render
+    // callback confirms it, filling one mono 16-bit buffer per channel.
+    let planar_int16 = !planar_stereo
+        && stream_format.format_id == kAudioFormatLinearPCM
+        && stream_format.bits_per_channel == 16
+        && stream_format.channels_per_frame == 2
+        && stream_format.bytes_per_frame == 2
+        && stream_format.format_flags & kAudioFormatFlagIsFloat == 0;
+    let planar_stereo = planar_stereo || planar_int16;
     let sample_rate = if planar_stereo_float {
         stream_format.sample_rate
     } else {
@@ -1574,6 +1588,47 @@ pub fn render_audio_unit(env: &mut Environment, audio_unit: AudioUnit) {
         if render_is_active(env, &call) {
             call_render_notifies(env, &call, 1 << 3);
         }
+        // The render callback may either fill the buffers we handed it or
+        // replace their `mData`/`mDataByteSize` with pointers into storage of
+        // its own (EA's EAAudioCore points them straight into its ring buffer
+        // planes). Re-read the AudioBufferList after the callback so both
+        // styles work.
+        let (rendered_first, rendered_second) = {
+            let list_addr = audio_buffer_list.cast::<u8>();
+            let number_buffers = env.mem.read(list_addr.cast::<u32>());
+            let first: AudioBuffer = env.mem.read((list_addr + 4).cast::<AudioBuffer>());
+            let second = if number_buffers >= 2 && planar_stereo {
+                Some(env.mem.read((list_addr + 16).cast::<AudioBuffer>()))
+            } else {
+                None
+            };
+            (first, second)
+        };
+        // A render callback may report fewer frames than requested: it can
+        // shrink `mDataByteSize`, or zero it when it has nothing to render at
+        // all, which is how EA's AUGraph ring buffer signals starvation.
+        // Queue only what it actually produced, and stop pumping this round
+        // once it comes up short — padding the remainder with silence both
+        // drowns the real audio and drains the producer's ring.
+        // A starved callback nulls out `mData` as well as `mDataByteSize`, so
+        // treat a null pointer like an empty buffer rather than slicing the
+        // null page.
+        let rendered_left = rendered_first.data;
+        let rendered_right = rendered_second
+            .map(|buffer| buffer.data)
+            .filter(|ptr| ptr.to_bits() != 0);
+        let produced_bytes = if rendered_left.to_bits() == 0 {
+            0
+        } else {
+            rendered_first.data_byte_size.min(buffer_size)
+        };
+        let produced_frames = if produced_bytes == 0 {
+            0
+        } else if planar_stereo {
+            produced_bytes / bytes_per_channel
+        } else {
+            produced_bytes / actual_bytes_per_frame
+        };
         env.mem.free(timestamp.cast());
 
         // Guest callbacks may stop or dispose the unit while a render is
@@ -1609,6 +1664,17 @@ pub fn render_audio_unit(env: &mut Environment, audio_unit: AudioUnit) {
             return;
         }
 
+        if produced_frames == 0 {
+            env.mem.free(action_flags.cast_void());
+            env.mem.free(buffer1Data.cast_void());
+            if let Some(buffer2Data) = buffer2Data {
+                env.mem.free(buffer2Data.cast_void());
+            }
+            env.mem.free(audio_buffer_list.cast_void());
+            break;
+        }
+        let starved = produced_frames < number_frames;
+
         let at_state = &mut env.framework_state.audio_toolbox;
         let context = at_state
             .al_context
@@ -1616,19 +1682,38 @@ pub fn render_audio_unit(env: &mut Environment, audio_unit: AudioUnit) {
 
         let (al_format, processed_data) = if planar_stereo_float {
             let output = interleave_float_stereo(
-                env.mem.bytes_at(buffer1Data.cast(), buffer_size),
-                env.mem.bytes_at(buffer2Data.unwrap().cast(), buffer_size),
+                env.mem.bytes_at(rendered_left.cast(), produced_bytes),
+                env.mem.bytes_at(
+                    rendered_right.unwrap_or(rendered_left).cast(),
+                    produced_bytes,
+                ),
+            );
+            (AL_FORMAT_STEREO16, output)
+        } else if planar_int16 {
+            let output = interleave_int16_stereo(
+                env.mem.bytes_at(rendered_left.cast(), produced_bytes),
+                env.mem.bytes_at(
+                    rendered_right.unwrap_or(rendered_left).cast(),
+                    produced_bytes,
+                ),
             );
             (AL_FORMAT_STEREO16, output)
         } else if planar_stereo_int {
             let output = interleave_int32_stereo(
-                env.mem.bytes_at(buffer1Data.cast(), buffer_size),
-                env.mem.bytes_at(buffer2Data.unwrap().cast(), buffer_size),
+                env.mem.bytes_at(rendered_left.cast(), produced_bytes),
+                env.mem.bytes_at(
+                    rendered_right.unwrap_or(rendered_left).cast(),
+                    produced_bytes,
+                ),
             );
             (AL_FORMAT_STEREO16, output)
         } else {
-            let (format, _, data) =
-                decode_buffer(&env.mem, &stream_format, buffer1Data.cast(), buffer_size);
+            let (format, _, data) = decode_buffer(
+                &env.mem,
+                &stream_format,
+                rendered_left.cast(),
+                produced_bytes,
+            );
             (format, data)
         };
 
@@ -1676,7 +1761,12 @@ pub fn render_audio_unit(env: &mut Environment, audio_unit: AudioUnit) {
 
         // Accumulate the sample time across pre-buffered buffers; the host
         // object is written back once, after the loop.
-        sample_time += f64::from(number_frames);
+        sample_time += f64::from(produced_frames);
+        if starved {
+            // The producer's ring is empty: asking again right away would only
+            // hand us another silent buffer.
+            break;
+        }
     } // for produce_index
 
     // Return the recycled-but-unused buffers to the driver once, now that
@@ -1768,6 +1858,17 @@ fn interleave_float_stereo(left: &[u8], right: &[u8]) -> Vec<u8> {
     output
 }
 
+fn interleave_int16_stereo(left: &[u8], right: &[u8]) -> Vec<u8> {
+    let left = left.as_chunks::<2>().0;
+    let right = right.as_chunks::<2>().0;
+    let mut output = Vec::with_capacity((left.len() + right.len()) * 2);
+    for (l, r) in left.iter().zip(right.iter()) {
+        output.extend_from_slice(l);
+        output.extend_from_slice(r);
+    }
+    output
+}
+
 fn interleave_int32_stereo(left: &[u8], right: &[u8]) -> Vec<u8> {
     let left = left.as_chunks::<4>().0;
     let right = right.as_chunks::<4>().0;
@@ -1779,6 +1880,27 @@ fn interleave_int32_stereo(left: &[u8], right: &[u8]) -> Vec<u8> {
         output.extend_from_slice(&(r as i16).to_le_bytes());
     }
     output
+}
+
+#[cfg(test)]
+#[test]
+fn planar_int16_audio_interleaves_channels() {
+    let left: Vec<u8> = [i16::MIN, 0, i16::MAX]
+        .into_iter()
+        .flat_map(i16::to_le_bytes)
+        .collect();
+    let right: Vec<u8> = [1_i16, -1, 0]
+        .into_iter()
+        .flat_map(i16::to_le_bytes)
+        .collect();
+    let audio = interleave_int16_stereo(&left, &right);
+    let samples: Vec<i16> = audio
+        .as_chunks::<2>()
+        .0
+        .iter()
+        .map(|bytes| i16::from_le_bytes(*bytes))
+        .collect();
+    assert_eq!(samples, vec![i16::MIN, 1, 0, -1, i16::MAX, 0]);
 }
 
 #[cfg(test)]

@@ -207,6 +207,10 @@ pub const CLASSES: ClassExports = objc_classes! {
     }
 
     let vc = env.objc.borrow::<UIViewHostObject>(view).view_controller;
+    // A status bar orientation requested while the controller was being
+    // constructed can now be checked against the controller's supported
+    // orientations before autorotation uses the device orientation.
+    crate::frameworks::uikit::ui_application::apply_pending_status_bar_orientation(env, vc);
     () = msg![env; vc viewWillAppear:false];
     () = msg_super![env; this addSubview:view];
     () = msg![env; vc viewDidAppear:false];
@@ -239,21 +243,8 @@ pub const CLASSES: ClassExports = objc_classes! {
         // iOS 6 replaced shouldAutorotateToInterfaceOrientation: with
         // shouldAutorotate and supportedInterfaceOrientations, and no longer
         // calls the old method. Use the new ones if the app implements them.
-        let check_orientation = |env: &mut crate::Environment, o: crate::frameworks::uikit::ui_application::UIInterfaceOrientation| -> bool {
-            if env.objc.object_has_method_named(&env.mem, vc, "supportedInterfaceOrientations") {
-                let should_autorotate: bool = if env.objc.object_has_method_named(&env.mem, vc, "shouldAutorotate") {
-                    msg![env; vc shouldAutorotate]
-                } else {
-                    true
-                };
-                let mask: NSUInteger = msg![env; vc supportedInterfaceOrientations];
-                should_autorotate && (mask & (1 << o)) != 0
-            } else {
-                msg![env; vc shouldAutorotateToInterfaceOrientation:o]
-            }
-        };
         let mut orientation = orientation;
-        let mut should = check_orientation(env, orientation);
+        let mut should = view_controller_supports_orientation(env, vc, orientation);
         log_dbg!("[{:?} shouldAutorotateToInterfaceOrientation:{:?}] => {:?}", vc, orientation, should);
         // If Info.plist listed both landscape orientations (with LandscapeLeft
         // first) but the view controller only accepts the opposite landscape
@@ -273,7 +264,7 @@ pub const CLASSES: ClassExports = objc_classes! {
                 _ => None,
             };
             if let Some((alt_interface, alt_device)) = alt {
-                if check_orientation(env, alt_interface) {
+                if view_controller_supports_orientation(env, vc, alt_interface) {
                     log_dbg!(
                         "[{:?}] rejected orientation {:?}, switching to supported landscape orientation {:?}",
                         vc,
@@ -415,6 +406,73 @@ pub const CONSTANTS: ConstantExports = &[(
     "_UIWindowDidBecomeKeyNotification",
     HostConstant::NSString(UIWindowDidBecomeKeyNotification),
 )];
+
+/// Ask a view controller whether it accepts an interface orientation, using
+/// the iOS 6+ autorotation API when the controller overrides it and the legacy
+/// pre-iOS 6 method otherwise.
+pub(crate) fn view_controller_supports_orientation(
+    env: &mut crate::Environment,
+    vc: id,
+    orientation: crate::frameworks::uikit::ui_application::UIInterfaceOrientation,
+) -> bool {
+    if env
+        .objc
+        .object_has_method_named(&env.mem, vc, "supportedInterfaceOrientations")
+    {
+        let should_autorotate: bool =
+            if env
+                .objc
+                .object_has_method_named(&env.mem, vc, "shouldAutorotate")
+            {
+                msg![env; vc shouldAutorotate]
+            } else {
+                true
+            };
+        let mask: NSUInteger = msg![env; vc supportedInterfaceOrientations];
+        should_autorotate && (mask & (1 << orientation)) != 0
+    } else {
+        msg![env; vc shouldAutorotateToInterfaceOrientation:orientation]
+    }
+}
+
+/// Return the root view controller of the key window, or of the most recent
+/// window that has one (a main window may receive its root view controller
+/// before it is made key).
+pub(crate) fn active_root_view_controller(env: &crate::Environment) -> Option<id> {
+    let state = &env.framework_state.uikit.ui_view.ui_window;
+    if let Some(window) = state.key_window {
+        if let Some(&vc) = state.root_view_controllers.get(&window) {
+            return Some(vc);
+        }
+    }
+    if let Some(vc) = state
+        .windows
+        .iter()
+        .rev()
+        .find_map(|window| state.root_view_controllers.get(window).copied())
+    {
+        return Some(vc);
+    }
+    // Pre-iOS 6 apps often add the controller's view directly with
+    // `-[UIWindow addSubview:]` instead of using `rootViewController`.
+    let subviews: Vec<id> = state
+        .windows
+        .iter()
+        .rev()
+        .flat_map(|&window| {
+            env.objc
+                .borrow::<UIViewHostObject>(window)
+                .subviews
+                .iter()
+                .rev()
+                .copied()
+        })
+        .collect();
+    subviews.into_iter().find_map(|view| {
+        let vc = env.objc.borrow::<UIViewHostObject>(view).view_controller;
+        (vc != nil).then_some(vc)
+    })
+}
 
 /// Keep an already allocated portrait EAGL surface on pre-iOS-7 profiles
 /// unless its view can relayout after rotating.

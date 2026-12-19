@@ -60,6 +60,63 @@ pub struct State {
     graphs: HashMap<AUGraph, Graph>,
 }
 
+fn describe_component(desc: &ComponentDescription) -> String {
+    let (kind, subtype, manuf, flags, mask) = (
+        desc.component_type,
+        desc.component_sub_type,
+        desc.component_manufacturer,
+        desc.component_flags,
+        desc.component_flags_mask,
+    );
+    format!(
+        "type={} subtype={} manuf={} flags={:#x} mask={:#x}",
+        crate::frameworks::core_audio_types::debug_fourcc(kind),
+        crate::frameworks::core_audio_types::debug_fourcc(subtype),
+        crate::frameworks::core_audio_types::debug_fourcc(manuf),
+        flags,
+        mask,
+    )
+}
+
+fn log_graph_state(env: &mut Environment, graph: AUGraph, context: &str) {
+    let Some(state) = env
+        .framework_state
+        .audio_toolbox
+        .au_graph
+        .graphs
+        .get(&graph)
+    else {
+        log_dbg!("AUGraph {}: graph {:?} not found", context, graph);
+        return;
+    };
+    log_dbg!(
+        "AUGraph {}: graph={:?} opened={} initialized={} next_node={}",
+        context,
+        graph,
+        state.unit.is_some(),
+        state.initialized,
+        state.next_node
+    );
+    let nodes: Vec<(AUNode, String)> = state
+        .nodes
+        .iter()
+        .map(|(&node, desc)| (node, describe_component(desc)))
+        .collect();
+    for (node, desc) in nodes {
+        log_dbg!("AUGraph {}: node {} {}", context, node, desc);
+    }
+    for c in &state.connections {
+        log_dbg!(
+            "AUGraph {}: connection {}:{} -> {}:{}",
+            context,
+            c.source,
+            c._source_bus,
+            c.destination,
+            c.destination_bus
+        );
+    }
+}
+
 fn NewAUGraph(env: &mut Environment, out_graph: MutPtr<AUGraph>) -> OSStatus {
     return_if_null!(out_graph);
     let graph = env.mem.alloc_and_write(OpaqueAUGraph { _pad: 0 });
@@ -69,6 +126,7 @@ fn NewAUGraph(env: &mut Environment, out_graph: MutPtr<AUGraph>) -> OSStatus {
         .graphs
         .insert(graph, Graph::default());
     env.mem.write(out_graph, graph);
+    log_dbg!("NewAUGraph() -> {:?}", graph);
     0
 }
 
@@ -127,6 +185,12 @@ fn AUGraphAddNode(
     state.next_node = node;
     state.nodes.insert(node, description);
     env.mem.write(out_node, node);
+    log_dbg!(
+        "AUGraphAddNode(graph={:?}, {}) -> node {}",
+        graph,
+        describe_component(&description),
+        node
+    );
     0
 }
 
@@ -241,7 +305,22 @@ fn AUGraphConnectNodeInput(
         )
     };
     if opened {
-        if let (Some((mixer_node, mixer_unit)), Some(converter)) = (mixer, converter) {
+        if mixer.is_none() {
+            // Reconnecting the source of an already-open mixer-less graph.
+            if let (Some(converter), Some(output)) = (converter, output) {
+                if destination_bus != 0 {
+                    return paramErr;
+                }
+                let object = audio_components::State::get(&mut env.framework_state)
+                    .audio_component_instances
+                    .get_mut(&output)
+                    .unwrap();
+                let mut buses = std::collections::HashMap::new();
+                buses.insert(0, converter);
+                object.mixer_buses = Some(buses);
+                object.mixer_bus_count = 1;
+            }
+        } else if let (Some((mixer_node, mixer_unit)), Some(converter)) = (mixer, converter) {
             if destination == mixer_node {
                 let result = attach_converter(env, mixer_unit, destination_bus, converter);
                 if result != 0 {
@@ -267,6 +346,14 @@ fn AUGraphConnectNodeInput(
         .unwrap()
         .connections
         .push(connection);
+    log_dbg!(
+        "AUGraphConnectNodeInput(graph={:?}, {}:{} -> {}:{}) -> 0",
+        graph,
+        source,
+        source_bus,
+        destination,
+        destination_bus
+    );
     0
 }
 
@@ -311,6 +398,24 @@ fn AUGraphDisconnectNodeInput(
                 .unwrap();
             let buses = object.mixer_buses.as_mut().unwrap();
             if buses.get(&destination_bus) == Some(&converter) {
+                buses.remove(&destination_bus);
+            }
+        }
+    } else if mixer.is_none() {
+        // Mixer-less graph: the converter was the output unit's source.
+        let output = env
+            .framework_state
+            .audio_toolbox
+            .au_graph
+            .graphs
+            .get(&graph)
+            .and_then(|state| state.unit);
+        if let Some(output) = output {
+            let object = audio_components::State::get(&mut env.framework_state)
+                .audio_component_instances
+                .get_mut(&output)
+                .unwrap();
+            if let Some(buses) = object.mixer_buses.as_mut() {
                 buses.remove(&destination_bus);
             }
         }
@@ -480,11 +585,33 @@ fn analyze_graph(state: &Graph, complete: bool) -> Option<(AUNode, Option<AUNode
         }
     }
     let output = output?;
-    if mixer.is_none() && (!converters.is_empty() || !state.connections.is_empty()) {
-        return None;
-    }
     let mut converter_sources = std::collections::HashSet::new();
     let mut output_connected = false;
+    if mixer.is_none() {
+        // A format converter can feed the output unit directly, without a
+        // mixer in between (FIFA 14's audio engine builds such a graph). The
+        // converter then acts as the output's single source.
+        if converters.len() > 1 {
+            return None;
+        }
+        for connection in &state.connections {
+            if connection._source_bus != 0
+                || converters.first() != Some(&connection.source)
+                || connection.destination != output
+                || connection.destination_bus != 0
+            {
+                return None;
+            }
+            if output_connected {
+                return None;
+            }
+            output_connected = true;
+        }
+        if complete && !converters.is_empty() && !output_connected {
+            return None;
+        }
+        return Some((output, None, converters));
+    }
     for connection in &state.connections {
         if connection._source_bus != 0 {
             return None;
@@ -508,16 +635,22 @@ fn analyze_graph(state: &Graph, complete: bool) -> Option<(AUNode, Option<AUNode
             return None;
         }
     }
-    if complete
-        && mixer.is_some()
-        && (!output_connected || converter_sources.len() != converters.len())
-    {
+    if complete && (!output_connected || converter_sources.len() != converters.len()) {
         return None;
     }
     Some((output, mixer, converters))
 }
 
 fn AUGraphOpen(env: &mut Environment, graph: AUGraph) -> OSStatus {
+    let result = AUGraphOpen_inner(env, graph);
+    log_dbg!("AUGraphOpen({:?}) -> {}", graph, result);
+    if result != 0 {
+        log_graph_state(env, graph, "AUGraphOpen failed");
+    }
+    result
+}
+
+fn AUGraphOpen_inner(env: &mut Environment, graph: AUGraph) -> OSStatus {
     let Some(state) = env
         .framework_state
         .audio_toolbox
@@ -566,6 +699,24 @@ fn AUGraphOpen(env: &mut Environment, graph: AUGraph) -> OSStatus {
                 }
             }
         }
+    } else if converter_units.len() == 1 {
+        // The graph feeds the output unit from a single format converter with
+        // no mixer. The converter becomes the output's only source and is
+        // rendered (and started) as its child.
+        let converter = *converter_units.values().next().unwrap();
+        let object = audio_components::State::get(&mut env.framework_state)
+            .audio_component_instances
+            .get_mut(&unit)
+            .unwrap();
+        let mut buses = std::collections::HashMap::new();
+        buses.insert(0, converter);
+        object.mixer_buses = Some(buses);
+        object.mixer_bus_count = 1;
+        log_dbg!(
+            "AUGraphOpen: attached converter {:?} directly to output {:?}",
+            converter,
+            unit
+        );
     }
     for (callback, context) in callbacks {
         audio_unit::add_render_notify(env, unit, callback, context, graph.to_bits());
@@ -584,6 +735,15 @@ fn AUGraphOpen(env: &mut Environment, graph: AUGraph) -> OSStatus {
 }
 
 fn AUGraphInitialize(env: &mut Environment, graph: AUGraph) -> OSStatus {
+    let result = AUGraphInitialize_inner(env, graph);
+    log_dbg!("AUGraphInitialize({:?}) -> {}", graph, result);
+    if result != 0 {
+        log_graph_state(env, graph, "AUGraphInitialize failed");
+    }
+    result
+}
+
+fn AUGraphInitialize_inner(env: &mut Environment, graph: AUGraph) -> OSStatus {
     let Some(state) = env
         .framework_state
         .audio_toolbox
@@ -629,6 +789,15 @@ fn AUGraphInitialize(env: &mut Environment, graph: AUGraph) -> OSStatus {
 }
 
 fn AUGraphStart(env: &mut Environment, graph: AUGraph) -> OSStatus {
+    let result = AUGraphStart_inner(env, graph);
+    log_dbg!("AUGraphStart({:?}) -> {}", graph, result);
+    if result != 0 {
+        log_graph_state(env, graph, "AUGraphStart failed");
+    }
+    result
+}
+
+fn AUGraphStart_inner(env: &mut Environment, graph: AUGraph) -> OSStatus {
     let Some(state) = env
         .framework_state
         .audio_toolbox

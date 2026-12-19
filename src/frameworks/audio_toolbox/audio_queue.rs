@@ -307,7 +307,7 @@ pub fn AudioQueueNewOutput(
 
     log_if_broken_audio_format(&format);
 
-    if !is_supported_audio_format(&format) {
+    if !is_decodable_queue_format(&format) {
         log_dbg!("Warning: Audio queue {:?} will be ignored because its format is not yet supported: {:#?}", aq_ref, format);
     }
 
@@ -1358,7 +1358,7 @@ pub fn handle_audio_queue(env: &mut Environment, in_aq: AudioQueueRef) {
         };
         if host_object.offline_render.is_some()
             || host_object.al_source.is_none()
-            || !is_supported_audio_format(&host_object.format)
+            || !is_decodable_queue_format(&host_object.format)
             || host_object.is_running_handler
         {
             return;
@@ -1374,7 +1374,7 @@ pub fn handle_audio_queue(env: &mut Environment, in_aq: AudioQueueRef) {
     let Some(al_source) = host_object.al_source else {
         return;
     };
-    if !is_supported_audio_format(&host_object.format) {
+    if !is_decodable_queue_format(&host_object.format) {
         return;
     }
     if host_object.is_running_handler {
@@ -2363,6 +2363,29 @@ mod timeline_tests {
         assert_eq!(clock.position(0, false), 300.0);
         clock.reset();
         assert_eq!(clock.position(0, false), 0.0);
+    }
+
+    #[test]
+    fn compressed_queue_formats_are_decodable_but_not_raw_pcm() {
+        use super::{fourcc, is_decodable_queue_format, is_supported_audio_format};
+        use crate::frameworks::core_audio_types::{
+            kAudioFormatMPEG4AAC, AudioStreamBasicDescription,
+        };
+        for format_id in [fourcc(b"aac "), kAudioFormatMPEG4AAC] {
+            let format = AudioStreamBasicDescription {
+                sample_rate: 44100.0,
+                format_id,
+                format_flags: 0,
+                bytes_per_packet: 0,
+                frames_per_packet: 1024,
+                bytes_per_frame: 0,
+                channels_per_frame: 2,
+                bits_per_channel: 0,
+                _reserved: 0,
+            };
+            assert!(!is_supported_audio_format(&format));
+            assert!(is_decodable_queue_format(&format));
+        }
     }
 
     #[test]

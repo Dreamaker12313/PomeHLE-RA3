@@ -14,7 +14,7 @@
 
 use crate::frameworks::foundation::ns_string;
 use crate::objc::{
-    autorelease, id, nil, objc_classes, release, retain, ClassExports, HostObject, NSZonePtr,
+    autorelease, id, msg, nil, objc_classes, release, retain, ClassExports, HostObject, NSZonePtr,
 };
 
 #[derive(Default)]
@@ -61,6 +61,59 @@ pub const CLASSES: ClassExports = objc_classes! {
 //       withCompletionHandler:(void (^)(NSError *))handler
 + (())reportAchievements:(id)_achievements withCompletionHandler:(id)_handler {
     log!("GKAchievement reportAchievements:withCompletionHandler: stubbed");
+}
+
+// MARK: - NSCoding
+
+// This app archives its own state with NSKeyedArchiver and encodes its
+// GKAchievement objects alongside it. Real iOS GKAchievement conforms to
+// NSCoding, so the archiver sends encodeWithCoder: to us; without it the
+// archiver aborts the game with an "does not respond to selector" panic.
+// Keys match the ivar names exposed by the class.
+- (())encodeWithCoder:(id)coder {
+    let host = env.objc.borrow::<GKAchievementHostObject>(this);
+    let identifier = host.identifier;
+    let percent_complete = host.percent_complete;
+    let shows_completion_banner = host.shows_completion_banner;
+    let key_identifier = ns_string::get_static_str(env, "identifier");
+    let key_percent = ns_string::get_static_str(env, "percentComplete");
+    let key_banner = ns_string::get_static_str(env, "showsCompletionBanner");
+    let ident_s = if identifier != nil {
+        ns_string::to_rust_string(env, identifier).into_owned()
+    } else {
+        "<nil>".to_string()
+    };
+    log_dbg!(
+        "GKAchievement encodeWithCoder: id={}, pct={}, banner={}",
+        ident_s, percent_complete, shows_completion_banner
+    );
+    () = msg![env; coder encodeObject:identifier forKey:key_identifier];
+    () = msg![env; coder encodeDouble:percent_complete forKey:key_percent];
+    () = msg![env; coder encodeBool:shows_completion_banner forKey:key_banner];
+}
+
+- (id)initWithCoder:(id)coder {
+    let key_identifier = ns_string::get_static_str(env, "identifier");
+    let key_percent = ns_string::get_static_str(env, "percentComplete");
+    let key_banner = ns_string::get_static_str(env, "showsCompletionBanner");
+    let identifier: id = msg![env; coder decodeObjectForKey:key_identifier];
+    let percent_complete: f64 = msg![env; coder decodeDoubleForKey:key_percent];
+    let shows_completion_banner: bool = msg![env; coder decodeBoolForKey:key_banner];
+    let ident_s = if identifier != nil {
+        ns_string::to_rust_string(env, identifier).into_owned()
+    } else {
+        "<nil>".to_string()
+    };
+    log_dbg!(
+        "GKAchievement initWithCoder: id={}, pct={}, banner={}",
+        ident_s, percent_complete, shows_completion_banner
+    );
+    retain(env, identifier);
+    let host = env.objc.borrow_mut::<GKAchievementHostObject>(this);
+    host.identifier = identifier;
+    host.percent_complete = percent_complete;
+    host.shows_completion_banner = shows_completion_banner;
+    this
 }
 
 // MARK: - Instance methods

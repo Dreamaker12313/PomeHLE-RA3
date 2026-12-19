@@ -42,7 +42,16 @@ pub(super) struct ThreadInitializer {
 pub static TERMINATING: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 
 fn maybe_initialize_class(env: &mut Environment, receiver: id) {
-    let class_host_object = env.objc.get_host_object(receiver).unwrap();
+    let Some(class_host_object) = env.objc.get_host_object(receiver) else {
+        // Guest-allocated objects (for example via class_createInstance) do
+        // not have a host object entry. They are instances, so initialize the
+        // class named by their isa instead of unwrapping a missing entry.
+        let isa = ObjC::read_isa(receiver, &env.mem);
+        if isa != nil && isa != receiver && env.objc.get_host_object(isa).is_some() {
+            maybe_initialize_class(env, isa);
+        }
+        return;
+    };
     let Some(&super::ClassHostObject {
         superclass,
         is_metaclass,
@@ -213,6 +222,19 @@ fn objc_msgSend_inner(
         return;
     }
 
+    let mut adopted_guest_object = false;
+    if env.objc.get_host_object(receiver).is_none()
+        && !crate::libc::dispatch::is_block(env, receiver)
+    {
+        adopted_guest_object = env.objc.adopt_guest_object(receiver, &mut env.mem);
+        if adopted_guest_object {
+            log_dbg!(
+                "Adopted guest-allocated object {:?} of class {:?}",
+                receiver,
+                env.objc.try_get_class_name_of_object(receiver, &env.mem)
+            );
+        }
+    }
     let orig_class = super2.unwrap_or_else(|| ObjC::read_isa(receiver, &env.mem));
     let trace = crate::network_trace::objc_begin(env, receiver, selector, Some(orig_class));
     assert!(
@@ -221,6 +243,10 @@ fn objc_msgSend_inner(
         selector.as_str(&env.mem)
     );
     if !skip_initialize && !crate::libc::dispatch::is_block(env, receiver) {
+        if adopted_guest_object {
+            let receiver_class = ObjC::read_isa(receiver, &env.mem);
+            maybe_initialize_class(env, receiver_class);
+        }
         maybe_initialize_class(env, receiver);
     }
 
