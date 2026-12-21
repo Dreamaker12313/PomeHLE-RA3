@@ -54,8 +54,12 @@ pub struct State {
     pub challenge_event_handler: gk_challenge_event_handler::State,
     pub turn_based_event_handler: gk_turn_based_event_handler::State,
     local: local_network::State,
+    sessions: gk_session::State,
     route: route::State,
 }
 
-pub(crate) use local_network::pump;
+pub(crate) fn pump(env: &mut crate::Environment) {
+    local_network::pump(env);
+    gk_session::pump(env);
+}
 pub(crate) use route::local_route;

@@ -1650,3 +1650,14 @@ SUP-AL90a（Android 12）重新构建安装后，冷启动到主菜单点击 New
 - 验证：
   - 同 ABI ARMv7 客机探针（`/tmp/kof_toolbar_test.py`）：`PASS toolbar back button probe`（480×32 工具栏中返回键排布在右上角 `x=400, y=3, w=72, h=26`，`hitTest` 命中、`sendAction` 触发 `back`、旋转缩放至 320pt 后自动重排）。
   - 华为 SUP-AL90a 装机验证：干净临时 worktree 构建 `hyperhlesync` APK（72,317,497 B，`libPomeHLE.so` 三方 SHA-256 一致：`b69d4d6e...`）并启动 `kofi_t2.app` 正常（0 panic）；未在真机原画解锁状态下实测完整 UI 交互，待用户复测确认。
+
+### KOF-PEER-01 · 2026-12-21 · 通用局域网 GKSession / GKPeerPickerController 联机实现（含 KOF-i 2012 蓝牙联机入口）
+
+- 现象与日志：用户提供的 3 份 KOF-i 2012 v1.6.0 报错日志均在同一处 panic：`Object ... (class "GKPeerPickerController") does not respond to selector "setDelegate:"!`（`LR=0x4d58b`）。第 3 份日志亦证实此前修复的结局动画 `ed_elisa.m4v` + `currentPlaybackTime` 已正常播完。反汇编 `0x4d120`、`0x4d210`、`0x4d586–0x4d5a8` 确认游戏走标准 Apple `GKPeerPickerController` → `peerPickerController:sessionForConnectionType:` → `GKSession`（`GKSessionModePeer`）→ `peerPickerController:didConnectPeer:toSession:` → `setDataReceiveHandler:withContext:` 流程。
+- 修复与联机实现（`src/frameworks/game_kit/gk_session.rs`、`src/frameworks/game_kit.rs`，通用 GameKit 实现，无包名特判）：
+  - 未开启「允许游戏联网」（`!network_access`）时不开任何 socket，`GKPeerPickerController show` 在下一 RunLoop 周期异步取消并回调 `peerPickerControllerDidCancel:`，避免崩溃或卡死。
+  - 开启「允许游戏联网」（`network_access`）时，`GKPeerPickerController` 与 `GKSession` 接入 PomeHLE 现有 LAN 基础设施（`rooms::State` 自动发现/建房/防冲突 + `ifaddrs::real_ipv4_interfaces()` 定向子网广播 + `transport::Transport` TCP 可靠与 UDP 不可靠通道），按 `(bundle_id, session_id)` 派生 16 字节兼容标签隔离不同游戏，封装 `GKS1` 协议头完成 `displayName` 握手与原始 `NSData` 收发，补齐 `peerID`、`displayNameForPeer:`、`peersWithConnectionState:`、`sendData:toPeers:withDataMode:error:`、`sendDataToAllPeers:withDataMode:error:`、`disconnectFromAllPeers`、`setDataReceiveHandler:withContext:`（含早到包缓冲队列）及断开回调，并在 `game_kit::pump` 每帧驱动。
+- 验证：
+  - 离线模式同 ABI 探针（`/tmp/kof_peer_picker_test.py`）：`PASS GKPeerPickerController probe`（异步取消与提前 `dismiss` 竞态通过）。
+  - 双进程端到端 LAN 联机探针（`/tmp/kof_lan_p2p_test.py`，两台独立 ARMv7 PomeHLE 进程）：`ALL TWO-INSTANCE LAN P2P TESTS PASSED!`（自动 UDP 发现建房/加入、`peerPickerController:didConnectPeer:toSession:`、双向 TCP 19B 可靠包 + UDP 11B 不可靠包逐字节收发 + `context` 校验 + 断开 `state=3` 通知均通过）。
+  - 待双手机/同局域网在真实游戏（如 KOF-i 2012）中开启「允许游戏联网」实机联机验证。未提交、未推送。
