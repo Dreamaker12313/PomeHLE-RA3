@@ -1629,3 +1629,24 @@ SUP-AL90a（Android 12）重新构建安装后，冷启动到主菜单点击 New
 - 华为真机（SUP-AL90a，`192.168.1.38:5555`）复测：hyperhlesync APK（`android/app/build/outputs/apk/release/app-release.apk`，MD5 `fc0506d6e84c39fad141788a1932b4d2`，SHA-256 `11ae0b619fe99d7034b64940068ddec0d580d78bd5b67604e96384bc1edb1c7a`）`adb install -r`。启动（开场片 `kofi2012_s.m4v`）→ 标题 → 主菜单 → GALLERY → ILLUSTRATION：显示 `RELEASED: 0%`，点锁定缩略图出现 `No Data`，日志 0 次 `does not respond to selector`（`phone-kof-illustration-list.png`、`phone-kof-illustration-locked-no-data.png`）；返回 GALLERY → MOVIE 列表，依次选中并播放 5 个已解锁影片 `kofi2012_s.m4v`、`kofi2012_l.m4v`、`ac_openings.m4v`、`PV_S.m4v`、`kof13_PS3XBOX.m4v`，画面均正常、无 panic（`phone-kof-movie-list.png`、`phone-kof-opening-movie-playing.png`、`phone-kof-gallery-movies-2026-12-19.log`）；这 5 条画廊播放路径均未调用 `currentPlaybackTime` 日志，故结尾 CG 的调用方仍以同 ABI 探针覆盖。手机真实存档曾在测试期间被游戏改写，已用测试前副本恢复：`savedata.dat` md5 `3db304f53d636c3eb8c8f1c88783b05a`、`csavadata.dat` md5 `fb7735740e056b33cb6a0bb72dd78cc1`。
 - 测试与构建：`cargo test --lib` → 452 passed / 0 failed / 20 ignored；`rustfmt --edition 2021 --check src/frameworks/uikit/ui_view/ui_scroll_view.rs src/frameworks/media_player/movie_player.rs` 通过；macOS release 构建成功。
 - 未测/限制：本机 Mac 与手机存档均为 `RELEASED: 0%`，无法进入已解锁原画的缩放查看器实测 `setArrayIllustItem:` 完整 UI 链路（仅覆盖选择器实现、clamp 与 delegate 回调）；未完成 KOF 剧情通关以在真机实际进入 `ed_japan.m4v` 的结尾 CG 路径（`currentPlaybackTime` 由同 ABI ARMv7 探针验证，画廊 5 个影片播放不影响该缺失选择器修复）。未提交、未推送。
+
+### SILENTOPS-01 · 2026-12-21 · 寂静行动 Silent Ops 1.0.0（com.gameloft.ubq，ARMv7）v1.6.0 黑屏回归修复
+
+- 包体与版本：`Silent_Ops_1.0.0_ios_3.1.3.ipa` 解压为 `Ubiquity.app`（`com.gameloft.ubq` 1.0.0，单切片 ARMv7，`UIRequiredDeviceCapabilities = [armv7, opengles-2]`，`MinimumOSVersion=3.1.3`，`DTPlatformVersion=4.3`，`DTSDKName=iphoneos4.3`）。默认自动选版本为 `Effective iOS version: 4.3 (profile 4.2.1)`，无手动版本覆盖、无游戏名/Bundle ID 特判。
+- 根因（v1.4.0 → v1.6.0 回归）：v1.4.0 默认系统版本 `< 3.2`，游戏 `isOS32OrLater()`（`0x178914`）返回 `false`，`playMovie`（`0x17a7d0`）会显式调用 `[moviePlayer play]`。引入按 `DTPlatformVersion` 自动选版本后，该游戏以 iOS 4.3 运行，走 iOS 3.2+ 路径：创建 `MPMoviePlayerViewController` 子类并以 `initWithContentURL:LOGO.m4v` 初始化，直接把 `moviePlayer.view` 嵌入窗口而不调 `presentMoviePlayerViewControllerAnimated:`，且 `playMovie` 跳过显式 `[moviePlayer play]`，依赖真机 `MPMoviePlayerViewController` 的 `shouldAutoplay = YES` 自动起播行为。此前 `MPMoviePlayerViewController` 仅在被 `presentMoviePlayerViewControllerAnimated:` 时才自动播放，导致 `LOGO.m4v` 永不播放且不发 `MPMoviePlayerPlaybackDidFinishNotification`，画面卡死在黑屏。
+- 修复（`src/frameworks/media_player/movie_player.rs`）：为 `MPMoviePlayerControllerHostObject` 增加 `has_started: bool` 状态（在 `-play` 与 `-stop` 置为 `true`）；在 `handle_players` 发出 `MPMoviePlayerLoadStateDidChangeNotification` 后，若播放器归属于 `MPMoviePlayerViewController`（`view_controller_players`）、尚未成为 `active_player` 且 `should_autoplay && !has_started`，则自动触发 `-[MPMoviePlayerController play]`。
+- 验证：
+  - 格式与单测：`rustfmt --edition 2021 --check src/frameworks/media_player/movie_player.rs` 通过；`cargo test --lib`（隔离 `CARGO_TARGET_DIR`）456 项通过（1 项失败来自并发会话未提交的 `objc64.rs` WIP，与本次改动无关）。
+  - macOS 本地验证：修复后 `LOGO.m4v` 正常播完并释放，进入主菜单贴图加载（`interface.pvr`/`bg.pvr`/`splash.pvr`）并提交绘制，0 panic。
+  - 华为 SUP-AL90a（`192.168.1.38:5555`，Maleoon 920A，Native GLES 2.0）真机验证：因主工作区含并发 ARM64 WIP 导致 Android 编译报错，采用 `HEAD` 干净临时 worktree 仅叠加 `movie_player.rs` 构建 `hyperhlesync` 测试 APK（72,251,961 B，`libPomeHLE.so` 三方 SHA-256 一致：`4065f85011ee5b67001d86d5ebe1135589a5f1cd03b62f92a8fc87538048f39b`）并安装；零版本覆盖启动 `Ubiquity.app`，`LOGO.m4v` 自动播放并正常结束，随后进入 `01_patriarch_in.m4v` 开场过场与着色器/贴图加载（`EAGLContext` 32–55 FPS，0 panic，截图确认画面清晰无黑屏）。
+- 当前状态：真机 **L5**（2026-12-21 用户在华为 SUP-AL90a 实机确认主菜单、进入关卡、声音及存档均正常，待长期稳定性观察）。
+
+### KOF-TOOLBAR-01 · 2026-12-21 · 拳皇 KOF-i 2012（kofi_t2.app，ARMv7）画廊原画界面缺少右上角返回键
+
+- 现象与定位：用户反馈进入原画界面后无法返回，真机右上角有返回键。反汇编 `-[ScrollView setMenuBar]`（`0x75774`）确认游戏用 `Toolbar`（`UIToolbar` 子类，高度 32pt、`barStyle = 1`、`alpha = 0.6`）并调用 `setItems:` 传入 `[UIBarButtonSystemItemFlexibleSpace(5), UIBarButtonItem(title, style=1, target=self, action=@selector(back))]`。PomeHLE 原 `UIToolbar` 仅挂载带 `customView` 的按钮，未渲染标准文字/图标/系统项 `UIBarButtonItem` 且未做 `FlexibleSpace`/`FixedSpace` 横向排布，导致返回键既不可见也无法点击。
+- 修复（通用共享 UIKit 实现，无包名特判）：
+  - `src/frameworks/uikit/ui_bar_button_item.rs`：向工具栏暴露 `UIBarButtonItem` 的 `custom_view`/`title`/`image`/`target`/`action`/`style`/`system_item`/`width`/`enabled` 及常见系统项标题与常量。
+  - `src/frameworks/uikit/ui_view/ui_toolbar.rs`：绘制工具栏背景色，为标准 `UIBarButtonItem` 创建 `UIButton` 并绑定 `TouchUpInside` 到 `target/action`，按 `FlexibleSpace`/`FixedSpace` 横向排布并在 `setFrame:`/`setBounds:`/`layoutSubviews` 中重排。
+- 验证：
+  - 同 ABI ARMv7 客机探针（`/tmp/kof_toolbar_test.py`）：`PASS toolbar back button probe`（480×32 工具栏中返回键排布在右上角 `x=400, y=3, w=72, h=26`，`hitTest` 命中、`sendAction` 触发 `back`、旋转缩放至 320pt 后自动重排）。
+  - 华为 SUP-AL90a 装机验证：干净临时 worktree 构建 `hyperhlesync` APK（72,317,497 B，`libPomeHLE.so` 三方 SHA-256 一致：`b69d4d6e...`）并启动 `kofi_t2.app` 正常（0 panic）；未在真机原画解锁状态下实测完整 UI 交互，待用户复测确认。

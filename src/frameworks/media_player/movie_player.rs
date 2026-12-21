@@ -228,6 +228,7 @@ struct MPMoviePlayerControllerHostObject {
     playback_rate: f32,
     repeat_mode: NSInteger,
     should_autoplay: bool,
+    has_started: bool,
     initial_playback_time: NSTimeInterval,
     view: id,
 }
@@ -248,6 +249,7 @@ pub const CLASSES: ClassExports = objc_classes! {
         playback_rate: 1.0,
         repeat_mode: 0,
         should_autoplay: true,
+        has_started: false,
         initial_playback_time: 0.0,
         view: nil,
     });
@@ -481,6 +483,9 @@ pub const CLASSES: ClassExports = objc_classes! {
 // MPMediaPlayback implementation
 - (())play {
     log!("[(MPMoviePlayerController*){:?} play]", this);
+    env.objc
+        .borrow_mut::<MPMoviePlayerControllerHostObject>(this)
+        .has_started = true;
     if let Some(old) = env.framework_state.media_player.movie_player.active_player {
         if old == this {
             // Some apps (like NOVA2) call `play` twice on the same player.
@@ -526,6 +531,9 @@ pub const CLASSES: ClassExports = objc_classes! {
 
 - (())stop {
     log!("[(MPMoviePlayerController*){:?} stop]", this);
+    env.objc
+        .borrow_mut::<MPMoviePlayerControllerHostObject>(this)
+        .has_started = true;
     if State::get(env).playback.as_ref().is_some_and(|p| p.player == this) {
         let playback = State::get(env).playback.take().unwrap();
         finish_playback(env, playback, /* notify: */ true);
@@ -989,5 +997,24 @@ pub(super) fn handle_players(env: &mut Environment) {
         let center: id = msg_class![env; NSNotificationCenter defaultCenter];
         // TODO: should there be some user info attached?
         let _: () = msg![env; center postNotificationName:name object:object];
+
+        // `MPMoviePlayerViewController` automatically starts playing its
+        // `moviePlayer` when ready if `shouldAutoplay` is still enabled, even
+        // when the app embeds the view controller's `.view` directly instead of
+        // calling `presentMoviePlayerViewControllerAnimated:`.
+        if name_str == "MPMoviePlayerLoadStateDidChangeNotification" {
+            let state = State::get(env);
+            let owned_by_vc = state
+                .view_controller_players
+                .values()
+                .any(|&player| player == object);
+            let already_active = state.active_player == Some(object);
+            if owned_by_vc && !already_active {
+                let host = env.objc.borrow::<MPMoviePlayerControllerHostObject>(object);
+                if host.should_autoplay && !host.has_started {
+                    let _: () = msg![env; object play];
+                }
+            }
+        }
     }
 }

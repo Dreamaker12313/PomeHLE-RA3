@@ -5,8 +5,8 @@
  */
 //! `UIBarItem` and `UIBarButtonItem`.
 //!
-//! Items only store their configuration. Bars don't draw them yet, except
-//! that [UIToolbar](super::ui_view::ui_toolbar) shows items' custom views.
+//! Items store their configuration and expose it to bars such as
+//! [UIToolbar](super::ui_view::ui_toolbar) for layout and interaction.
 
 use crate::frameworks::core_graphics::CGFloat;
 use crate::frameworks::foundation::{NSInteger, NSUInteger};
@@ -14,8 +14,64 @@ use crate::objc::{
     id, msg, nil, objc_classes, release, retain, ClassExports, HostObject, NSZonePtr, SEL,
 };
 
-type UIBarButtonItemStyle = NSInteger;
-type UIBarButtonSystemItem = NSInteger;
+pub(crate) type UIBarButtonItemStyle = NSInteger;
+pub(crate) type UIBarButtonSystemItem = NSInteger;
+
+pub(crate) const UIBarButtonItemStyleBordered: UIBarButtonItemStyle = 1;
+pub(crate) const UIBarButtonItemStyleDone: UIBarButtonItemStyle = 2;
+
+pub(crate) const UIBarButtonSystemItemDone: UIBarButtonSystemItem = 0;
+pub(crate) const UIBarButtonSystemItemCancel: UIBarButtonSystemItem = 1;
+pub(crate) const UIBarButtonSystemItemEdit: UIBarButtonSystemItem = 2;
+pub(crate) const UIBarButtonSystemItemSave: UIBarButtonSystemItem = 3;
+pub(crate) const UIBarButtonSystemItemAdd: UIBarButtonSystemItem = 4;
+pub(crate) const UIBarButtonSystemItemFlexibleSpace: UIBarButtonSystemItem = 5;
+pub(crate) const UIBarButtonSystemItemFixedSpace: UIBarButtonSystemItem = 6;
+pub(crate) const UIBarButtonSystemItemStop: UIBarButtonSystemItem = 14;
+pub(crate) const UIBarButtonSystemItemUndo: UIBarButtonSystemItem = 21;
+pub(crate) const UIBarButtonSystemItemRedo: UIBarButtonSystemItem = 22;
+
+#[derive(Clone, Copy)]
+pub(crate) struct UIBarButtonItemInfo {
+    pub custom_view: id,
+    pub title: id,
+    pub image: id,
+    pub target: id,
+    pub action: Option<SEL>,
+    pub style: UIBarButtonItemStyle,
+    pub system_item: Option<UIBarButtonSystemItem>,
+    pub width: CGFloat,
+    pub enabled: bool,
+}
+
+pub(crate) fn item_info(env: &crate::Environment, item: id) -> UIBarButtonItemInfo {
+    let host = env.objc.borrow::<UIBarButtonItemHostObject>(item);
+    UIBarButtonItemInfo {
+        custom_view: host.custom_view,
+        title: host.title,
+        image: host.image,
+        target: host.target,
+        action: host.action,
+        style: host.style,
+        system_item: host.system_item,
+        width: host.width,
+        enabled: host.enabled,
+    }
+}
+
+pub(crate) fn system_item_title(item: UIBarButtonSystemItem) -> Option<&'static str> {
+    match item {
+        UIBarButtonSystemItemDone => Some("Done"),
+        UIBarButtonSystemItemCancel => Some("Cancel"),
+        UIBarButtonSystemItemEdit => Some("Edit"),
+        UIBarButtonSystemItemSave => Some("Save"),
+        UIBarButtonSystemItemAdd => Some("+"),
+        UIBarButtonSystemItemStop => Some("X"),
+        UIBarButtonSystemItemUndo => Some("Undo"),
+        UIBarButtonSystemItemRedo => Some("Redo"),
+        _ => None,
+    }
+}
 
 struct UIBarButtonItemHostObject {
     /// `UIView*`
