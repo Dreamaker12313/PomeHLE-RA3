@@ -5,14 +5,13 @@
  */
 //! `UINavigationController`.
 
+use crate::frameworks::core_graphics::{CGPoint, CGRect, CGSize};
 use crate::frameworks::foundation::{ns_array, NSUInteger};
 use crate::objc::{
-    autorelease, id, impl_HostObject_with_superclass, msg, nil, objc_classes, release, retain,
-    ClassExports, NSZonePtr, SEL,
+    autorelease, id, impl_HostObject_with_superclass, msg, msg_class, msg_super, nil, objc_classes,
+    release, retain, ClassExports, NSZonePtr, SEL,
 };
-
-// TODO: navigation bar and toolbar
-// TODO: animations
+use crate::Environment;
 
 #[derive(Default)]
 struct UINavigationControllerHostObject {
@@ -22,8 +21,90 @@ struct UINavigationControllerHostObject {
     /// Navigation stack of view controllers, non-retaining
     /// (we explicitly retain/release on push/pop messages)
     navigation_stack: Vec<id>,
+    /// Retained `UINavigationBar*`
+    navigation_bar: id,
+    navigation_bar_hidden: bool,
 }
 impl_HostObject_with_superclass!(UINavigationControllerHostObject);
+
+fn ensure_navigation_bar(env: &mut Environment, this: id) -> id {
+    let existing = env
+        .objc
+        .borrow::<UINavigationControllerHostObject>(this)
+        .navigation_bar;
+    if existing != nil {
+        return existing;
+    }
+    let bar: id = msg_class![env; UINavigationBar new];
+    // UIViewAutoresizingFlexibleWidth (1 << 1 = 2)
+    () = msg![env; bar setAutoresizingMask:2u32];
+    env.objc
+        .borrow_mut::<UINavigationControllerHostObject>(this)
+        .navigation_bar = bar;
+    bar
+}
+
+fn layout_navigation_chrome(env: &mut Environment, this: id) {
+    let self_view: id = msg![env; this view];
+    if self_view == nil {
+        return;
+    }
+    let bounds: CGRect = msg![env; self_view bounds];
+    let hidden = env
+        .objc
+        .borrow::<UINavigationControllerHostObject>(this)
+        .navigation_bar_hidden;
+    let bar = ensure_navigation_bar(env, this);
+    () = msg![env; bar setHidden:hidden];
+
+    let bar_h = if hidden {
+        0.0
+    } else {
+        let fitting: CGSize = msg![env; bar sizeThatFits:(bounds.size)];
+        fitting.height
+    };
+    if !hidden {
+        let bar_frame = CGRect {
+            origin: CGPoint {
+                x: bounds.origin.x,
+                y: bounds.origin.y,
+            },
+            size: CGSize {
+                width: bounds.size.width,
+                height: bar_h,
+            },
+        };
+        () = msg![env; bar setFrame:bar_frame];
+        let bar_super: id = msg![env; bar superview];
+        if bar_super != self_view {
+            () = msg![env; self_view addSubview:bar];
+        }
+        () = msg![env; self_view bringSubviewToFront:bar];
+    }
+
+    let top = env
+        .objc
+        .borrow::<UINavigationControllerHostObject>(this)
+        .navigation_stack
+        .last()
+        .copied()
+        .unwrap_or(nil);
+    if top != nil && bounds.size.width > 0.0 && bounds.size.height > 0.0 {
+        let vc_view: id = msg![env; top view];
+        let content_frame = CGRect {
+            origin: CGPoint {
+                x: bounds.origin.x,
+                y: bounds.origin.y + bar_h,
+            },
+            size: CGSize {
+                width: bounds.size.width,
+                height: (bounds.size.height - bar_h).max(0.0),
+            },
+        };
+        () = msg![env; vc_view setAutoresizingMask:18u32];
+        () = msg![env; vc_view setFrame:content_frame];
+    }
+}
 
 pub const CLASSES: ClassExports = objc_classes! {
 
@@ -41,6 +122,30 @@ pub const CLASSES: ClassExports = objc_classes! {
     this
 }
 
+- (())viewWillAppear:(bool)animated {
+    () = msg_super![env; this viewWillAppear:animated];
+    layout_navigation_chrome(env, this);
+}
+
+- (())dealloc {
+    let (stack, bar) = {
+        let host = env.objc.borrow_mut::<UINavigationControllerHostObject>(this);
+        (
+            std::mem::take(&mut host.navigation_stack),
+            std::mem::replace(&mut host.navigation_bar, nil),
+        )
+    };
+    for vc in stack {
+        let cur = env.objc.borrow::<super::UIViewControllerHostObject>(vc).navigation_controller;
+        if cur == this {
+            env.objc.borrow_mut::<super::UIViewControllerHostObject>(vc).navigation_controller = nil;
+        }
+        release(env, vc);
+    }
+    release(env, bar);
+    msg_super![env; this dealloc]
+}
+
 // weak/non-retaining
 - (())setDelegate:(id)delegate { // something implementing UINavigationControllerDelegate
     log_dbg!("[(UINavigationController*){:?} setDelegate:{:?}]", this, delegate);
@@ -53,17 +158,13 @@ pub const CLASSES: ClassExports = objc_classes! {
 
 - (())pushViewController:(id)view_controller // UIViewController *
                 animated:(bool)_animated {
-    eprintln!(
-        "PomeHLE::nav: push this={:x} vc={:x} class={:?} stack_len={}",
-        this.to_bits(),
-        view_controller.to_bits(),
-        env.objc.try_get_class_name(crate::objc::ObjC::read_isa(view_controller, &env.mem)),
-        env.objc.borrow::<UINavigationControllerHostObject>(this).navigation_stack.len()
-    );
     let stack = &mut env.objc.borrow_mut::<UINavigationControllerHostObject>(this).navigation_stack;
     assert!(!stack.contains(&view_controller));
     stack.push(view_controller);
     retain(env, view_controller);
+    env.objc
+        .borrow_mut::<super::UIViewControllerHostObject>(view_controller)
+        .navigation_controller = this;
 
     let delegate = env.objc.borrow::<UINavigationControllerHostObject>(this).delegate;
     let sel: SEL = env
@@ -78,35 +179,88 @@ pub const CLASSES: ClassExports = objc_classes! {
     }
     let self_view: id = msg![env; this view];
     let vc_view: id = msg![env; view_controller view];
-    // The top controller fills the navigation content area, including
-    // when the container rotates after the child has loaded its nib.
-    let bounds: crate::frameworks::core_graphics::CGRect = msg![env; self_view bounds];
-    let self_frame: crate::frameworks::core_graphics::CGRect = msg![env; self_view frame];
-    let child_frame: crate::frameworks::core_graphics::CGRect = msg![env; vc_view frame];
-    eprintln!(
-        "PomeHLE::nav: push frames self_view={:?} bounds={:?} child_before={:?}",
-        self_frame, bounds, child_frame
-    );
-    () = msg![env; vc_view setAutoresizingMask:18u32];
-    () = msg![env; vc_view setFrame:bounds];
-    // TODO: animations
-    eprintln!("PomeHLE::nav: push step viewWillAppear child={:x}", view_controller.to_bits());
+    let bar = ensure_navigation_bar(env, this);
+    let nav_item: id = msg![env; view_controller navigationItem];
+    if nav_item != nil {
+        () = msg![env; bar pushNavigationItem:nav_item animated:false];
+    }
     () = msg![env; view_controller viewWillAppear:false];
-    eprintln!("PomeHLE::nav: push step addSubview child={:x}", view_controller.to_bits());
     () = msg![env; self_view addSubview:vc_view];
-    eprintln!("PomeHLE::nav: push step viewDidAppear child={:x}", view_controller.to_bits());
+    layout_navigation_chrome(env, this);
     () = msg![env; view_controller viewDidAppear:false];
-    eprintln!("PomeHLE::nav: push step done child={:x}", view_controller.to_bits());
     let sel: SEL = env
         .objc
         .register_host_selector(
             "navigationController:didShowViewController:animated:".to_string(),
             &mut env.mem
         );
-    let responds: bool  = msg![env; delegate respondsToSelector:sel];
+    let responds: bool = msg![env; delegate respondsToSelector:sel];
     if responds {
         () = msg![env; delegate navigationController:this didShowViewController:view_controller animated:false];
     }
+}
+
+- (id)popViewControllerAnimated:(bool)_animated {
+    let stack_len = env
+        .objc
+        .borrow::<UINavigationControllerHostObject>(this)
+        .navigation_stack
+        .len();
+    if stack_len <= 1 {
+        return nil;
+    }
+    let popped = env
+        .objc
+        .borrow_mut::<UINavigationControllerHostObject>(this)
+        .navigation_stack
+        .pop()
+        .unwrap();
+    let vc_view: id = msg![env; popped view];
+    () = msg![env; popped viewWillDisappear:false];
+    () = msg![env; vc_view removeFromSuperview];
+    () = msg![env; popped viewDidDisappear:false];
+    let cur = env.objc.borrow::<super::UIViewControllerHostObject>(popped).navigation_controller;
+    if cur == this {
+        env.objc.borrow_mut::<super::UIViewControllerHostObject>(popped).navigation_controller = nil;
+    }
+    let bar = env
+        .objc
+        .borrow::<UINavigationControllerHostObject>(this)
+        .navigation_bar;
+    if bar != nil {
+        let _: id = msg![env; bar popNavigationItemAnimated:false];
+    }
+    layout_navigation_chrome(env, this);
+    if let Some(&new_top) = env
+        .objc
+        .borrow::<UINavigationControllerHostObject>(this)
+        .navigation_stack
+        .last()
+    {
+        () = msg![env; new_top viewWillAppear:false];
+        () = msg![env; new_top viewDidAppear:false];
+    }
+    autorelease(env, popped)
+}
+
+- (id)popToRootViewControllerAnimated:(bool)animated {
+    let mut popped = Vec::new();
+    while env
+        .objc
+        .borrow::<UINavigationControllerHostObject>(this)
+        .navigation_stack
+        .len()
+        > 1
+    {
+        let vc: id = msg![env; this popViewControllerAnimated:animated];
+        if vc == nil {
+            break;
+        }
+        retain(env, vc);
+        popped.push(vc);
+    }
+    let arr = ns_array::from_vec(env, popped);
+    autorelease(env, arr)
 }
 
 - (id)topViewController {
@@ -134,42 +288,61 @@ pub const CLASSES: ClassExports = objc_classes! {
     assert!(!animated);
 
     // Clean existing view controllers
-    let self_view = env.objc.borrow::<UINavigationControllerHostObject>(this).superclass.view;
     let mut stack = std::mem::take(&mut env.objc.borrow_mut::<UINavigationControllerHostObject>(this).navigation_stack);
-    // TODO: shall we drain in reverse order? does it matter?
     for controller in stack.drain(..) {
         let vc_view = env.objc.borrow::<super::UIViewControllerHostObject>(controller).view;
-        let vc_view_superview = msg![env; vc_view superview];
-        assert_eq!(self_view, vc_view_superview);
-        // TODO: view{Will,Did}Disappear: messages for vc?
         () = msg![env; vc_view removeFromSuperview];
-
+        let cur = env.objc.borrow::<super::UIViewControllerHostObject>(controller).navigation_controller;
+        if cur == this {
+            env.objc.borrow_mut::<super::UIViewControllerHostObject>(controller).navigation_controller = nil;
+        }
         release(env, controller);
     }
+    let bar = ensure_navigation_bar(env, this);
+    let empty_arr = ns_array::from_vec(env, Vec::new());
+    () = msg![env; bar setItems:empty_arr];
+    release(env, empty_arr);
 
     let mut tmp_stack: Vec<id> = Vec::new();
     let count: NSUInteger = msg![env; controllers count];
-    // TODO: zero count
-    assert!(count > 0);
+    if count == 0 {
+        return;
+    }
     for i in 0..(count - 1) {
         let next: id = msg![env; controllers objectAtIndex:i];
-        tmp_stack.push(next);
         retain(env, next);
+        env.objc
+            .borrow_mut::<super::UIViewControllerHostObject>(next)
+            .navigation_controller = this;
+        let nav_item: id = msg![env; next navigationItem];
+        if nav_item != nil {
+            () = msg![env; bar pushNavigationItem:nav_item animated:false];
+        }
+        tmp_stack.push(next);
     }
     env.objc.borrow_mut::<UINavigationControllerHostObject>(this).navigation_stack = tmp_stack;
 
-    // The n-1 element in the controllers array is special and need to be pushed
-    // TODO: double check this behavior
     let last_vc: id = msg![env; controllers objectAtIndex:(count - 1)];
     () = msg![env; this pushViewController:last_vc animated:animated];
 }
 
 - (id)navigationBar {
-    // TODO
-    nil
+    ensure_navigation_bar(env, this)
 }
-- (())setNavigationBarHidden:(bool)_hidden {
-    // TODO
+
+- (bool)isNavigationBarHidden {
+    env.objc
+        .borrow::<UINavigationControllerHostObject>(this)
+        .navigation_bar_hidden
+}
+- (())setNavigationBarHidden:(bool)hidden {
+    () = msg![env; this setNavigationBarHidden:hidden animated:false];
+}
+- (())setNavigationBarHidden:(bool)hidden animated:(bool)_animated {
+    env.objc
+        .borrow_mut::<UINavigationControllerHostObject>(this)
+        .navigation_bar_hidden = hidden;
+    layout_navigation_chrome(env, this);
 }
 
 @end

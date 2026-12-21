@@ -47,10 +47,28 @@ pub struct UIViewControllerHostObject {
     /// Created on first use.
     /// `UINavigationItem*`
     navigation_item: id,
+    /// Weak reference to enclosing `UINavigationController*`
+    pub(super) navigation_controller: id,
     presented: id, // retained
     presenter: id, // weak
     preferred_content_size: CGSize,
     popover_content_size: CGSize,
+}
+
+/// Screen application frame adjusted for the current interface orientation.
+pub(super) fn oriented_application_frame(env: &mut Environment) -> CGRect {
+    let screen: id = msg_class![env; UIScreen mainScreen];
+    let mut frame: CGRect = msg![env; screen applicationFrame];
+    let app: id = msg_class![env; UIApplication sharedApplication];
+    let orient: NSInteger = msg![env; app statusBarOrientation];
+    // UIInterfaceOrientationLandscapeLeft (4) / LandscapeRight (3)
+    if (orient == 3 || orient == 4) && frame.size.height > frame.size.width {
+        let w = frame.size.width;
+        let h = frame.size.height;
+        frame.size.width = h;
+        frame.size.height = w;
+    }
+    frame
 }
 
 /// Establish a decoded root view's runtime size before awakeFromNib.
@@ -60,8 +78,7 @@ pub(super) fn size_nib_view(env: &mut Environment, controller: id) {
         .borrow::<UIViewControllerHostObject>(controller)
         .view;
     if view != nil {
-        let screen: id = msg_class![env; UIScreen mainScreen];
-        let frame: CGRect = msg![env; screen applicationFrame];
+        let frame = oriented_application_frame(env);
         let _: () = msg![env; view setFrame:frame];
     }
 }
@@ -206,8 +223,7 @@ pub const CLASSES: ClassExports = objc_classes! {
         // The archived frame is the size used in Interface Builder, which can
         // differ from this device. Establish the runtime frame before
         // viewDidLoad lets the app size its renderer.
-        let screen: id = msg_class![env; UIScreen mainScreen];
-        let frame: CGRect = msg![env; screen applicationFrame];
+        let frame = oriented_application_frame(env);
         () = msg![env; view setFrame:frame];
 
         return;
@@ -220,8 +236,7 @@ pub const CLASSES: ClassExports = objc_classes! {
     // Docs are saying that "an empty UIView" is created,
     // but testing reveals that frame matches the screen one
     // (at least on the simulator)
-    let screen: id = msg_class![env; UIScreen mainScreen];
-    let app_frame: CGRect = msg![env; screen applicationFrame];
+    let app_frame = oriented_application_frame(env);
     let view: id = msg![env; view initWithFrame:app_frame];
     () = msg![env; this setView:view];
 }
@@ -273,7 +288,10 @@ pub const CLASSES: ClassExports = objc_classes! {
 }
 
 - (())setTitle:(id)title { // NSString *
-    todo_objc_setter!(this, to_rust_string(env, title));
+    let nav_item: id = msg![env; this navigationItem];
+    if nav_item != nil {
+        () = msg![env; nav_item setTitle:title];
+    }
 }
 - (())setEditing:(bool)editing {
     todo_objc_setter!(this, editing);
@@ -337,21 +355,21 @@ pub const CLASSES: ClassExports = objc_classes! {
     env.objc.borrow_mut::<UIViewControllerHostObject>(this).presented = controller;
     env.objc.borrow_mut::<UIViewControllerHostObject>(controller).presenter = this;
     let view: id = msg![env; controller view];
-    let bounds: CGRect = msg![env; window bounds];
-    let window_frame: CGRect = msg![env; window frame];
-    let source_frame: CGRect = msg![env; source frame];
-    let view_before: CGRect = msg![env; view frame];
-    eprintln!(
-        "PomeHLE::vc: present frames window={:?}/{:?} source={:?} controller_before={:?} target={:?}",
-        window_frame, bounds, source_frame, view_before, bounds
-    );
-    () = msg![env; view setFrame:bounds];
-    let view_after: CGRect = msg![env; view frame];
-    eprintln!("PomeHLE::vc: present controller after={:?}", view_after);
     () = msg![env; this viewWillDisappear:animated];
-    // UIWindow.addSubview sends appearance callbacks when mounting.
+    // UIWindow.addSubview sends appearance callbacks and applies autorotation when mounting.
     if env.objc.borrow::<UIViewControllerHostObject>(this).presented != controller { return; }
     () = msg![env; window addSubview:view];
+    if env.objc.borrow::<UIViewControllerHostObject>(this).presented != controller {
+        return;
+    }
+    let bounds: CGRect = msg![env; window bounds];
+    let frame_after: CGRect = msg![env; view frame];
+    if (frame_after.size.width - bounds.size.width).abs() > 0.5
+        || (frame_after.size.height - bounds.size.height).abs() > 0.5
+    {
+        () = msg![env; view setFrame:bounds];
+    }
+    () = msg![env; view layoutSubviews];
     let superview_after: id = msg![env; view superview];
     let hidden_after: bool = msg![env; view isHidden];
     let frame_after: CGRect = msg![env; view frame];
@@ -400,15 +418,39 @@ pub const CLASSES: ClassExports = objc_classes! {
 }
 
 - (id)navigationController {
-    nil
+    env.objc.borrow::<UIViewControllerHostObject>(this).navigation_controller
+}
+- (id)parentViewController {
+    let host = env.objc.borrow::<UIViewControllerHostObject>(this);
+    if host.navigation_controller != nil {
+        host.navigation_controller
+    } else {
+        host.presenter
+    }
 }
 - (bool)isMovingFromParentViewController {
     false
 }
 
 - (())dismissModalViewControllerAnimated:(bool)animated {
-    let host = env.objc.borrow::<UIViewControllerHostObject>(this);
-    let presenter = if host.presented != nil { this } else { host.presenter };
+    let (presented, presenter, nav) = {
+        let host = env.objc.borrow::<UIViewControllerHostObject>(this);
+        (host.presented, host.presenter, host.navigation_controller)
+    };
+    let presenter = if presented != nil {
+        this
+    } else if presenter != nil {
+        presenter
+    } else if nav != nil {
+        let nav_host = env.objc.borrow::<UIViewControllerHostObject>(nav);
+        if nav_host.presented != nil {
+            nav
+        } else {
+            nav_host.presenter
+        }
+    } else {
+        nil
+    };
     if presenter == nil { return; }
     let modal = std::mem::replace(&mut env.objc.borrow_mut::<UIViewControllerHostObject>(presenter).presented, nil);
     if modal == nil { return; }

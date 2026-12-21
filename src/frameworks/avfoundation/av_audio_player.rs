@@ -11,7 +11,7 @@ use std::time::Instant;
 
 use crate::dyld::HostFunction;
 use crate::frameworks::audio_toolbox::audio_converter::{
-    convert_pcm, pcm_shape_from_asbd, PcmShape,
+    convert_pcm, pcm_shape_from_asbd, AudioStreamPacketDescription, PcmShape,
 };
 use crate::frameworks::audio_toolbox::audio_file::{
     self, guest_audio_file_read_from_vec, kAudioFileCAFType, kAudioFilePropertyDataFormat,
@@ -687,6 +687,7 @@ fn _PomeHLE_AVAudioPlayerOutputBufferHelper(
 
     let &AVAudioPlayerHostObject {
         audio_file_id,
+        audio_desc,
         audio_queue,
         num_packets_to_read,
         current_packet,
@@ -700,6 +701,14 @@ fn _PomeHLE_AVAudioPlayerOutputBufferHelper(
         return;
     }
 
+    let is_vbr = audio_desc.is_some_and(|d| d.bytes_per_packet == 0 || d.frames_per_packet == 0);
+    let packet_descs_ptr: MutVoidPtr = if is_vbr && num_packets_to_read > 0 {
+        env.mem
+            .alloc(num_packets_to_read * guest_size_of::<AudioStreamPacketDescription>())
+    } else {
+        Ptr::null()
+    };
+
     let num_bytes_ptr: MutPtr<u32> = env.mem.alloc(guest_size_of::<u32>()).cast();
     let num_packets_ptr: MutPtr<u32> = env.mem.alloc(guest_size_of::<u32>()).cast();
     env.mem.write(num_packets_ptr, num_packets_to_read);
@@ -709,7 +718,7 @@ fn _PomeHLE_AVAudioPlayerOutputBufferHelper(
         audio_file_id.unwrap(),
         false,
         num_bytes_ptr,
-        Ptr::null(),
+        packet_descs_ptr,
         current_packet,
         num_packets_ptr,
         audio_queue_buffer.audio_data,
@@ -723,12 +732,22 @@ fn _PomeHLE_AVAudioPlayerOutputBufferHelper(
         assert!(status == 0 || status == eofErr);
         audio_queue_buffer.audio_data_byte_size = num_bytes;
         env.mem.write(in_buf, audio_queue_buffer);
-        let status = AudioQueueEnqueueBuffer(env, aq, in_buf, 0, Ptr::null());
+        let status = if !packet_descs_ptr.is_null() {
+            AudioQueueEnqueueBuffer(env, aq, in_buf, num_packets, packet_descs_ptr)
+        } else {
+            AudioQueueEnqueueBuffer(env, aq, in_buf, 0, Ptr::null())
+        };
         assert_eq!(status, 0);
+        if !packet_descs_ptr.is_null() {
+            env.mem.free(packet_descs_ptr);
+        }
         env.objc
             .borrow_mut::<AVAudioPlayerHostObject>(av_audio_player)
             .current_packet = current_packet + num_packets as i64;
     } else {
+        if !packet_descs_ptr.is_null() {
+            env.mem.free(packet_descs_ptr);
+        }
         assert_eq!(status, eofErr);
         let number_of_loops = env
             .objc

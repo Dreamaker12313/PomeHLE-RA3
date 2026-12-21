@@ -8,10 +8,22 @@
 use crate::dyld::{export_c_func, FunctionExports};
 use crate::frameworks::foundation::ns_string::to_rust_string;
 use crate::frameworks::foundation::NSInteger;
-use crate::objc::{id, nil, objc_classes, ClassExports};
+use crate::objc::{
+    id, impl_HostObject_with_superclass, msg, msg_super, nil, objc_classes, ClassExports,
+    NSZonePtr, SEL,
+};
 use crate::Environment;
 
 type UIImagePickerControllerSourceType = NSInteger;
+
+#[derive(Default)]
+struct UIImagePickerControllerHostObject {
+    superclass: super::ui_view_controller::UIViewControllerHostObject,
+    delegate: id, // weak
+    source_type: UIImagePickerControllerSourceType,
+    allows_editing: bool,
+}
+impl_HostObject_with_superclass!(UIImagePickerControllerHostObject);
 
 pub const CLASSES: ClassExports = objc_classes! {
 
@@ -21,14 +33,65 @@ pub const CLASSES: ClassExports = objc_classes! {
 //       UIViewController.
 @implementation UIImagePickerController: UIViewController
 
++ (id)allocWithZone:(NSZonePtr)_zone {
+    let host_object = Box::<UIImagePickerControllerHostObject>::default();
+    env.objc.alloc_object(this, host_object, &mut env.mem)
+}
+
 + (bool)isSourceTypeAvailable:(UIImagePickerControllerSourceType)_type {
     // For now, simply claim no sources are available.
     // TODO: support some sources.
     false
 }
 
-- (())setDelegate:(id)_delegate {
-    // TODO
+- (id)delegate {
+    env.objc.borrow::<UIImagePickerControllerHostObject>(this).delegate
+}
+- (())setDelegate:(id)delegate {
+    env.objc.borrow_mut::<UIImagePickerControllerHostObject>(this).delegate = delegate;
+}
+
+- (UIImagePickerControllerSourceType)sourceType {
+    env.objc.borrow::<UIImagePickerControllerHostObject>(this).source_type
+}
+- (())setSourceType:(UIImagePickerControllerSourceType)source_type {
+    env.objc.borrow_mut::<UIImagePickerControllerHostObject>(this).source_type = source_type;
+}
+
+- (bool)allowsEditing {
+    env.objc.borrow::<UIImagePickerControllerHostObject>(this).allows_editing
+}
+- (())setAllowsEditing:(bool)allows {
+    env.objc.borrow_mut::<UIImagePickerControllerHostObject>(this).allows_editing = allows;
+}
+- (bool)allowsImageEditing {
+    msg![env; this allowsEditing]
+}
+- (())setAllowsImageEditing:(bool)allows {
+    () = msg![env; this setAllowsEditing:allows];
+}
+
+- (())viewDidAppear:(bool)animated {
+    () = msg_super![env; this viewDidAppear:animated];
+    // PomeHLE has no system photo picker UI yet; cancel cleanly instead of
+    // leaving a transparent full-screen modal view trapping all touches.
+    log!(
+        "UIImagePickerController {:?} presented without a photo library backend; cancelling cleanly.",
+        this
+    );
+    let delegate = env.objc.borrow::<UIImagePickerControllerHostObject>(this).delegate;
+    if delegate != nil {
+        let sel: SEL = env
+            .objc
+            .register_host_selector("imagePickerControllerDidCancel:".to_string(), &mut env.mem);
+        if msg![env; delegate respondsToSelector:sel] {
+            () = msg![env; delegate imagePickerControllerDidCancel:this];
+        }
+    }
+    let presenter: id = msg![env; this presentingViewController];
+    if presenter != nil {
+        () = msg![env; this dismissModalViewControllerAnimated:false];
+    }
 }
 
 @end

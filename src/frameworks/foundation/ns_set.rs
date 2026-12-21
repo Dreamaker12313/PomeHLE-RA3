@@ -134,6 +134,35 @@ pub const CLASSES: ClassExports = objc_classes! {
     release(env, this);
 }
 
+- (id)objectsPassingTest:(id)predicate {
+    msg![env; this objectsWithOptions:0u32 passingTest:predicate]
+}
+
+- (id)objectsWithOptions:(NSUInteger)_options passingTest:(id)predicate {
+    let result: id = msg_class![env; NSMutableSet set];
+    if predicate == nil {
+        return result;
+    }
+    retain(env, this);
+    let snapshot: id = msg![env; this allObjects];
+    let count: NSUInteger = msg![env; snapshot count];
+    let invoke = crate::libc::dispatch::block_invoke_function(env, predicate.cast_const().cast());
+    let stop: MutPtr<bool> = env.mem.alloc_and_write(false);
+    for i in 0..count {
+        let object: id = msg![env; snapshot objectAtIndex:i];
+        let matched: bool = invoke.call_from_host(env, (predicate, object, stop));
+        if matched {
+            () = msg![env; result addObject:object];
+        }
+        if env.mem.read(stop) {
+            break;
+        }
+    }
+    env.mem.free(stop.cast());
+    release(env, this);
+    result
+}
+
 @end
 
 // NSMutableSet is an abstract class. A subclass must provide everything
@@ -379,6 +408,9 @@ pub const CLASSES: ClassExports = objc_classes! {
 // TODO: more mutation methods
 
 - (())addObject:(id)object {
+    if object == nil {
+        return;
+    }
     let null: id = msg_class![env; NSNull null];
     let mut host_obj: SetHostObject = std::mem::take(env.objc.borrow_mut(this));
     host_obj.dict.insert(env, object, null, /* copy_key: */ false);

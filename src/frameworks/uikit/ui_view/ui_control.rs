@@ -71,15 +71,20 @@ impl Default for UIControlHostObject {
     }
 }
 
-type UIControlState = NSUInteger;
+pub(super) type UIControlState = NSUInteger;
 pub const UIControlStateNormal: UIControlState = 0;
-const UIControlStateHighlighted: UIControlState = 1 << 0;
-const UIControlStateDisabled: UIControlState = 1 << 1;
-const UIControlStateSelected: UIControlState = 1 << 2;
+pub(super) const UIControlStateHighlighted: UIControlState = 1 << 0;
+pub(super) const UIControlStateDisabled: UIControlState = 1 << 1;
+pub(super) const UIControlStateSelected: UIControlState = 1 << 2;
 #[allow(dead_code)]
 const UIControlStateFocused: UIControlState = 1 << 3;
 
-fn send_actions(env: &mut Environment, this: id, event: id, control_event: UIControlEvents) {
+pub(super) fn send_actions(
+    env: &mut Environment,
+    this: id,
+    event: id,
+    control_event: UIControlEvents,
+) {
     log_dbg!(
         "Control event {:?} in control {:?} for event {:?}",
         control_event,

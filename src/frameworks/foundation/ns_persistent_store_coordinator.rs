@@ -585,8 +585,110 @@ fn managed_setter(env: &mut crate::Environment, this: id, cmd: SEL, value: id) {
     managed_object_set_key_value(env, this, &key, value);
 }
 
+fn managed_to_many_mutate(
+    env: &mut crate::Environment,
+    this: id,
+    cmd: SEL,
+    value: id,
+    add: bool,
+    is_set: bool,
+) {
+    let selector = cmd.as_str(&env.mem).to_owned();
+    let prefix = if add { "add" } else { "remove" };
+    let suffix = if is_set { ":" } else { "Object:" };
+    let derived = selector
+        .strip_prefix(prefix)
+        .and_then(|s| s.strip_suffix(suffix))
+        .and_then(|middle| {
+            let mut chars = middle.chars();
+            let first = chars.next()?.to_ascii_lowercase();
+            Some(format!("{}{}", first, chars.as_str()))
+        });
+    let entity = managed_object_entity_snapshot(env, this);
+    let key = entity
+        .as_ref()
+        .and_then(|e| {
+            e.properties
+                .values()
+                .find(|p| {
+                    let mut chars = p.name.chars();
+                    let Some(first) = chars.next() else {
+                        return false;
+                    };
+                    let cap: String = first.to_uppercase().collect();
+                    format!("{prefix}{cap}{}{suffix}", chars.as_str()) == selector
+                })
+                .map(|p| p.name.clone())
+        })
+        .or(derived);
+    let Some(key) = key else {
+        log!(
+            "Core Data: unknown to-many mutator selector {} on {:?}",
+            selector,
+            this
+        );
+        return;
+    };
+    let inverse = entity.and_then(|e| {
+        e.properties.get(&key).and_then(|p| {
+            if let PropertyKind::Relationship { inverse, .. } = &p.kind {
+                inverse.clone()
+            } else {
+                None
+            }
+        })
+    });
+    let raw = managed_object_raw_value(env, this, &key).unwrap_or(nil);
+    let set = if raw == nil || !is_kind_of(env, raw, "NSMutableSet") {
+        let new_set: id = if raw == nil {
+            msg_class![env; NSMutableSet new]
+        } else {
+            msg![env; raw mutableCopy]
+        };
+        managed_object_set_value(env, this, &key, new_set);
+        release(env, new_set);
+        new_set
+    } else {
+        raw
+    };
+    let targets = if is_set {
+        relationship_objects(env, value)
+    } else if value != nil {
+        vec![value]
+    } else {
+        Vec::new()
+    };
+    for target in targets {
+        if add {
+            () = msg![env; set addObject:target];
+        } else {
+            () = msg![env; set removeObject:target];
+        }
+        if let Some(inv) = inverse.as_deref() {
+            update_inverse_link(env, target, this, inv, add);
+        }
+    }
+}
+
+fn managed_add_object(env: &mut crate::Environment, this: id, cmd: SEL, value: id) {
+    managed_to_many_mutate(env, this, cmd, value, true, false);
+}
+fn managed_remove_object(env: &mut crate::Environment, this: id, cmd: SEL, value: id) {
+    managed_to_many_mutate(env, this, cmd, value, false, false);
+}
+fn managed_add_set(env: &mut crate::Environment, this: id, cmd: SEL, values: id) {
+    managed_to_many_mutate(env, this, cmd, values, true, true);
+}
+fn managed_remove_set(env: &mut crate::Environment, this: id, cmd: SEL, values: id) {
+    managed_to_many_mutate(env, this, cmd, values, false, true);
+}
+
 static MANAGED_GETTER: fn(&mut crate::Environment, id, SEL) -> id = managed_getter;
 static MANAGED_SETTER: fn(&mut crate::Environment, id, SEL, id) = managed_setter;
+static MANAGED_ADD_OBJECT: fn(&mut crate::Environment, id, SEL, id) = managed_add_object;
+static MANAGED_REMOVE_OBJECT: fn(&mut crate::Environment, id, SEL, id) = managed_remove_object;
+static MANAGED_ADD_SET: fn(&mut crate::Environment, id, SEL, id) = managed_add_set;
+static MANAGED_REMOVE_SET: fn(&mut crate::Environment, id, SEL, id) = managed_remove_set;
 
 fn install_entity_accessors(env: &mut crate::Environment, entity: id) {
     let (class_name, properties, already) = {
@@ -614,6 +716,34 @@ fn install_entity_accessors(env: &mut crate::Environment, entity: id) {
         let setter_name = setter_name_for(&property.name);
         let setter = env.objc.register_host_selector(setter_name, &mut env.mem);
         add_host_method_if_absent(env, class, setter, IMP::Host(&MANAGED_SETTER));
+        if matches!(
+            property.kind,
+            PropertyKind::Relationship { to_many: true, .. }
+        ) {
+            let mut chars = property.name.chars();
+            if let Some(first) = chars.next() {
+                let cap: String = first.to_uppercase().collect();
+                let rest = chars.as_str();
+                for (name, imp) in [
+                    (
+                        format!("add{cap}{rest}Object:"),
+                        IMP::Host(&MANAGED_ADD_OBJECT),
+                    ),
+                    (
+                        format!("remove{cap}{rest}Object:"),
+                        IMP::Host(&MANAGED_REMOVE_OBJECT),
+                    ),
+                    (format!("add{cap}{rest}:"), IMP::Host(&MANAGED_ADD_SET)),
+                    (
+                        format!("remove{cap}{rest}:"),
+                        IMP::Host(&MANAGED_REMOVE_SET),
+                    ),
+                ] {
+                    let sel = env.objc.register_host_selector(name, &mut env.mem);
+                    add_host_method_if_absent(env, class, sel, imp);
+                }
+            }
+        }
     }
     env.objc
         .borrow_mut::<NSEntityDescriptionHostObject>(entity)
@@ -1132,10 +1262,24 @@ fn context_fetch_objects(env: &mut crate::Environment, context: id, request: id)
         let mut matches = true;
         for (property, expected) in &filters {
             let actual = managed_object_value(env, object, property);
-            let equal = if actual == nil || *expected == nil {
-                actual == *expected
+            let equal = if actual == nil && *expected == nil {
+                true
+            } else if actual == nil {
+                is_kind_of(env, *expected, "NSString")
+                    && ns_string::to_rust_string(env, *expected).is_empty()
+            } else if *expected == nil {
+                false
             } else if let Some(equal) = ns_string::host_string_equals(env, actual, *expected) {
                 equal
+            } else if is_kind_of(env, *expected, "NSString") && is_kind_of(env, actual, "NSNumber")
+            {
+                let desc: id = msg![env; actual stringValue];
+                desc != nil && ns_string::host_string_equals(env, desc, *expected).unwrap_or(false)
+            } else if is_kind_of(env, actual, "NSString") && is_kind_of(env, *expected, "NSNumber")
+            {
+                let expected_value = *expected;
+                let desc: id = msg![env; expected_value stringValue];
+                desc != nil && ns_string::host_string_equals(env, actual, desc).unwrap_or(false)
             } else {
                 let expected_value = *expected;
                 let equal: bool = msg![env; actual isEqual:expected_value];

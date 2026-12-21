@@ -1014,8 +1014,8 @@ pub const CLASSES: ClassExports = objc_classes! {
 }
 
 - (())addObject:(id)object {
-    if env.objc.try_get_class_name(crate::objc::ObjC::read_isa(object, &env.mem)) == Some("BSManagedShip") {
-        eprintln!("PomeHLE::array: addObject BSManagedShip this={:x} len={} object={:x}", this.to_bits(), env.objc.borrow::<ArrayHostObject>(this).array.len(), object.to_bits());
+    if object == nil {
+        return;
     }
     retain(env, object);
     env.objc.borrow_mut::<ArrayHostObject>(this).array.push(object);

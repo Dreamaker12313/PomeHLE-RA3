@@ -8,6 +8,12 @@
 use crate::frameworks::core_graphics::{CGPoint, CGRect, CGSize};
 use crate::frameworks::foundation::ns_string::get_static_str;
 use crate::frameworks::foundation::NSInteger;
+use crate::frameworks::uikit::ui_bar_button_item::{
+    self, UIBarButtonItemStyleBordered, UIBarButtonItemStyleDone,
+};
+use crate::frameworks::uikit::ui_view::ui_control::{
+    UIControlEventTouchUpInside, UIControlStateNormal,
+};
 use crate::frameworks::uikit::ui_view::UIViewHostObject;
 use crate::objc::{
     id, impl_HostObject_with_superclass, msg, msg_class, msg_super, nil, objc_classes, release,
@@ -46,8 +52,8 @@ struct UINavigationBarHostObject {
     background_image: id,
     title_label: id,
     back_button: id,
-    /// Weak references; the view hierarchy and navigation items own them.
-    displayed_views: Vec<id>,
+    /// `(view, owned_by_bar)` for subviews currently displayed on the bar.
+    displayed_views: Vec<(id, bool)>,
 }
 impl_HostObject_with_superclass!(UINavigationBarHostObject);
 
@@ -99,42 +105,102 @@ fn button_items(env: &mut Environment, item: id, left: bool) -> Vec<id> {
     }
 }
 
+fn view_for_bar_button_item(env: &mut Environment, item: id, height: f32) -> (id, bool) {
+    let info = ui_bar_button_item::item_info(env, item);
+    if info.custom_view != nil {
+        return (info.custom_view, false);
+    }
+    let btn: id = msg_class![env; UIButton alloc];
+    let btn: id = msg![env; btn initWithFrame:(CGRect {
+        origin: CGPoint { x: 0.0, y: 0.0 },
+        size: CGSize { width: 44.0, height },
+    })];
+    let title: id = if info.title != nil {
+        info.title
+    } else if let Some(s) = info
+        .system_item
+        .and_then(ui_bar_button_item::system_item_title)
+    {
+        get_static_str(env, s)
+    } else {
+        nil
+    };
+    if title != nil {
+        () = msg![env; btn setTitle:title forState:UIControlStateNormal];
+    }
+    if info.image != nil {
+        () = msg![env; btn setImage:(info.image) forState:UIControlStateNormal];
+    }
+    let label: id = msg![env; btn titleLabel];
+    let font: id = msg_class![env; UIFont boldSystemFontOfSize:13.0f32];
+    () = msg![env; label setFont:font];
+    let white: id = msg_class![env; UIColor whiteColor];
+    () = msg![env; btn setTitleColor:white forState:UIControlStateNormal];
+    let bg: id = if info.style == UIBarButtonItemStyleDone {
+        msg_class![env; UIColor colorWithRed:0.15f32 green:0.42f32 blue:0.85f32 alpha:0.95f32]
+    } else if info.style == UIBarButtonItemStyleBordered || title != nil {
+        msg_class![env; UIColor colorWithRed:0.25f32 green:0.25f32 blue:0.28f32 alpha:0.95f32]
+    } else {
+        nil
+    };
+    if bg != nil {
+        () = msg![env; btn setBackgroundColor:bg];
+        let layer: id = msg![env; btn layer];
+        () = msg![env; layer setCornerRadius:5.0f32];
+    }
+    () = msg![env; btn setEnabled:(info.enabled)];
+    if let Some(action) = info.action {
+        () = msg![env; btn addTarget:(info.target) action:action forControlEvents:UIControlEventTouchUpInside];
+    }
+    (btn, true)
+}
+
 fn layout_buttons(
     env: &mut Environment,
     bar: id,
-    buttons: Vec<id>,
+    items: Vec<id>,
     left: bool,
     bounds: CGRect,
 ) -> f32 {
     let mut edge = if left {
-        bounds.origin.x + 5.0
+        bounds.origin.x + 6.0
     } else {
-        bounds.origin.x + bounds.size.width - 5.0
+        bounds.origin.x + bounds.size.width - 6.0
     };
-    let height = (bounds.size.height - 8.0).max(0.0);
-    for button in buttons {
-        let fitting = CGSize {
-            width: bounds.size.width,
-            height,
+    let height = (bounds.size.height - 6.0).max(16.0).min(bounds.size.height);
+    let y = bounds.origin.y + (bounds.size.height - height) * 0.5;
+    for item in items {
+        let (view, owned) = view_for_bar_button_item(env, item, height);
+        let width = if owned {
+            let fitting = CGSize {
+                width: bounds.size.width,
+                height,
+            };
+            let size: CGSize = msg![env; view sizeThatFits:fitting];
+            (size.width + 16.0)
+                .max(44.0)
+                .min((bounds.size.width - 12.0).max(0.0))
+        } else {
+            let vbounds: CGRect = msg![env; view bounds];
+            vbounds
+                .size
+                .width
+                .max(32.0)
+                .min((bounds.size.width - 12.0).max(0.0))
         };
-        let size: CGSize = msg![env; button sizeThatFits:fitting];
-        let width = size.width.min((bounds.size.width - 10.0).max(0.0));
         let x = if left { edge } else { edge - width };
         let frame = CGRect {
-            origin: CGPoint {
-                x,
-                y: bounds.origin.y + 4.0,
-            },
+            origin: CGPoint { x, y },
             size: CGSize { width, height },
         };
-        () = msg![env; button setFrame:frame];
-        () = msg![env; button layoutSubviews];
-        () = msg![env; bar addSubview:button];
+        () = msg![env; view setFrame:frame];
+        () = msg![env; view layoutSubviews];
+        () = msg![env; bar addSubview:view];
         env.objc
             .borrow_mut::<UINavigationBarHostObject>(bar)
             .displayed_views
-            .push(button);
-        edge = if left { x + width + 5.0 } else { x - 5.0 };
+            .push((view, owned));
+        edge = if left { x + width + 6.0 } else { x - 6.0 };
     }
     edge
 }
@@ -183,6 +249,18 @@ pub const CLASSES: ClassExports = objc_classes! {
 }
 
 - (())dealloc {
+    let old_views = std::mem::take(
+        &mut env
+            .objc
+            .borrow_mut::<UINavigationBarHostObject>(this)
+            .displayed_views,
+    );
+    for (view, owned) in old_views {
+        () = msg![env; view removeFromSuperview];
+        if owned {
+            release(env, view);
+        }
+    }
     let host = env.objc.borrow::<UINavigationBarHostObject>(this);
     let (tint_color, bar_tint_color, title_attrs, items, shadow, bg, title_label, back_button) = (
         host.tint_color,
@@ -432,13 +510,21 @@ pub const CLASSES: ClassExports = objc_classes! {
     CGSize { width: size.width, height: if size.width > size.height && !ipad { 32.0 } else { 44.0 } }
 }
 
+- (())setFrame:(CGRect)frame {
+    () = msg_super![env; this setFrame:frame];
+    () = msg![env; this layoutSubviews];
+}
+
 - (())layoutSubviews {
     // A bar displays the top item's title/buttons and the preceding item's
     // back button, as specified by Apple's legacy navigation controller guide.
     // https://developer.apple.com/library/archive/documentation/WindowsViews/Conceptual/ViewControllerPGforiOSLegacy/NavigationControllers/NavigationControllers.html
     let old_views = std::mem::take(&mut env.objc.borrow_mut::<UINavigationBarHostObject>(this).displayed_views);
-    for view in old_views {
+    for (view, owned) in old_views {
         () = msg![env; view removeFromSuperview];
+        if owned {
+            release(env, view);
+        }
     }
     let top: id = msg![env; this topItem];
     if top == nil { return; }
@@ -494,7 +580,7 @@ pub const CLASSES: ClassExports = objc_classes! {
     };
     () = msg![env; title_view setFrame:frame];
     () = msg![env; this addSubview:title_view];
-    env.objc.borrow_mut::<UINavigationBarHostObject>(this).displayed_views.push(title_view);
+    env.objc.borrow_mut::<UINavigationBarHostObject>(this).displayed_views.push((title_view, false));
 }
 
 - (())PomeHLEBackButtonPressed {
