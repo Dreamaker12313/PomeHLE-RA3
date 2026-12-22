@@ -96,6 +96,9 @@ android {
                 storePassword = System.getenv("POMEHLE_KEYSTORE_PASSWORD")
                 keyAlias = System.getenv("POMEHLE_KEY_ALIAS") ?: "pomehle"
                 keyPassword = System.getenv("POMEHLE_KEYSTORE_PASSWORD")
+                enableV1Signing = true
+                enableV2Signing = true
+                enableV3Signing = true
             }
         }
     }
