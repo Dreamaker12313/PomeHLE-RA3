@@ -1,0 +1,21 @@
+$ ./tests/arm64_posix_app/build.sh
+ld: warning: -undefined dynamic_lookup is deprecated on iOS
+built build/PosixTestApp.app
+
+$ llvm-nm -u tests/arm64_posix_app/build/PosixTestApp.app/PosixTestApp
+___stack_chk_fail
+___stack_chk_guard
+_free
+_getpagesize
+_mach_absolute_time
+_mach_timebase_info
+_posix_memalign
+_pthread_mutex_destroy
+_pthread_mutex_init
+_pthread_mutex_lock
+_pthread_mutex_trylock
+_pthread_mutex_unlock
+_pthread_mutexattr_destroy
+_pthread_mutexattr_init
+_pthread_mutexattr_settype
+dyld_stub_binder

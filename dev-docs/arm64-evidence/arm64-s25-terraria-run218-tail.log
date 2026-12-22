@@ -1,0 +1,16 @@
+== run218 key log lines ==
+[audio] _AudioUnitInitialize unit=0x41450001
+[arm64-audio] OpenAL output started sr=24000 ch=2
+[arm64-audio] block=0 frames=512 bytes=2048 samples=1024 peak=0
+[arm64-audio] block=120 frames=512 bytes=2048 samples=1024 peak=7203
+PomeHLE::arm64_session: vfprintf: Boost:True
+[arm64-audio] block=4800 frames=512 bytes=2048 samples=1024 peak=2433
+[arm64-audio] block=7800 frames=512 bytes=2048 samples=1024 peak=3778
+[arm64-audio] block=9720 frames=512 bytes=2048 samples=1024 peak=5942
+[arm64-audio] block=12480 frames=512 bytes=2048 samples=1024 peak=4598
+[arm64-audio] block=13680 frames=512 bytes=2048 samples=1024 peak=7516
+[arm64-audio] block=14400 frames=512 bytes=2048 samples=1024 peak=0
+[arm64-audio] block=16320 frames=512 bytes=2048 samples=1024 peak=10486
+[arm64-audio] block=19920 frames=512 bytes=2048 samples=1024 peak=0
+--- world fps sample ---
+34–36 fps (frame counts between audio block lines, blocks 9000–11520)

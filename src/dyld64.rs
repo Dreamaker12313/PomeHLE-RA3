@@ -20,6 +20,7 @@
 use crate::mach_o64::{LoadedImage64, Segment64Info};
 use crate::mem64::Mem64;
 use std::collections::HashMap;
+use std::rc::Rc;
 
 /// HLE trampoline arenas live here, away from the app's `__TEXT`
 /// (0x1_0000_0000), the future stack (0x7_...) and heap.
@@ -69,7 +70,8 @@ pub struct Arm64Dyld {
     next_index: u32,
     by_name: HashMap<String, u64>,
     /// `names[index]` is the symbol for `svc #index`; index 0 is unused.
-    names: Vec<String>,
+    names: Vec<Rc<str>>,
+    fast_tls_mapped: bool,
 }
 
 impl Arm64Dyld {
@@ -80,21 +82,84 @@ impl Arm64Dyld {
             arena_base: TRAMPOLINE_BASE,
             next_index: 1,
             by_name: HashMap::new(),
-            names: vec![String::new()],
+            names: vec![Rc::from("")],
+            fast_tls_mapped: false,
         })
     }
 
     /// Symbol behind an `svc #index` halt, if any.
     pub fn symbol_for_svc(&self, index: u32) -> Option<&str> {
+        match self.names.get(index as usize) {
+            Some(name) => {
+                let text: &str = name;
+                if text.is_empty() {
+                    None
+                } else {
+                    Some(text)
+                }
+            }
+            None => None,
+        }
+    }
+
+    /// Cheaply cloneable symbol name for the hot `dispatch_svc` path, which
+    /// must not keep `self` borrowed while it mutates the session.
+    pub fn symbol_for_svc_rc(&self, index: u32) -> Option<Rc<str>> {
         self.names
             .get(index as usize)
-            .map(String::as_str)
             .filter(|name| !name.is_empty())
+            .cloned()
     }
 
     pub fn trampoline_for(&mut self, name: &str, mem: &mut Mem64) -> Result<u64, String> {
         if let Some(address) = self.by_name.get(name) {
             return Ok(*address);
+        }
+        // `_pthread_getspecific` is how IL2CPP reads every thread-static
+        // field, so tile loops call it millions of times per second. A
+        // 10-instruction guest stub avoids an SVC round trip per call.
+        if (name == "_pthread_getspecific" || name == "_pthread_self")
+            && std::env::var_os("POMEHLE_ARM64_FAST_TLS").is_some()
+        {
+            let page = self.arena_base + TRAMPOLINE_ARENA_SIZE;
+            if !self.fast_tls_mapped {
+                mem.map_zeroed_range(page, 0x1000)
+                    .map_err(|e| format!("Could not map fast TLS stub: {e}"))?;
+                let code: [u32; 10] = [
+                    0xd53b_d041, // mrs x1, tpidr_el0
+                    0xb400_00e1, // cbz x1, +32
+                    0xd104_0002, // sub x2, x0, #0x100
+                    0xf108_005f, // cmp x2, #0x200
+                    0x5400_0082, // b.hs +16
+                    0x9104_0042, // add x2, x2, #0x100
+                    0xf862_7820, // ldr x0, [x1, x2, lsl #3]
+                    0xd65f_03c0, // ret
+                    0xd280_0000, // mov x0, #0
+                    0xd65f_03c0, // ret
+                ];
+                let mut bytes = [0u8; 40];
+                for (index, insn) in code.iter().enumerate() {
+                    bytes[index * 4..index * 4 + 4].copy_from_slice(&insn.to_le_bytes());
+                }
+                mem.write_bytes(page, &bytes)
+                    .ok_or("Could not write fast TLS stub")?;
+                // mrs x0, tpidr_el0 ; ret
+                let self_stub: [u32; 2] = [0xd53b_d040, 0xd65f_03c0];
+                let mut bytes = [0u8; 8];
+                for (index, insn) in self_stub.iter().enumerate() {
+                    bytes[index * 4..index * 4 + 4].copy_from_slice(&insn.to_le_bytes());
+                }
+                mem.write_bytes(page + 0x100, &bytes)
+                    .ok_or("Could not write fast pthread_self stub")?;
+                self.fast_tls_mapped = true;
+            }
+            let fast = if name == "_pthread_getspecific" {
+                page
+            } else {
+                page + 0x100
+            };
+            self.by_name.insert(name.to_string(), fast);
+            return Ok(fast);
         }
         if self.next_index > MAX_SVC_INDEX {
             return Err("Too many HLE symbols for a 16-bit SVC index".into());
@@ -112,7 +177,7 @@ impl Arm64Dyld {
         mem.write_bytes(address + 4, &ret.to_le_bytes())
             .ok_or("Could not write HLE trampoline")?;
         self.by_name.insert(name.to_string(), address);
-        self.names.push(name.to_string());
+        self.names.push(Rc::from(name));
         self.next_index += 1;
         Ok(address)
     }

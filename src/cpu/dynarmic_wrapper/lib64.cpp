@@ -23,6 +23,8 @@
 
 namespace PomeHLE::cpu64 {
 
+std::uint64_t g_last_a64_code_read = 0;
+
 using VAddr = std::uint64_t;
 
 // All reads through the code callback are 4-byte aligned. Memory must be
@@ -107,6 +109,7 @@ private:
   }
 
   std::optional<std::uint32_t> MemoryReadCode(VAddr vaddr) override {
+    g_last_a64_code_read = vaddr;
     bool error = false;
     auto value = bus->read32(bus->ctx, vaddr, &error);
     if (error) {
@@ -180,9 +183,19 @@ private:
     bus->write64(bus->ctx, addr, value);
     return true;
   }
-  bool MemoryWriteExclusive128(VAddr, Dynarmic::A64::Vector,
-                               Dynarmic::A64::Vector) override {
-    return false;
+  bool MemoryWriteExclusive128(VAddr addr, Dynarmic::A64::Vector value,
+                               Dynarmic::A64::Vector expected) override {
+    bool error = false;
+    const std::uint64_t current0 = bus->read64(bus->ctx, addr, &error);
+    const std::uint64_t current1 = bus->read64(bus->ctx, addr + 8, &error);
+    if (error || current0 != expected[0] || current1 != expected[1]) {
+      return false;
+    }
+    if (bus->write64(bus->ctx, addr, value[0]) ||
+        bus->write64(bus->ctx, addr + 8, value[1])) {
+      return false;
+    }
+    return true;
   }
 
   void InterpreterFallback(VAddr, size_t) override {
@@ -223,23 +236,58 @@ private:
 
 class DynarmicWrapper64 {
   Environment env;
+  void **page_table = nullptr;
+  // Dynarmic emits direct host loads/stores through these pointers when
+  // translating MRS/MSR TPIDR_EL0 and TPIDRRO_EL0. Leaving them null makes
+  // the emitted host code fault instead of reaching a guest memory callback.
+  std::uint64_t tpidr_el0 = 0;
+  std::uint64_t tpidrro_el0 = 0;
   std::unique_ptr<Dynarmic::A64::Jit> cpu;
 
 public:
-  DynarmicWrapper64(size_t processor_id) {
+  explicit DynarmicWrapper64(size_t processor_id,
+                             void **flat_page_table = nullptr) {
+    page_table = flat_page_table;
     Dynarmic::A64::UserConfig user_config;
     user_config.callbacks = &env;
+    if (page_table) {
+      // Guest space covered by Mem64's flat page table is 36 bits (64 GiB).
+      user_config.page_table = page_table;
+      user_config.page_table_address_space_bits = 36;
+      user_config.silently_mirror_page_table = false;
+      user_config.absolute_offset_page_table = false;
+      // Accesses that straddle a 4 KiB page (or are otherwise misaligned)
+      // must go through the callbacks so they cross page objects correctly.
+      user_config.detect_misaligned_access_via_page_table =
+          8 | 16 | 32 | 64 | 128;
+      user_config.only_detect_misalignment_via_page_table_on_page_boundary =
+          true;
+    }
     // Shared by all instances so guest threads see coherent exclusives.
-    static Dynarmic::ExclusiveMonitor monitor(8);
+    // PomeHLE runs one guest CPU at a time (guest threads are cooperatively
+    // scheduled on that CPU), so a single monitor slot is sufficient and
+    // avoids the multi-processor spinlock path on every ldxr/stxr pair.
+    static Dynarmic::ExclusiveMonitor monitor(1);
     user_config.global_monitor = &monitor;
     user_config.processor_id = processor_id;
-    // Same conservative setting as the A32 wrapper: memory callbacks are the
-    // only memory path for now, so every access must be observable/haltable.
-    user_config.check_halt_on_memory_access = true;
+    // Inline page-table accesses cannot abort, so only callback fallbacks need
+    // an immediate memory-abort check. Keeping check_halt_on_memory_access
+    // false lets dynarmic run register get/set elimination and DCE, which is a
+    // significant speedup for interpreter-heavy guest code.
+    user_config.check_halt_on_memory_access = false;
+    user_config.check_halt_on_memory_fallback = true;
     user_config.enable_cycle_counting = true;
+    user_config.tpidr_el0 = &tpidr_el0;
+    user_config.tpidrro_el0 = &tpidrro_el0;
     cpu = std::make_unique<Dynarmic::A64::Jit>(user_config);
     env.cpu = cpu.get();
   }
+
+  void set_tpidr(std::uint64_t value) {
+    tpidr_el0 = value;
+    tpidrro_el0 = value;
+  }
+  std::uint64_t get_tpidrro() const { return tpidrro_el0; }
 
   const Dynarmic::A64::Jit *jit() const { return cpu.get(); }
   Dynarmic::A64::Jit *jit() { return cpu.get(); }
@@ -299,7 +347,19 @@ extern "C" {
 DynarmicWrapper64 *PomeHLE_A64_new(size_t processor_id) {
   return new DynarmicWrapper64(processor_id);
 }
+DynarmicWrapper64 *PomeHLE_A64_new_with_page_table(size_t processor_id,
+                                                   void **page_table) {
+  return new DynarmicWrapper64(processor_id, page_table);
+}
 void PomeHLE_A64_delete(DynarmicWrapper64 *cpu) { delete cpu; }
+
+void PomeHLE_A64_set_tpidr(DynarmicWrapper64 *cpu, std::uint64_t value) {
+  cpu->set_tpidr(value);
+}
+
+std::uint64_t PomeHLE_A64_get_tpidrro(const DynarmicWrapper64 *cpu) {
+  return cpu->get_tpidrro();
+}
 
 void PomeHLE_A64_get_registers(const DynarmicWrapper64 *cpu,
                                std::uint64_t out[31]) {

@@ -1,0 +1,56 @@
+# §23 根因摘录（Terraria UnityFramework RVA 0x158df8 write64 at 0x1800000000）
+# 完整运行日志见 arm64-s23-terraria-framework.log / arm64-s23-terraria-unknown.log.gz。
+# 这里保留导致本次崩溃的写点、指针来源及修复后推进阶段的关键行。
+
+== run17: 临时 Mem64 写点追踪（已还原） ==
+[memwrite64] pc=0x200159d38 value=0xffffffffffffffff
+[slot64] addr=0x2027ef4b8 value=0xffffffffffffffff
+[memwrite64] pc=0x200159d54 value=0x200000000
+[slot64] addr=0x2027ef4b8 value=0x200000000
+PomeHLE::arm64_session: [arm64-image] running module initializer #21 at 0x200159e68 for /private/tmp/terraria_arm64_app/Payload/Terraria.app/Frameworks/UnityFramework.framework
+[slot64] addr=0x2027ef4f8 value=0x1
+PomeHLE::arm64_session: [arm64-image] running module initializer #22 at 0x200159ebc
+
+# 反汇编（llvm-objdump /tmp/unity_arm64，image_base=0x200000000）：
+# 158de8: adrp x8, 0x27ef000 ; ldr x8,[x8,#0x4b8]      ; x8 = *(0x2027ef4b8) = pthread_key_t
+# 158df0: mrs x9, TPIDRRO_EL0                          ; guest pthread_self = 0x800000000
+# 158df4: and x9, x9, #~7                               ; TSD slots base
+# 158df8: str x20, [x9, x8, lsl #3]                     ; x20=0x800c63010 -> addr 0x1800000000
+#
+# 159d38: stp x20,x19,[sp,#-0x20]! ; stp x29,x30,[sp,#0x10] ; add x29,sp,#0x10
+# 159d44: mov x19,x0
+# 159d48: mov x8,#-1 ; str x8,[x0]                      ; 字段 0 = -1
+# 159d50: bl 0x6f1530                                   ; key_create 包装器
+# 159d54: mov x8,x19 ; str x0,[x8],#8                   ; 字段 8 = 返回值（应为 8 字节 key）
+#
+# 6f1530: sub sp,sp,#0x20 ; ... ; add x0,sp,#8 ; mov x1,#0 ; bl 0x21ca770(_pthread_key_create)
+# 6f1558: ldr x0,[sp,#8]                                ; 包装器读回完整 8 字节 pthread_key_t
+#
+# 修复前 HLE 只写 4 字节，栈上高 4 字节残留 0x00000002，得到 0x0000000200000000。
+# 0x800000000 + 0x200000000*8 = 0x1800000000，即 write64 at 0x1800000000。
+
+== run18: 修复 pthread_key_t 后遇到的下一处（_realloc/_malloc_size 未知） ==
+[unknown-svc] _realloc at 0x500000b68 lr=0x20015eca4 (UnityFramework+0x15eca4 ...) args=[800ca1020, 37, 27, 10, 49, 0]
+[unknown-svc] _malloc_size at 0x500001d20 lr=0x200160c44 (UnityFramework+0x160c44 ...) args=[800ca1030, 800ca1030, 4, 10, 0, 2024d7ea8]
+Error: "Guest -[runUIApplicationMainWithArgc:argv:] at 0x2000159ac failed: Guest -[frameworkWarmup:argv:] at 0x200015968 failed: Guest execution halted at 0x500000afc (now 0x20015f32c, lr 0x20015f328, ... x0 0x0, x1 0x800ca1030, ... x21 0x800ca1030, ...): Error(MemoryError); insn at pc 0xf9400348; last fault: read64 at 0x0"
+# 实现 _realloc/_malloc_size 后 run19/run22 越过此点。
+
+== run22: 最终干净代码（完整日志 arm64-s23-terraria-framework.log） ==
+line 656: PomeHLE::arm64_session: [arm64-image] running module initializer #313 at 0x203298184 for /private/tmp/terraria_arm64_app/Payload/Terraria.app/Frameworks/PlayFabParty.framework
+line 658: PomeHLE::arm64_session: [arm64-image] running module initializer #314 at 0x203298580 for /private/tmp/terraria_arm64_app/Payload/Terraria.app/Frameworks/PlayFabParty.framework
+line 691: PomeHLE::arm64_session: [arm64-image] running module initializer #321 at 0x2033ab050 for /private/tmp/terraria_arm64_app/Payload/Terraria.app/Frameworks/PlayFabParty.framework
+line 693: PomeHLE::arm64_session: [arm64-image] loaded framework path=.../PlayFabParty.framework load_address=0x203000000 slide=0x203000000 rebased=20290 objc_classes=1 bound=2779 direct=43 first_missing=Some("__ZNKSt11logic_error4whatEv") +load=0 module_initializers=321 principal="AudioFocusHandleObjC"
+line 1900: PomeHLE::arm64_session: [arm64-image] running module initializer #313 at 0x200439930 for .../UnityFramework.framework
+line 1901: PomeHLE::arm64_session: [arm64-image] running module initializer #314 at 0x200439978 for .../UnityFramework.framework
+line 2440: PomeHLE::arm64_session: [arm64-image] running module initializer #566 at 0x2008b79a8 for .../UnityFramework.framework
+line 2442: PomeHLE::arm64_session: [arm64-image] loaded framework path=.../UnityFramework.framework load_address=0x200000000 slide=0x200000000 rebased=189997 objc_classes=61 bound=2235 direct=734 first_missing=Some("_NDR_record") +load=0 module_initializers=566 principal="UnityFramework"@0x20269c2e0
+line 2445: PomeHLE::arm64_session: [NSBundle] -principalClass ... -> "UnityFramework"@0x20269c2e0
+line 2610+: fopen ... /Data/boot.config mode=rb -> 0xf0000000000 (49 bytes)
+[vsnprintf] size=10240 format="%s.%s" -> "EnlightenRuntime.m_TCSHandle" (28)
+[unknown-svc] _pthread_attr_init at 0x500001e00 lr=0x20029f270 (UnityFramework+0x29f270 ...) args=[7000ffd10, 800e65a50, ...]
+[unknown-svc] _pthread_attr_setschedpolicy at 0x500001e18 lr=0x20029f27c ... args=[7000ffd10, 2, ...]
+[unknown-svc] _pthread_attr_setschedparam at 0x500001e10 lr=0x20029f28c ... args=[7000ffd10, 7000ffd08, ...]
+[unknown-svc] _pthread_create at 0x500000aa0 lr=0x20029f2a4 (UnityFramework+0x29f2a4 ...) args=[800e65a58, 7000ffd10, 20029d580, 800e65a50, 0, 2024d7ea8]
+[unknown-svc] _pthread_attr_destroy at 0x500001df8 lr=0x20029f2ac ... args=[7000ffd10, 7000ffd10, 20029d580, 800e65a50, ...]
+[unknown-svc] _pthread_getschedparam at 0x500001e40 lr=0x20029f2bc ... args=[0, 7000ffd08, 7000ffd10, 800e65a50, ...]
+line 2650: Error: "Guest -[runUIApplicationMainWithArgc:argv:] at 0x2000159ac failed: Guest -[frameworkWarmup:argv:] at 0x200015968 failed: arm64 _dispatch_semaphore_wait: semaphore 0x800e65bb0 wait at pc 0x500001b58 (lr UnityFramework+0x6f13f0 (image_base=0x200000000, addr=0x2006f13f0)) would block forever with no queued guest work"

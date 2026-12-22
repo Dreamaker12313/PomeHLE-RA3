@@ -1,0 +1,2 @@
+/tmp/th_inspect/Payload/HoldEm.app/HoldEm
+/tmp/th_inspect/Payload/HoldEm.app/Info.plist

@@ -1,0 +1,20 @@
+Terraria 4.4.14 ARM64 / UnityFramework Metal-only evidence
+
+1. SelectRenderingAPIImpl / selectRenderingAPI (UnityFramework+0x617cdc / +0x16214):
+   +0x617cdc loads flag +0x2870c4 and returns w0=4 (apiMetal).
+   +0x16214 compares w0,#4; then calls +[NSBundle bundleWithPath:@"/System/Library/Frameworks/Metal.framework"];
+   if bundle nil -> +0x16324 -> assert stub +0x8b7f58 (UnityAppController+Rendering.mm:208 false).
+   if bundle nonnil -> -[NSBundle load], dlopen(NULL,5), dlsym("MTLCreateSystemDefaultDevice"), blr x0;
+   nil device -> +0x16320 -> same assert.
+
+2. Renderer symbols/strings present in /tmp/unity_arm64:
+MTLCreateSystemDefaultDevice
+PresentMTL
+
+3. OpenGL ES renderer check:
+   GfxDeviceGLES/PresentGLES/UnityGLES matches: 0
+   gl* function imports: 0
+   only stray strings: recreateGLESSurfaceIfNeeded recreateGLESSurface playerMinOpenGLESVersion 
+   assertion string: UnitySelectedRenderingAPI() == apiMetal
+
+4. Info.plist: Required device capabilities: arm64, metal, gamekit

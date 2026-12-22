@@ -1,0 +1,5 @@
+arm64_fieldrunners_strict_cold_start_reaches_map_selection rc=0 seconds=83
+arm64_fieldrunners_strict_start_draws_visible_map rc=0 seconds=172
+arm64_fieldrunners_strict_tower_placement rc=0 seconds=324
+arm64_fieldrunners_strict_tower_rejection rc=0 seconds=295
+DONE

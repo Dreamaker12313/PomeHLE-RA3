@@ -61,3 +61,5 @@ touchHLE_quick_options.txt
 /tests/arm64_cpp_guard_app/build/
 /tests/arm64_cpp_string_app/build/
 /tests/arm64_framework_app/build/
+/tests/arm64_dispatch_app/build/
+/tests/arm64_posix_app/build/

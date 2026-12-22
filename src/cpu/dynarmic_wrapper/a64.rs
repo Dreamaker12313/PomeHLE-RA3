@@ -36,7 +36,13 @@ pub struct PomeHLE_A64Bus {
 
 extern "C" {
     pub fn PomeHLE_A64_new(processor_id: usize) -> *mut PomeHLE_A64Wrapper;
+    pub fn PomeHLE_A64_new_with_page_table(
+        processor_id: usize,
+        page_table: *mut *mut u8,
+    ) -> *mut PomeHLE_A64Wrapper;
     pub fn PomeHLE_A64_delete(cpu: *mut PomeHLE_A64Wrapper);
+    pub fn PomeHLE_A64_set_tpidr(cpu: *mut PomeHLE_A64Wrapper, value: u64);
+    pub fn PomeHLE_A64_get_tpidrro(cpu: *const PomeHLE_A64Wrapper) -> u64;
 
     pub fn PomeHLE_A64_get_registers(cpu: *const PomeHLE_A64Wrapper, out: *mut u64);
     pub fn PomeHLE_A64_set_registers(cpu: *mut PomeHLE_A64Wrapper, input: *const u64);

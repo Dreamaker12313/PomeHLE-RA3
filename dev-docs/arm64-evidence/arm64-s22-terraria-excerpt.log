@@ -1,0 +1,70 @@
+=== excerpt: UnityFramework #538-#566, loaded framework, post-load blocker ===
+PomeHLE::arm64_session: [arm64-image] running module initializer #532 at 0x200768a6c for /private/tmp/terraria_arm64_app/Payload/Terraria.app/Frameworks/UnityFramework.framework
+PomeHLE::arm64_session: [arm64-image] running module initializer #533 at 0x200768fa0 for /private/tmp/terraria_arm64_app/Payload/Terraria.app/Frameworks/UnityFramework.framework
+PomeHLE::arm64_session: [arm64-image] running module initializer #534 at 0x200769144 for /private/tmp/terraria_arm64_app/Payload/Terraria.app/Frameworks/UnityFramework.framework
+PomeHLE::arm64_session: [arm64-image] running module initializer #535 at 0x2007d1f14 for /private/tmp/terraria_arm64_app/Payload/Terraria.app/Frameworks/UnityFramework.framework
+PomeHLE::arm64_session: [arm64-image] running module initializer #536 at 0x2007d3f70 for /private/tmp/terraria_arm64_app/Payload/Terraria.app/Frameworks/UnityFramework.framework
+PomeHLE::arm64_session: [arm64-image] running module initializer #537 at 0x20080bed8 for /private/tmp/terraria_arm64_app/Payload/Terraria.app/Frameworks/UnityFramework.framework
+PomeHLE::arm64_session: [arm64-image] running module initializer #538 at 0x20083126c for /private/tmp/terraria_arm64_app/Payload/Terraria.app/Frameworks/UnityFramework.framework
+PomeHLE::arm64_session: arm64 _bzero: refusing implausible length 0x200000000 at 0x2028121c8
+PomeHLE::arm64_session: arm64 _bzero: refusing implausible length 0x200000000 at 0x202811100
+PomeHLE::arm64_session: [arm64-image] running module initializer #539 at 0x200839bf8 for /private/tmp/terraria_arm64_app/Payload/Terraria.app/Frameworks/UnityFramework.framework
+PomeHLE::arm64_session: [arm64-image] running module initializer #540 at 0x20083b988 for /private/tmp/terraria_arm64_app/Payload/Terraria.app/Frameworks/UnityFramework.framework
+PomeHLE::arm64_session: [arm64-image] running module initializer #541 at 0x20083e39c for /private/tmp/terraria_arm64_app/Payload/Terraria.app/Frameworks/UnityFramework.framework
+PomeHLE::arm64_session: [arm64-image] running module initializer #542 at 0x2008465f0 for /private/tmp/terraria_arm64_app/Payload/Terraria.app/Frameworks/UnityFramework.framework
+PomeHLE::arm64_session: [arm64-image] running module initializer #543 at 0x20084d8c8 for /private/tmp/terraria_arm64_app/Payload/Terraria.app/Frameworks/UnityFramework.framework
+PomeHLE::arm64_session: [arm64-image] running module initializer #544 at 0x200851678 for /private/tmp/terraria_arm64_app/Payload/Terraria.app/Frameworks/UnityFramework.framework
+PomeHLE::arm64_session: [arm64-image] running module initializer #545 at 0x200852390 for /private/tmp/terraria_arm64_app/Payload/Terraria.app/Frameworks/UnityFramework.framework
+PomeHLE::arm64_session: [arm64-image] running module initializer #546 at 0x200854524 for /private/tmp/terraria_arm64_app/Payload/Terraria.app/Frameworks/UnityFramework.framework
+PomeHLE::arm64_session: [arm64-image] running module initializer #547 at 0x200858ffc for /private/tmp/terraria_arm64_app/Payload/Terraria.app/Frameworks/UnityFramework.framework
+PomeHLE::arm64_session: [arm64-image] running module initializer #548 at 0x20085ad60 for /private/tmp/terraria_arm64_app/Payload/Terraria.app/Frameworks/UnityFramework.framework
+PomeHLE::arm64_session: [arm64-image] running module initializer #549 at 0x20085c5dc for /private/tmp/terraria_arm64_app/Payload/Terraria.app/Frameworks/UnityFramework.framework
+PomeHLE::arm64_session: [arm64-image] running module initializer #550 at 0x20085d944 for /private/tmp/terraria_arm64_app/Payload/Terraria.app/Frameworks/UnityFramework.framework
+PomeHLE::arm64_session: [arm64-image] running module initializer #551 at 0x20085edfc for /private/tmp/terraria_arm64_app/Payload/Terraria.app/Frameworks/UnityFramework.framework
+PomeHLE::arm64_session: [arm64-image] running module initializer #552 at 0x200861c6c for /private/tmp/terraria_arm64_app/Payload/Terraria.app/Frameworks/UnityFramework.framework
+PomeHLE::arm64_session: [arm64-image] running module initializer #553 at 0x2008755dc for /private/tmp/terraria_arm64_app/Payload/Terraria.app/Frameworks/UnityFramework.framework
+PomeHLE::arm64_session: [arm64-image] running module initializer #554 at 0x20087c318 for /private/tmp/terraria_arm64_app/Payload/Terraria.app/Frameworks/UnityFramework.framework
+PomeHLE::arm64_session: [arm64-image] running module initializer #555 at 0x200888bf0 for /private/tmp/terraria_arm64_app/Payload/Terraria.app/Frameworks/UnityFramework.framework
+PomeHLE::arm64_session: [arm64-image] running module initializer #556 at 0x2008909b8 for /private/tmp/terraria_arm64_app/Payload/Terraria.app/Frameworks/UnityFramework.framework
+PomeHLE::arm64_session: [arm64-image] running module initializer #557 at 0x20089455c for /private/tmp/terraria_arm64_app/Payload/Terraria.app/Frameworks/UnityFramework.framework
+PomeHLE::arm64_session: [arm64-image] running module initializer #558 at 0x2008a598c for /private/tmp/terraria_arm64_app/Payload/Terraria.app/Frameworks/UnityFramework.framework
+PomeHLE::arm64_session: [arm64-image] running module initializer #559 at 0x2008a7748 for /private/tmp/terraria_arm64_app/Payload/Terraria.app/Frameworks/UnityFramework.framework
+PomeHLE::arm64_session: [arm64-image] running module initializer #560 at 0x2008aacc8 for /private/tmp/terraria_arm64_app/Payload/Terraria.app/Frameworks/UnityFramework.framework
+PomeHLE::arm64_session: [arm64-image] running module initializer #561 at 0x2008ace44 for /private/tmp/terraria_arm64_app/Payload/Terraria.app/Frameworks/UnityFramework.framework
+PomeHLE::arm64_session: [arm64-image] running module initializer #562 at 0x2008b4490 for /private/tmp/terraria_arm64_app/Payload/Terraria.app/Frameworks/UnityFramework.framework
+PomeHLE::arm64_session: [arm64-image] running module initializer #563 at 0x2008b4ad8 for /private/tmp/terraria_arm64_app/Payload/Terraria.app/Frameworks/UnityFramework.framework
+PomeHLE::arm64_session: [arm64-image] running module initializer #564 at 0x2008b58b0 for /private/tmp/terraria_arm64_app/Payload/Terraria.app/Frameworks/UnityFramework.framework
+PomeHLE::arm64_session: [arm64-image] running module initializer #565 at 0x2008b6298 for /private/tmp/terraria_arm64_app/Payload/Terraria.app/Frameworks/UnityFramework.framework
+PomeHLE::arm64_session: [arm64-image] running module initializer #566 at 0x2008b79a8 for /private/tmp/terraria_arm64_app/Payload/Terraria.app/Frameworks/UnityFramework.framework
+PomeHLE::arm64_session: [arm64-image] loaded framework path=/private/tmp/terraria_arm64_app/Payload/Terraria.app/Frameworks/UnityFramework.framework load_address=0x200000000 slide=0x200000000 rebased=189997 objc_classes=61 bound=2235 direct=734 first_missing=Some("_NDR_record") +load=0 module_initializers=566 principal="UnityFramework"@0x20269c2e0
+PomeHLE::arm64_session: [NSBundle] -principalClass path="/private/tmp/terraria_arm64_app/Payload/Terraria.app/Frameworks/UnityFramework.framework" -> "UnityFramework"@0x20269c2e0
+PomeHLE::objc64: objc_msgSend: unrecognized selector +instancesRespondToSelector: on 0x600000d70 (UIScreen)
+PomeHLE::objc64: objc_msgSend: unrecognized selector +instancesRespondToSelector: on 0x600000be0 (UIView)
+PomeHLE::objc64: objc_msgSend: unrecognized selector -URLForResource:withExtension: on 0x600000fa0 (NSBundle)
+PomeHLE::arm64_session: fopen:  mode=rb -> not found
+assertion failed: false
+Message:segfaultlibc++abi: terminating
+dynarmic: Segfault happened within JITted code at host_pc = 000000010d877998
+Segfault wasn't at a fastmem patch location!
+
+=== excerpt: unknown-svc calls after UnityFramework loaded (from arm64-s22-terraria-unknown.log) ===
+PomeHLE::arm64_session: [arm64-image] loaded framework path=/private/tmp/terraria_arm64_app/Payload/Terraria.app/Frameworks/UnityFramework.framework load_address=0x200000000 slide=0x200000000 rebased=189997 objc_classes=61 bound=2235 direct=734 first_missing=Some("_NDR_record") +load=0 module_initializers=566 principal="UnityFramework"@0x20269c2e0
+PomeHLE::arm64_session: [NSBundle] -principalClass path="/private/tmp/terraria_arm64_app/Payload/Terraria.app/Frameworks/UnityFramework.framework" -> "UnityFramework"@0x20269c2e0
+[unknown-svc] _NSGetUncaughtExceptionHandler at 0x5000018d0
+[unknown-svc] _NSSetUncaughtExceptionHandler at 0x5000018e0
+PomeHLE::objc64: objc_msgSend: unrecognized selector +instancesRespondToSelector: on 0x600000d70 (UIScreen)
+[unknown-svc] _imp_implementationWithBlock at 0x500001c58
+[unknown-svc] _class_replaceMethod at 0x500001af8
+PomeHLE::objc64: objc_msgSend: unrecognized selector +instancesRespondToSelector: on 0x600000be0 (UIView)
+[unknown-svc] _imp_implementationWithBlock at 0x500001c58
+[unknown-svc] _class_replaceMethod at 0x500001af8
+[unknown-svc] _getpid at 0x500000928
+PomeHLE::objc64: objc_msgSend: unrecognized selector -URLForResource:withExtension: on 0x600000fa0 (NSBundle)
+[unknown-svc] _strdup at 0x500000c08
+[unknown-svc] _vsnprintf at 0x500000ce0
+[unknown-svc] _vsnprintf at 0x500000ce0
+PomeHLE::arm64_session: fopen:  mode=rb -> not found
+assertion failed: false
+Message:segfaultlibc++abi: terminating
+dynarmic: Segfault happened within JITted code at host_pc = 000000010d62b998
+Segfault wasn't at a fastmem patch location!

@@ -1,0 +1,400 @@
+PomeHLE v1.6.0-2-gbc237335 — https://github.com/shawnw67/PomeHLE
+
+PomeHLE: Base path for PomeHLE files: /storage/emulated/0/Android/data/org.pomehle.android.arm64fx/files
+PomeHLE::paths: Created: /storage/emulated/0/Android/data/org.pomehle.android.arm64fx/files/PomeHLE_apps/README.txt
+PomeHLE::paths: Created: /storage/emulated/0/Android/data/org.pomehle.android.arm64fx/files/PomeHLE_options.txt
+PomeHLE::paths: Created: /storage/emulated/0/Android/data/org.pomehle.android.arm64fx/files/OPTIONS_HELP.txt
+App bundle info:
+- Display name: Terraria
+- Version: 101081
+- Identifier: com.505games.terraria
+- Internal name (canonical): Terraria.app
+- Minimum OS version: 11.0
+- Required device capabilities: arm64, metal, gamekit
+- Device family: iPhone, iPad
+
+PomeHLE::arm64_session: ARM64 guest: using thin image (70704 bytes)
+PomeHLE::objc64: ObjC64 image "TestApp" has no __objc_classlist section; loading 0 classes
+PomeHLE::arm64_session: [NSBundle] +bundleWithPath: "/sdcard/Android/data/org.pomehle.android.arm64fx/files/PomeHLE_apps/Terraria.app/Frameworks/UnityFramework.framework" -> bundle object 0x6000022c0 path="/storage/emulated/0/Android/data/org.pomehle.android.arm64fx/files/PomeHLE_apps/Terraria.app/Frameworks/UnityFramework.framework"
+PomeHLE::arm64_session: [NSBundle] -isLoaded path="/storage/emulated/0/Android/data/org.pomehle.android.arm64fx/files/PomeHLE_apps/Terraria.app/Frameworks/UnityFramework.framework" receiver=0x6000022c0 -> NO
+PomeHLE::arm64_session: [arm64-image] framework /storage/emulated/0/Android/data/org.pomehle.android.arm64fx/files/PomeHLE_apps/Terraria.app/Frameworks/UnityFramework.framework: using thin image (43418384 bytes)
+PomeHLE::arm64_session: [arm64-image] mapped framework path=/storage/emulated/0/Android/data/org.pomehle.android.arm64fx/files/PomeHLE_apps/Terraria.app/Frameworks/UnityFramework.framework executable=/storage/emulated/0/Android/data/org.pomehle.android.arm64fx/files/PomeHLE_apps/Terraria.app/Frameworks/UnityFramework.framework/UnityFramework load_address=0x200000000 slide=0x200000000 segments=3
+PomeHLE::arm64_session: [arm64-image] framework /storage/emulated/0/Android/data/org.pomehle.android.arm64fx/files/PomeHLE_apps/Terraria.app/Frameworks/PlayFabParty.framework: using thin image (16360256 bytes)
+PomeHLE::arm64_session: [arm64-image] mapped framework path=/storage/emulated/0/Android/data/org.pomehle.android.arm64fx/files/PomeHLE_apps/Terraria.app/Frameworks/PlayFabParty.framework executable=/storage/emulated/0/Android/data/org.pomehle.android.arm64fx/files/PomeHLE_apps/Terraria.app/Frameworks/PlayFabParty.framework/PlayFabParty load_address=0x203000000 slide=0x203000000 segments=3
+PomeHLE::objc64: Using stub class NSJSONSerialization (all messages return nil)
+PomeHLE::objc64: Using stub class NSMutableURLRequest (all messages return nil)
+PomeHLE::objc64: Using stub class NSURLSession (all messages return nil)
+PomeHLE::objc64: Using stub class NSURLSessionConfiguration (all messages return nil)
+PomeHLE::arm64_session: [arm64-image] bound framework path=/storage/emulated/0/Android/data/org.pomehle.android.arm64fx/files/PomeHLE_apps/Terraria.app/Frameworks/PlayFabParty.framework classes=1 bound=2779 direct=43 unresolved=435 first_missing=Some("__ZNKSt11logic_error4whatEv")
+PomeHLE::arm64_session: fopen: /storage/emulated/0/Android/data/org.pomehle.android.arm64fx/files/arm64_documents/PlayFabPartyLogger.json mode=rb -> not found
+PomeHLE::arm64_session: [arm64-image] loaded framework path=/storage/emulated/0/Android/data/org.pomehle.android.arm64fx/files/PomeHLE_apps/Terraria.app/Frameworks/PlayFabParty.framework load_address=0x203000000 slide=0x203000000 rebased=20290 objc_classes=1 bound=2779 direct=43 first_missing=Some("__ZNKSt11logic_error4whatEv") +load=0 module_initializers=321 principal="AudioFocusHandleObjC"@0x203668ce0
+PomeHLE::objc64: Using stub class CMMotionManager (all messages return nil)
+PomeHLE::objc64: Using stub class AVAssetReader (all messages return nil)
+PomeHLE::objc64: Using stub class AVAssetReaderTrackOutput (all messages return nil)
+PomeHLE::objc64: Using stub class AVMutableAudioMix (all messages return nil)
+PomeHLE::objc64: Using stub class AVMutableAudioMixInputParameters (all messages return nil)
+PomeHLE::objc64: Using stub class AVMutableComposition (all messages return nil)
+PomeHLE::objc64: Using stub class AVPlayer (all messages return nil)
+PomeHLE::objc64: Using stub class AVPlayerItem (all messages return nil)
+PomeHLE::objc64: Using stub class AVPlayerItemVideoOutput (all messages return nil)
+PomeHLE::objc64: Using stub class AVPlayerLayer (all messages return nil)
+PomeHLE::objc64: Using stub class AVURLAsset (all messages return nil)
+PomeHLE::objc64: Using stub class AVPlayerViewController (all messages return nil)
+PomeHLE::objc64: Using stub class NSHTTPCookieStorage (all messages return nil)
+PomeHLE::objc64: Using stub class NSHTTPURLResponse (all messages return nil)
+PomeHLE::objc64: Using stub class NSURLCredential (all messages return nil)
+PomeHLE::objc64: Using stub class NSAssertionHandler (all messages return nil)
+PomeHLE::objc64: Using stub class NSLayoutConstraint (all messages return nil)
+PomeHLE::objc64: Using stub class NSMapTable (all messages return nil)
+PomeHLE::objc64: Using stub class NSMutableString (all messages return nil)
+PomeHLE::objc64: Using stub class NSOperationQueue (all messages return nil)
+PomeHLE::objc64: Using stub class NSPropertyListSerialization (all messages return nil)
+PomeHLE::objc64: Using stub class CATransaction (all messages return nil)
+PomeHLE::objc64: Using stub class UIActivityIndicatorView (all messages return nil)
+PomeHLE::objc64: Using stub class UIAlertAction (all messages return nil)
+PomeHLE::objc64: Using stub class UIAlertController (all messages return nil)
+PomeHLE::objc64: Using stub class UIBarButtonItem (all messages return nil)
+PomeHLE::objc64: Using stub class UIColor (all messages return nil)
+PomeHLE::objc64: Using stub class UIImageView (all messages return nil)
+PomeHLE::objc64: Using stub class UIKeyCommand (all messages return nil)
+PomeHLE::objc64: Using stub class UILocalNotification (all messages return nil)
+PomeHLE::objc64: Using stub class UIPanGestureRecognizer (all messages return nil)
+PomeHLE::objc64: Using stub class UIPasteboard (all messages return nil)
+PomeHLE::objc64: Using stub class UIPointerInteraction (all messages return nil)
+PomeHLE::objc64: Using stub class UIPointerRegion (all messages return nil)
+PomeHLE::objc64: Using stub class UIPointerStyle (all messages return nil)
+PomeHLE::objc64: Using stub class UIStoryboard (all messages return nil)
+PomeHLE::objc64: Using stub class UITapGestureRecognizer (all messages return nil)
+PomeHLE::objc64: Using stub class UITextView (all messages return nil)
+PomeHLE::objc64: Using stub class UIToolbar (all messages return nil)
+PomeHLE::objc64: Using stub class UIWindowScene (all messages return nil)
+PomeHLE::objc64: Using stub class NSCalendar (all messages return nil)
+PomeHLE::objc64: Using stub class NSException (all messages return nil)
+PomeHLE::objc64: Using stub class NSInputStream (all messages return nil)
+PomeHLE::objc64: Using stub class NSRunLoop (all messages return nil)
+PomeHLE::objc64: Using stub class NSTimeZone (all messages return nil)
+PomeHLE::objc64: Using stub class GCController (all messages return nil)
+PomeHLE::objc64: Using stub class GCMouse (all messages return nil)
+PomeHLE::arm64_session: [arm64-image] bound framework path=/storage/emulated/0/Android/data/org.pomehle.android.arm64fx/files/PomeHLE_apps/Terraria.app/Frameworks/UnityFramework.framework classes=61 bound=2235 direct=743 unresolved=460 first_missing=Some("_NDR_record")
+PomeHLE::arm64_session: [arm64-image] loaded framework path=/storage/emulated/0/Android/data/org.pomehle.android.arm64fx/files/PomeHLE_apps/Terraria.app/Frameworks/UnityFramework.framework load_address=0x200000000 slide=0x200000000 rebased=189997 objc_classes=61 bound=2235 direct=743 first_missing=Some("_NDR_record") +load=0 module_initializers=566 principal="UnityFramework"@0x20269c2e0
+PomeHLE::arm64_session: [NSBundle] -principalClass path="/storage/emulated/0/Android/data/org.pomehle.android.arm64fx/files/PomeHLE_apps/Terraria.app/Frameworks/UnityFramework.framework" -> "UnityFramework"@0x20269c2e0
+PomeHLE::arm64_session: [NSBundle] -URLForResource:withExtension: "Settings" ."bundle" subdir="" in "/sdcard/Android/data/org.pomehle.android.arm64fx/files/PomeHLE_apps/Terraria.app" -> nil (missing /sdcard/Android/data/org.pomehle.android.arm64fx/files/PomeHLE_apps/Terraria.app/Settings.bundle)
+PomeHLE::arm64_session: fopen: /sdcard/Android/data/org.pomehle.android.arm64fx/files/PomeHLE_apps/Terraria.app/Data/boot.config mode=rb -> 0xf0000000000 (49 bytes)
+PomeHLE::arm64_session: NSLogv: 
+PomeHLE::arm64_session: vfprintf: [UnityMemory] Configuration Parameters - Can be set up in boot.config
+
+PomeHLE::arm64_session: NSLogv: 
+PomeHLE::arm64_session: vfprintf:     "memorysetup-bucket-allocator-granularity=16"
+
+PomeHLE::arm64_session: NSLogv: 
+PomeHLE::arm64_session: vfprintf:     "memorysetup-bucket-allocator-bucket-count=8"
+
+PomeHLE::arm64_session: NSLogv: 
+PomeHLE::arm64_session: vfprintf:     "memorysetup-bucket-allocator-block-size=4194304"
+
+PomeHLE::arm64_session: NSLogv: 
+PomeHLE::arm64_session: vfprintf:     "memorysetup-bucket-allocator-block-count=1"
+
+PomeHLE::arm64_session: NSLogv: 
+PomeHLE::arm64_session: vfprintf:     "memorysetup-main-allocator-block-size=16777216"
+
+PomeHLE::arm64_session: NSLogv: 
+PomeHLE::arm64_session: vfprintf:     "memorysetup-thread-allocator-block-size=16777216"
+
+PomeHLE::arm64_session: NSLogv: 
+PomeHLE::arm64_session: vfprintf:     "memorysetup-gfx-main-allocator-block-size=16777216"
+
+PomeHLE::arm64_session: NSLogv: 
+PomeHLE::arm64_session: vfprintf:     "memorysetup-gfx-thread-allocator-block-size=16777216"
+
+PomeHLE::arm64_session: NSLogv: 
+PomeHLE::arm64_session: vfprintf:     "memorysetup-cache-allocator-block-size=4194304"
+
+PomeHLE::arm64_session: NSLogv: 
+PomeHLE::arm64_session: vfprintf:     "memorysetup-typetree-allocator-block-size=2097152"
+
+PomeHLE::arm64_session: NSLogv: 
+PomeHLE::arm64_session: vfprintf:     "memorysetup-profiler-bucket-allocator-granularity=16"
+
+PomeHLE::arm64_session: NSLogv: 
+PomeHLE::arm64_session: vfprintf:     "memorysetup-profiler-bucket-allocator-bucket-count=8"
+
+PomeHLE::arm64_session: NSLogv: 
+PomeHLE::arm64_session: vfprintf:     "memorysetup-profiler-bucket-allocator-block-size=4194304"
+
+PomeHLE::arm64_session: NSLogv: 
+PomeHLE::arm64_session: vfprintf:     "memorysetup-profiler-bucket-allocator-block-count=1"
+
+PomeHLE::arm64_session: NSLogv: 
+PomeHLE::arm64_session: vfprintf:     "memorysetup-profiler-allocator-block-size=16777216"
+
+PomeHLE::arm64_session: NSLogv: 
+PomeHLE::arm64_session: vfprintf:     "memorysetup-profiler-editor-allocator-block-size=1048576"
+
+PomeHLE::arm64_session: NSLogv: 
+PomeHLE::arm64_session: vfprintf:     "memorysetup-temp-allocator-size-main=4194304"
+
+PomeHLE::arm64_session: NSLogv: 
+PomeHLE::arm64_session: vfprintf:     "memorysetup-job-temp-allocator-block-size=2097152"
+
+PomeHLE::arm64_session: NSLogv: 
+PomeHLE::arm64_session: vfprintf:     "memorysetup-job-temp-allocator-block-size-background=1048576"
+
+PomeHLE::arm64_session: NSLogv: 
+PomeHLE::arm64_session: vfprintf:     "memorysetup-job-temp-allocator-reduction-small-platforms=262144"
+
+PomeHLE::arm64_session: NSLogv: 
+PomeHLE::arm64_session: vfprintf:     "memorysetup-temp-allocator-size-background-worker=32768"
+
+PomeHLE::arm64_session: NSLogv: 
+PomeHLE::arm64_session: vfprintf:     "memorysetup-temp-allocator-size-job-worker=262144"
+
+PomeHLE::arm64_session: NSLogv: 
+PomeHLE::arm64_session: vfprintf:     "memorysetup-temp-allocator-size-preload-manager=262144"
+
+PomeHLE::arm64_session: NSLogv: 
+PomeHLE::arm64_session: vfprintf:     "memorysetup-temp-allocator-size-nav-mesh-worker=65536"
+
+PomeHLE::arm64_session: NSLogv: 
+PomeHLE::arm64_session: vfprintf:     "memorysetup-temp-allocator-size-audio-worker=65536"
+
+PomeHLE::arm64_session: NSLogv: 
+PomeHLE::arm64_session: vfprintf:     "memorysetup-temp-allocator-size-cloud-worker=32768"
+
+PomeHLE::arm64_session: NSLogv: 
+PomeHLE::arm64_session: vfprintf:     "memorysetup-temp-allocator-size-gfx=262144"
+
+PomeHLE::arm64_session: [metal] dlsym("pthread_setname_np") -> nil
+(The previous line is being repeated; further repeats are hidden.)
+(The previous line was repeated 13 more times.)
+PomeHLE::arm64_session: [metal] dlsym("pthread_setname_np") -> nil
+PomeHLE::arm64_session: NSLogv: 
+PomeHLE::arm64_session: vfprintf: Loading player data from /sdcard/Android/data/org.pomehle.android.arm64fx/files/PomeHLE_apps/Terraria.app/Data/data.unity3d
+
+PomeHLE::arm64_session: [NSBundle] +bundleWithPath: "/System/Library/Frameworks/Metal.framework" -> bundle object 0x600004600 path="/System/Library/Frameworks/Metal.framework"
+PomeHLE::arm64_session: [NSBundle] -load path="/System/Library/Frameworks/Metal.framework" -> YES (host system framework)
+PomeHLE::arm64_session: [metal] dlsym("_availability_version_check") -> nil
+PomeHLE::arm64_session: [metal] dlsym("kCFAllocatorNull") -> nil
+PomeHLE::arm64_session: [metal] dlsym("_availability_version_check") -> nil
+PomeHLE::arm64_session: [metal] dlsym("kCFAllocatorNull") -> nil
+PomeHLE::arm64_session: [NSBundle] -infoDictionary path="/sdcard/Android/data/org.pomehle.android.arm64fx/files/PomeHLE_apps/Terraria.app/Info.plist" -> 0x600006ca0 (51 keys)
+PomeHLE::arm64_session: [NSBundle] -pathForResource:ofType: "LaunchScreen-iPhone" ."storyboardc" subdir="" in "/sdcard/Android/data/org.pomehle.android.arm64fx/files/PomeHLE_apps/Terraria.app" -> "/sdcard/Android/data/org.pomehle.android.arm64fx/files/PomeHLE_apps/Terraria.app/LaunchScreen-iPhone.storyboardc"
+PomeHLE::arm64_session: [splash] +storyboardWithName:bundle: -> 0x600006d80
+PomeHLE::arm64_session: [splash] instantiateInitialViewController -> view controller 0x600006da0
+PomeHLE::arm64_session: [NSBundle] -infoDictionary path="/sdcard/Android/data/org.pomehle.android.arm64fx/files/PomeHLE_apps/Terraria.app/Info.plist" -> 0x6000071a0 (51 keys)
+PomeHLE::arm64_session: [NSBundle] -infoDictionary path="/sdcard/Android/data/org.pomehle.android.arm64fx/files/PomeHLE_apps/Terraria.app/Info.plist" -> 0x6000075a0 (51 keys)
+PomeHLE::objc64: NSBundle localizedStringForKey: "Done" value="" table="" -> "Done"
+PomeHLE::objc64: NSBundle localizedStringForKey: "Cancel" value="" table="" -> "Cancel"
+PomeHLE::window: Accelerometer detected: acc_s011_001.
+PomeHLE::android_media::imp: HostMedia: activity=ok sdk=31 rear=true front=true mic=true cameraPerm=false micPerm=false micRunning=false
+PomeHLE::android_media::imp: Native camera/microphone bridge ready
+PomeHLE::gles: Creating an OpenGL ES 1.1 context:
+PomeHLE::gles: Trying: Native OpenGL ES 1.1
+PomeHLE::gles: => Success!
+PomeHLE::gles::gles1_native: GLES1Native: GL_IMG_texture_compression_pvrtc NOT advertised by host driver (PVRTC textures will be software-decoded to RGBA before upload on this driver)
+PomeHLE::window: Driver info: OpenGL ES-CM 1.1 B280 / HUAWEI / Maleoon 920A
+PomeHLE::arm64_session: [metal] dlsym("MTLCommonCounterSetTimestamp") -> nil
+PomeHLE::arm64_session: [metal] dlsym("MTLCommandBufferEncoderInfoErrorKey") -> nil
+PomeHLE::arm64_session: NSLogv: 
+PomeHLE::arm64_session: vfprintf: Initializing Metal device caps: PomeHLE GLES3
+
+PomeHLE::arm64_session: NSLogv: 
+PomeHLE::arm64_session: vfprintf: Initialize engine version: 2021.3.16f1 (4016570cf34f)
+
+PomeHLE::arm64_session: [metal] dlsym("pthread_setname_np") -> nil
+PomeHLE::arm64_session: NSLogv: 
+PomeHLE::arm64_session: vfprintf: The referenced script (Unknown) on this Behaviour is missing!
+
+PomeHLE::arm64_session: NSLogv: 
+PomeHLE::arm64_session: vfprintf: The referenced script (Unknown) on this Behaviour is missing!
+
+PomeHLE::arm64_session: NSLogv: 
+PomeHLE::arm64_session: vfprintf: The referenced script on this Behaviour (Game Object 'PlayFabMultiplayerManager') is missing!
+
+PomeHLE::arm64_session: NSLogv: 
+PomeHLE::arm64_session: vfprintf: The referenced script on this Behaviour (Game Object 'PlayFabMultiplayerManager') is missing!
+
+(The previous line is being repeated; further repeats are hidden.)
+(The previous line was repeated 110 more times.)
+PomeHLE::arm64_session: NSLogv: 
+PomeHLE::arm64_session: vfprintf: UnloadTime: 17.355156 ms
+
+PomeHLE::arm64_session: NSLogv: 
+PomeHLE::arm64_session: vfprintf: InControl (version 1.8.0 build 9351)
+
+PomeHLE::arm64_session: NSLogv: 
+PomeHLE::arm64_session: vfprintf: DefaultFileAPI
+
+(The previous line is being repeated; further repeats are hidden.)
+(The previous line was repeated 12 more times.)
+PomeHLE::arm64_session: NSLogv: 
+PomeHLE::arm64_session: vfprintf: Using OldColor as temporary replacement for new tile shaderDebugHSL
+
+PomeHLE::arm64_session: NSLogv: 
+PomeHLE::arm64_session: vfprintf: Using Default as temporary replacement for new screen shaderWaterDebugDraw
+
+PomeHLE::arm64_session: NSLogv: 
+PomeHLE::arm64_session: vfprintf: Using Default as temporary replacement for new screen shaderFilterTest
+
+PomeHLE::arm64_session: NSLogv: 
+PomeHLE::arm64_session: vfprintf: Using Default as temporary replacement for new screen shaderFilterTest2
+
+PomeHLE::arm64_session: NSLogv: 
+PomeHLE::arm64_session: vfprintf: Using Default as temporary replacement for new screen shaderFilterTest3
+
+PomeHLE::arm64_session: [NSBundle] +bundleWithPath: "/System/Library/Frameworks/GameKit.framework" -> bundle object 0x60000b950 path="/System/Library/Frameworks/GameKit.framework"
+PomeHLE::arm64_session: [NSBundle] -load path="/System/Library/Frameworks/GameKit.framework" -> YES (host system framework)
+PomeHLE::arm64_session: [NSBundle] -infoDictionary path="/sdcard/Android/data/org.pomehle.android.arm64fx/files/PomeHLE_apps/Terraria.app/Info.plist" -> 0x60000bdb0 (51 keys)
+PomeHLE::arm64_session: [NSBundle] +bundleWithPath: "/System/Library/Frameworks/GameController.framework" -> bundle object 0x60000bea0 path="/System/Library/Frameworks/GameController.framework"
+PomeHLE::arm64_session: [NSBundle] -load path="/System/Library/Frameworks/GameController.framework" -> YES (host system framework)
+PomeHLE::arm64_session: NSLogv: 
+PomeHLE::arm64_session: vfprintf: WARNING: RGBA Compressed ASTC6X6 UNorm format is not supported, decompressing texture
+
+PomeHLE::arm64_session: NSLogv: 
+PomeHLE::arm64_session: vfprintf: WARNING: RGBA Compressed ASTC6X6 UNorm format is not supported, decompressing texture
+
+PomeHLE::arm64_session: NSLogv: 
+PomeHLE::arm64_session: vfprintf: WARNING: RGBA Compressed ASTC6X6 UNorm format is not supported, decompressing texture
+
+PomeHLE::arm64_session: NSLogv: 
+PomeHLE::arm64_session: vfprintf: Finished
+
+PomeHLE::arm64_session: NSLogv: 
+PomeHLE::arm64_session: vfprintf: Using OldColor as temporary replacement for new tile shaderDebugHSL
+
+PomeHLE::arm64_session: NSLogv: 
+PomeHLE::arm64_session: vfprintf: Using OldColor as temporary replacement for new tile shaderDebugHSL
+
+PomeHLE::arm64_session: NSLogv: 
+PomeHLE::arm64_session: vfprintf: Using OldColor as temporary replacement for new tile shaderDebugHSL
+
+PomeHLE::arm64_session: NSLogv: 
+PomeHLE::arm64_session: vfprintf: Using OldColor as temporary replacement for new tile shaderDebugHSL
+
+PomeHLE::arm64_session: NSLogv: 
+PomeHLE::arm64_session: vfprintf: Using OldColor as temporary replacement for new tile shaderDebugHSL
+
+PomeHLE::arm64_session: NSLogv: 
+PomeHLE::arm64_session: vfprintf: Using OldColor as temporary replacement for new tile shaderDebugHSL
+
+PomeHLE::arm64_session: NSLogv: 
+PomeHLE::arm64_session: vfprintf: Using OldColor as temporary replacement for new tile shaderDebugHSL
+
+PomeHLE::arm64_session: NSLogv: 
+PomeHLE::arm64_session: vfprintf: Using OldColor as temporary replacement for new tile shaderDebugHSL
+
+PomeHLE::arm64_session: NSLogv: 
+PomeHLE::arm64_session: vfprintf: Using OldColor as temporary replacement for new tile shaderDebugHSL
+
+PomeHLE::arm64_session: NSLogv: 
+PomeHLE::arm64_session: vfprintf: Using OldColor as temporary replacement for new tile shaderDebugHSL
+
+PomeHLE::arm64_session: NSLogv: 
+PomeHLE::arm64_session: vfprintf: Using OldColor as temporary replacement for new tile shaderDebugHSL
+
+PomeHLE::arm64_session: NSLogv: 
+PomeHLE::arm64_session: vfprintf: Using OldColor as temporary replacement for new tile shaderDebugHSL
+
+PomeHLE::arm64_session: NSLogv: 
+PomeHLE::arm64_session: vfprintf: Using OldColor as temporary replacement for new tile shaderDebugHSL
+
+PomeHLE::arm64_session: NSLogv: 
+PomeHLE::arm64_session: vfprintf: Using OldColor as temporary replacement for new tile shaderDebugHSL
+
+PomeHLE::arm64_session: NSLogv: 
+PomeHLE::arm64_session: vfprintf: Using OldColor as temporary replacement for new tile shaderDebugHSL
+
+PomeHLE::arm64_session: NSLogv: 
+PomeHLE::arm64_session: vfprintf: Using OldColor as temporary replacement for new tile shaderDebugHSL
+
+PomeHLE::arm64_session: NSLogv: 
+PomeHLE::arm64_session: vfprintf: Using OldColor as temporary replacement for new tile shaderDebugHSL
+
+PomeHLE::arm64_session: NSLogv: 
+PomeHLE::arm64_session: vfprintf: Using OldColor as temporary replacement for new tile shaderDebugHSL
+
+PomeHLE::arm64_session: NSLogv: 
+PomeHLE::arm64_session: vfprintf: Disk Space:319364313088
+
+PomeHLE::arm64_session: NSLogv: 
+PomeHLE::arm64_session: vfprintf: Boost:True
+
+PomeHLE::arm64_session: NSLogv: 
+PomeHLE::arm64_session: vfprintf: Boost:False
+
+PomeHLE::window: Received app-will-resign-active event.
+PomeHLE::arm64_session: NSLogv: 
+PomeHLE::arm64_session: vfprintf: Forcing refresh!
+
+PomeHLE::arm64_session: NSLogv: 
+PomeHLE::arm64_session: vfprintf: Forcing refresh!
+
+PomeHLE::arm64_session: NSLogv: 
+PomeHLE::arm64_session: vfprintf: Forcing refresh!
+
+PomeHLE::arm64_session: NSLogv: 
+PomeHLE::arm64_session: vfprintf: Forcing refresh!
+
+PomeHLE::arm64_session: NSLogv: 
+PomeHLE::arm64_session: vfprintf: Forcing refresh!
+
+PomeHLE::arm64_session: NSLogv: 
+PomeHLE::arm64_session: vfprintf: Forcing refresh!
+
+PomeHLE::arm64_session: NSLogv: 
+PomeHLE::arm64_session: vfprintf: Forcing refresh!
+
+PomeHLE::arm64_session: NSLogv: 
+PomeHLE::arm64_session: vfprintf: Forcing refresh!
+
+PomeHLE::arm64_session: NSLogv: 
+PomeHLE::arm64_session: vfprintf: Forcing refresh!
+
+PomeHLE::arm64_session: NSLogv: 
+PomeHLE::arm64_session: vfprintf: Forcing refresh!
+
+PomeHLE::arm64_session: NSLogv: 
+PomeHLE::arm64_session: vfprintf: Forcing refresh!
+
+PomeHLE::arm64_session: NSLogv: 
+PomeHLE::arm64_session: vfprintf: Forcing refresh!
+
+PomeHLE::arm64_session: NSLogv: 
+PomeHLE::arm64_session: vfprintf: Forcing refresh!
+
+PomeHLE::arm64_session: NSLogv: 
+PomeHLE::arm64_session: vfprintf: Forcing refresh!
+
+PomeHLE::arm64_session: NSLogv: 
+PomeHLE::arm64_session: vfprintf: Forcing refresh!
+
+PomeHLE::arm64_session: NSLogv: 
+PomeHLE::arm64_session: vfprintf: Forcing refresh!
+
+PomeHLE::arm64_session: NSLogv: 
+PomeHLE::arm64_session: vfprintf: Forcing refresh!
+
+PomeHLE::arm64_session: NSLogv: 
+PomeHLE::arm64_session: vfprintf: Forcing refresh!
+
+PomeHLE::arm64_session: NSLogv: 
+PomeHLE::arm64_session: vfprintf: Forcing refresh!
+
+PomeHLE::arm64_session: NSLogv: 
+PomeHLE::arm64_session: vfprintf: Forcing refresh!
+
+PomeHLE::arm64_session: NSLogv: 
+PomeHLE::arm64_session: vfprintf: Forcing refresh!
+
+PomeHLE::arm64_session: NSLogv: 
+PomeHLE::arm64_session: vfprintf: 12/21/2026 2:58:00 PM Saving the map
+
+PomeHLE::arm64_session: NSLogv: 
+PomeHLE::arm64_session: vfprintf: 12/21/2026 2:58:00 PM Map saved!
+
+PomeHLE::arm64_session: NSLogv: 
+PomeHLE::arm64_session: vfprintf: 12/21/2026 2:58:00 PM Saving the player
+
+PomeHLE::arm64_session: NSLogv: 
+PomeHLE::arm64_session: vfprintf: 12/21/2026 2:58:00 PM Saved the player!
+

@@ -24,6 +24,8 @@ use std::sync::atomic::{AtomicU64, AtomicU8, Ordering};
 /// caused by a memory error is only actionable if the address is known, and
 /// the bus callbacks are the only place that sees it.
 static LAST_FAULT_ADDR: AtomicU64 = AtomicU64::new(0);
+/// Total guest cycles/instructions executed by all guest CPU instances.
+static EXECUTED_TICKS: AtomicU64 = AtomicU64::new(0);
 static LAST_FAULT_KIND: AtomicU8 = AtomicU8::new(0);
 
 const FAULT_NONE: u8 = 0;
@@ -57,6 +59,11 @@ pub fn last_memory_fault() -> Option<(u64, &'static str)> {
     Some((LAST_FAULT_ADDR.load(Ordering::Relaxed), kind))
 }
 
+/// Total guest cycles/instructions executed so far (diagnostics only).
+pub fn executed_ticks() -> u64 {
+    EXECUTED_TICKS.load(Ordering::Relaxed)
+}
+
 /// Forget the last recorded fault, so a later halt cannot report a stale one.
 pub fn clear_memory_fault() {
     LAST_FAULT_KIND.store(FAULT_NONE, Ordering::Relaxed);
@@ -85,6 +92,23 @@ impl Cpu64 {
         Self {
             inner: unsafe { PomeHLE_A64_new(0) },
         }
+    }
+
+    /// Create a CPU whose JIT uses the supplied flat guest page table for
+    /// inline loads/stores. Falls back to callbacks for null entries,
+    /// boundary-crossing accesses and pages outside the table.
+    pub fn new_with_page_table(page_table: *mut *mut u8) -> Self {
+        Self {
+            inner: unsafe { PomeHLE_A64_new_with_page_table(0, page_table) },
+        }
+    }
+
+    pub fn set_tpidr(&mut self, value: u64) {
+        unsafe { PomeHLE_A64_set_tpidr(self.inner, value) }
+    }
+
+    pub fn tpidrro(&self) -> u64 {
+        unsafe { PomeHLE_A64_get_tpidrro(self.inner) }
     }
 
     pub fn pc(&self) -> u64 {
@@ -187,11 +211,21 @@ impl Cpu64 {
             write32: Some(bus_write32),
             write64: Some(bus_write64),
         };
-        let ticks_ptr = match ticks {
-            Some(t) => t as *mut u64,
-            None => std::ptr::null_mut(),
+        let initial_ticks = ticks.as_ref().map(|t| **t);
+        let (ticks_ptr, ticks_raw) = match ticks {
+            Some(t) => {
+                let ptr = t as *mut u64;
+                (ptr, Some(ptr))
+            }
+            None => (std::ptr::null_mut(), None),
         };
         let res = unsafe { PomeHLE_A64_run_or_step(self.inner, &bus, ticks_ptr) };
+        if let (Some(initial), Some(ptr)) = (initial_ticks, ticks_raw) {
+            let remaining = unsafe { *ptr };
+            if initial > remaining {
+                EXECUTED_TICKS.fetch_add(initial - remaining, Ordering::Relaxed);
+            }
+        }
         match res {
             -1 => CpuState::Normal,
             -2 => CpuState::Error(CpuError::MemoryError),
@@ -234,48 +268,36 @@ unsafe extern "C" fn bus_read8(ctx: *mut c_void, addr: u64, error: *mut bool) ->
 }
 
 unsafe extern "C" fn bus_read16(ctx: *mut c_void, addr: u64, error: *mut bool) -> u16 {
-    let mut value = 0u16;
-    for i in 0..2 {
-        match mem(ctx).read_u8(addr + i) {
-            Some(byte) => value |= (byte as u16) << (8 * i),
-            None => {
-                record_fault(addr + i, FAULT_READ16);
-                *error = true;
-                return 0;
-            }
+    match mem(ctx).read_u16(addr) {
+        Some(value) => value,
+        None => {
+            record_fault(addr, FAULT_READ16);
+            *error = true;
+            0
         }
     }
-    value
 }
 
 unsafe extern "C" fn bus_read32(ctx: *mut c_void, addr: u64, error: *mut bool) -> u32 {
-    let mut value = 0u32;
-    for i in 0..4 {
-        match mem(ctx).read_u8(addr + i) {
-            Some(byte) => value |= (byte as u32) << (8 * i),
-            None => {
-                record_fault(addr + i, FAULT_READ32);
-                *error = true;
-                return 0;
-            }
+    match mem(ctx).read_u32(addr) {
+        Some(value) => value,
+        None => {
+            record_fault(addr, FAULT_READ32);
+            *error = true;
+            0
         }
     }
-    value
 }
 
 unsafe extern "C" fn bus_read64(ctx: *mut c_void, addr: u64, error: *mut bool) -> u64 {
-    let mut value = 0u64;
-    for i in 0..8 {
-        match mem(ctx).read_u8(addr + i) {
-            Some(byte) => value |= (byte as u64) << (8 * i),
-            None => {
-                record_fault(addr + i, FAULT_READ64);
-                *error = true;
-                return 0;
-            }
+    match mem(ctx).read_u64(addr) {
+        Some(value) => value,
+        None => {
+            record_fault(addr, FAULT_READ64);
+            *error = true;
+            0
         }
     }
-    value
 }
 
 unsafe extern "C" fn bus_write8(ctx: *mut c_void, addr: u64, value: u8) -> bool {
@@ -287,40 +309,28 @@ unsafe extern "C" fn bus_write8(ctx: *mut c_void, addr: u64, value: u8) -> bool 
 }
 
 unsafe extern "C" fn bus_write16(ctx: *mut c_void, addr: u64, value: u16) -> bool {
-    for i in 0..2 {
-        if mem_mut(ctx)
-            .write_u8(addr + i, (value >> (8 * i)) as u8)
-            .is_none()
-        {
-            record_fault(addr + i, FAULT_WRITE16);
-            return true;
-        }
+    if mem_mut(ctx).write_u16(addr, value).is_none() {
+        record_fault(addr, FAULT_WRITE16);
+        return true;
     }
     false
 }
 
 unsafe extern "C" fn bus_write32(ctx: *mut c_void, addr: u64, value: u32) -> bool {
-    for i in 0..4 {
-        if mem_mut(ctx)
-            .write_u8(addr + i, (value >> (8 * i)) as u8)
-            .is_none()
-        {
-            record_fault(addr + i, FAULT_WRITE32);
-            return true;
-        }
+    if mem_mut(ctx).write_u32(addr, value).is_none() {
+        record_fault(addr, FAULT_WRITE32);
+        return true;
     }
     false
 }
 
 unsafe extern "C" fn bus_write64(ctx: *mut c_void, addr: u64, value: u64) -> bool {
-    for i in 0..8 {
-        if mem_mut(ctx)
-            .write_u8(addr + i, (value >> (8 * i)) as u8)
-            .is_none()
-        {
-            record_fault(addr + i, FAULT_WRITE64);
-            return true;
+    if mem_mut(ctx).write_u64(addr, value).is_none() {
+        if std::env::var_os("POMEHLE_ARM64_BUS_TRACE").is_some() {
+            eprintln!("[bus] write64 fail addr={addr:#x} value={value:#x}");
         }
+        record_fault(addr, FAULT_WRITE64);
+        return true;
     }
     false
 }
@@ -329,6 +339,7 @@ unsafe extern "C" fn bus_write64(ctx: *mut c_void, addr: u64, value: u64) -> boo
 mod tests {
     use super::*;
     use crate::mem64::PAGE_SIZE;
+    use crate::objc64::read_u64;
 
     const CODE_BASE: u64 = 0x1_0000_1000; // above 4 GiB on purpose
     const SPIN: u32 = 0x1400_0000; // b .
@@ -347,6 +358,37 @@ mod tests {
         cpu.set_sp(0x2_0000_0800);
         assert_eq!(cpu.sp() % STACK_ALIGNMENT, 0);
         cpu
+    }
+
+    #[test]
+    fn memory_abort_reports_the_faulting_instruction_pc() {
+        let mut mem = Mem64::new();
+        // movz x1, #0x1000 ; movz x0, #0x42 ; str x0, [x1] ; b .
+        let mut cpu = boot(&mut mem, &[0xd282_0001, 0xd280_0840, 0xf900_0020, SPIN]);
+        assert!(matches!(
+            cpu.run(&mut mem, 100),
+            CpuState::Error(CpuError::MemoryError)
+        ));
+        assert_eq!(cpu.pc(), CODE_BASE + 8);
+    }
+
+    #[test]
+    fn stp_preindexed_sp_writes_guest_stack_not_host_pointer() {
+        let mut mem = Mem64::new();
+        // stp x22, x21, [sp, #-0x30]! ; b .
+        let mut cpu = boot(&mut mem, &[0xa9bd_57f6, SPIN]);
+        cpu.set_reg(21, 0x1122_3344_5566_7788);
+        cpu.set_reg(22, 0x99aa_bbcc_ddee_ff00);
+        assert_eq!(cpu.run(&mut mem, 100), CpuState::Normal);
+        assert_eq!(cpu.sp(), 0x2_0000_07d0);
+        assert_eq!(
+            read_u64(&mem, 0x2_0000_07d0).ok(),
+            Some(0x99aa_bbcc_ddee_ff00)
+        );
+        assert_eq!(
+            read_u64(&mem, 0x2_0000_07d8).ok(),
+            Some(0x1122_3344_5566_7788)
+        );
     }
 
     #[test]

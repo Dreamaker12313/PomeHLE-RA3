@@ -356,7 +356,8 @@ pub const CLASSES: ClassExports = objc_classes! {
     env.objc.borrow_mut::<UIViewControllerHostObject>(controller).presenter = this;
     let view: id = msg![env; controller view];
     () = msg![env; this viewWillDisappear:animated];
-    // UIWindow.addSubview sends appearance callbacks and applies autorotation when mounting.
+    // UIWindow.addSubview sends appearance callbacks and applies autorotation
+    // when mounting.
     if env.objc.borrow::<UIViewControllerHostObject>(this).presented != controller { return; }
     () = msg![env; window addSubview:view];
     if env.objc.borrow::<UIViewControllerHostObject>(this).presented != controller {

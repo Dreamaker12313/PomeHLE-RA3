@@ -7,9 +7,9 @@
 use std::path::Path;
 use std::time::{Duration, Instant};
 
-use crate::arm64_session::{Arm64Session, TouchPhase};
+use crate::arm64_session::{Arm64Session, TextInputKind, TouchPhase};
 use crate::options::Options;
-use crate::window::{DeviceOrientation, Event, Window};
+use crate::window::{DeviceOrientation, Event, GLVersion, TextInputEvent, Window};
 
 /// Run an ARM64 app in a real SDL window. Timers advance from the monotonic
 /// clock and mouse presses become real UITouch/UIEvent objects delivered
@@ -23,8 +23,49 @@ pub fn run(bundle_path: &Path, options: &mut Options) -> Result<(), String> {
     options.device_screen_size = Some(screen_size);
     options.touch_map_size = None;
 
+    // On Android the guest's UIScreen.scale decides how many pixels Unity
+    // renders the scene at (METAL drawable size = bounds * scale). The default
+    // of 1 renders a 480x320 image which the host then stretches to the
+    // physical display, so text and sprites look blurry. Keep an SDL video
+    // reference alive and use the real display size to render at (nearly)
+    // native resolution unless the user overrides it.
+    #[cfg(target_os = "android")]
+    let (_sdl_keepalive, _video_keepalive, android_display) = {
+        let mut sdl = None;
+        let mut video = None;
+        let mut size = None;
+        if let Ok(s) = sdl2::init() {
+            if let Ok(v) = s.video() {
+                if let Ok(bounds) = v.display_bounds(0) {
+                    size = Some(crate::window::rotate_fullscreen_size(
+                        orientation,
+                        bounds.size(),
+                    ));
+                }
+                video = Some(v);
+            }
+            sdl = Some(s);
+        }
+        (sdl, video, size)
+    };
+    let env_screen_scale: Option<f64> = std::env::var("POMEHLE_ARM64_SCREEN_SCALE")
+        .ok()
+        .and_then(|v| v.trim().parse().ok())
+        .filter(|s: &f64| (1.0..=6.0).contains(s));
+    #[cfg(target_os = "android")]
+    let screen_scale: f64 = env_screen_scale.unwrap_or_else(|| {
+        let Some((display_w, display_h)) = android_display else {
+            return 1.0;
+        };
+        let fit = (display_w as f64 / f64::from(screen_size.0))
+            .min(display_h as f64 / f64::from(screen_size.1));
+        fit.clamp(1.0, 4.5)
+    });
+    #[cfg(not(target_os = "android"))]
+    let screen_scale: f64 = env_screen_scale.unwrap_or(1.0);
     let mut session = Arm64Session::boot_app(bundle_path)?;
     session.set_screen_size(screen_size);
+    session.set_screen_scale(screen_scale);
     session.set_status_bar_orientation(interface_orientation);
     session.run_main()?;
     let mut window = Window::new("PomeHLE ARM64 (experimental)", None, None, options, None);
@@ -32,11 +73,47 @@ pub fn run(bundle_path: &Path, options: &mut Options) -> Result<(), String> {
     // interface orientation, so mouse coordinates must not be rotated again.
     window.set_ios8_coords(true);
 
+    // Portable Metal→GL backend (Android always; macOS when explicitly
+    // selected for testing): Unity creates its Metal device and compiles its
+    // shaders during run_main(), before the window exists. GL calls only
+    // happen once frames are ticked, so the GL context is created here and
+    // made current before every tick/commit.
+    let portable_gl = if crate::arm64_metal::portable_backend_selected() {
+        #[cfg(target_os = "android")]
+        let version = GLVersion::GLES30;
+        #[cfg(not(target_os = "android"))]
+        let version = GLVersion::GL33Core;
+        let gl_ctx = window
+            .create_gl_context(version)
+            .map_err(|e| format!("Could not create ARM64 portable GL context: {e}"))?;
+        unsafe {
+            window.make_gl_context_current(&gl_ctx);
+        }
+        #[cfg(target_os = "android")]
+        {
+            PomeHLE_gl_bindings::gles30::load_with(|s| window.gl_get_proc_address(s));
+            // Present straight from the drawable texture (no CPU readback).
+            session.set_metal_direct_present(true);
+        }
+        #[cfg(not(target_os = "android"))]
+        {
+            PomeHLE_gl_bindings::gl33core::load_with(|s| window.gl_get_proc_address(s));
+        }
+        Some(gl_ctx)
+    } else {
+        None
+    };
+
     let mut last_frame = Instant::now();
+    let mut fps_log_time = Instant::now();
+    let mut fps_log_frames: u32 = 0;
+    let mut fps_present_total = Duration::ZERO;
+    let mut fps_tick_total = Duration::ZERO;
     let trace = std::env::var("POMEHLE_ARM64_WINDOW_TRACE").as_deref() == Ok("1");
     let game_trace = trace && std::env::var("POMEHLE_ARM64_GAME_TRACE").as_deref() == Ok("1");
     let mut last_good_frame: Option<Vec<u8>> = None;
     let mut frame_number: u64 = 0;
+    let mut text_input_started = false;
     loop {
         window.poll_for_events(options);
 
@@ -67,14 +144,38 @@ pub fn run(bundle_path: &Path, options: &mut Options) -> Result<(), String> {
                         session.dispatch_touch(TouchPhase::Up, (x as f64, y as f64))?;
                     }
                 }
+                Event::TextInput(event) => {
+                    let event = match event {
+                        TextInputEvent::Text(text) => TextInputKind::Text(text),
+                        TextInputEvent::Backspace => TextInputKind::Backspace,
+                        TextInputEvent::Return => TextInputKind::Return,
+                    };
+                    session.text_input(event)?;
+                }
                 _ => {}
             }
+        }
+        let wants_text_input = session.text_input_active();
+        if wants_text_input != text_input_started {
+            if wants_text_input {
+                window.start_text_input();
+            } else {
+                window.stop_text_input();
+            }
+            text_input_started = wants_text_input;
         }
 
         // Keep the guest timer clock tied to the wall clock; never busy-wait or
         // force updateView directly.
+        if let Some(gl_ctx) = &portable_gl {
+            unsafe {
+                window.make_gl_context_current(gl_ctx);
+            }
+        }
         session.gles.begin_frame();
+        let tick_started = Instant::now();
         session.tick()?;
+        fps_tick_total += tick_started.elapsed();
         if let Ok(dir) = std::env::var("POMEHLE_ARM64_SAVE_TEXTURES") {
             if frame_number.is_multiple_of(60) {
                 let _ = std::fs::create_dir_all(&dir);
@@ -144,24 +245,82 @@ pub fn run(bundle_path: &Path, options: &mut Options) -> Result<(), String> {
         // updateView and only draw on the first frame after a form change.
         // Presenting that clear would blank the window, so retain the last
         // frame that actually contained rendered pixels.
-        let present_pixels: &[u8] = if colors > 1 {
-            last_good_frame = Some(pixels.to_vec());
-            pixels
-        } else {
-            last_good_frame.as_deref().unwrap_or(pixels)
-        };
-        window.present_arm64_frame(width as usize, height as usize, present_pixels);
+        let present_started = Instant::now();
+        #[cfg(target_os = "android")]
+        let direct_presented =
+            if let Some((metal_width, metal_height, texture)) = session.metal_frame_texture() {
+                // SAFETY: the portable GL context is current (made current
+                // above before tick) and owns `texture`.
+                unsafe {
+                    window.present_arm64_gl_texture(metal_width, metal_height, texture);
+                }
+                true
+            } else {
+                false
+            };
+        #[cfg(not(target_os = "android"))]
+        let direct_presented = false;
+        if !direct_presented {
+            if let Some((metal_width, metal_height, metal_pixels)) = session.metal_frame_ref() {
+                window.present_arm64_frame(metal_width, metal_height, metal_pixels);
+            } else {
+                let present_pixels: &[u8] = if colors > 1 {
+                    last_good_frame = Some(pixels.to_vec());
+                    pixels
+                } else {
+                    last_good_frame.as_deref().unwrap_or(pixels)
+                };
+                window.present_arm64_frame(width as usize, height as usize, present_pixels);
+            }
+        }
+        fps_present_total += present_started.elapsed();
 
-        let elapsed = last_frame.elapsed();
-        last_frame = Instant::now();
-        if elapsed < Duration::from_millis(16) {
-            std::thread::sleep(Duration::from_millis(16) - elapsed);
+        // Periodic frame-rate log (visible in PomeHLE_log.txt on Android) so
+        // guest render scale changes can be checked against real hardware.
+        fps_log_frames += 1;
+        let fps_elapsed = fps_log_time.elapsed();
+        if fps_elapsed >= Duration::from_secs(5) {
+            let seconds = fps_elapsed.as_secs_f64();
+            log!(
+                "[arm64-window] fps {:.1} ({} frames in {:.1}s) tick={:.1}ms present={:.1}ms scale={}",
+                f64::from(fps_log_frames) / seconds,
+                fps_log_frames,
+                seconds,
+                fps_tick_total.as_secs_f64() * 1000.0 / f64::from(fps_log_frames.max(1)),
+                fps_present_total.as_secs_f64() * 1000.0 / f64::from(fps_log_frames.max(1)),
+                screen_scale
+            );
+            fps_log_time = Instant::now();
+            fps_log_frames = 0;
+            fps_present_total = Duration::ZERO;
+            fps_tick_total = Duration::ZERO;
+        }
+
+        let target = last_frame + Duration::from_millis(16);
+        let now = Instant::now();
+        if now < target {
+            std::thread::sleep(target - now);
+            last_frame = target;
+        } else {
+            last_frame = now;
         }
     }
 }
 
+/// Optional debug override for the guest screen size, `WxH` in interface
+/// orientation (e.g. `POMEHLE_ARM64_SCREEN_SIZE=568x320`). Used to check how
+/// apps lay out on other iOS 11+ device geometries without rebuilding.
+fn env_screen_size() -> Option<(u32, u32)> {
+    let raw = std::env::var("POMEHLE_ARM64_SCREEN_SIZE").ok()?;
+    let (w, h) = raw.split_once('x').or_else(|| raw.split_once('X'))?;
+    let w: u32 = w.trim().parse().ok()?;
+    let h: u32 = h.trim().parse().ok()?;
+    (w >= 16 && h >= 16).then_some((w, h))
+}
+
 /// Read the app's declared interface orientation without touching the game.
 pub(crate) fn bundle_orientation(bundle_path: &Path) -> (DeviceOrientation, (u32, u32), i64) {
+    let override_size = env_screen_size();
     let mut initial = "UIInterfaceOrientationPortrait".to_string();
     let mut supported = Vec::new();
     if let Ok(plist) = plist::Value::from_file(bundle_path.join("Info.plist")) {
@@ -207,10 +366,14 @@ pub(crate) fn bundle_orientation(bundle_path: &Path) -> (DeviceOrientation, (u32
         // orientation, matching the existing 32-bit bundle logic.
         (
             DeviceOrientation::LandscapeLeft,
-            (480, 320),
+            override_size.unwrap_or((480, 320)),
             interface_orientation,
         )
     } else {
-        (DeviceOrientation::Portrait, (320, 480), 1)
+        (
+            DeviceOrientation::Portrait,
+            override_size.unwrap_or((320, 480)),
+            1,
+        )
     }
 }

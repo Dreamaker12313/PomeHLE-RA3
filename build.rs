@@ -17,7 +17,13 @@ pub fn main() {
         cc::Build::new()
             .file("src/audio/mic_macos.c")
             .compile("pomehle_mic_macos");
+        cc::Build::new()
+            .file("src/arm64_objc_guard.m")
+            .flag("-fobjc-arc")
+            .compile("pomehle_objc_guard");
         println!("cargo:rustc-link-lib=framework=CoreAudio");
+        println!("cargo:rustc-link-lib=framework=Foundation");
+        println!("cargo:rustc-link-lib=framework=Metal");
     }
 
     let out_dir = PathBuf::from(std::env::var("OUT_DIR").unwrap());

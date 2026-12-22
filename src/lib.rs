@@ -33,8 +33,14 @@ mod android_jni;
 mod android_launcher;
 mod android_media;
 mod arch;
+mod arm64_fiber;
+mod arm64_metal;
+#[cfg(any(target_os = "macos", target_os = "android"))]
+mod arm64_metal_gles;
+mod arm64_msl;
 mod arm64_session;
-#[cfg(target_os = "macos")]
+mod arm64_unwind;
+#[cfg(any(target_os = "macos", target_os = "android"))]
 mod arm64_window;
 mod audio;
 mod bundle;
@@ -162,6 +168,79 @@ Special options:
     --info
         Print basic information about the app bundle without running the app.
 ";
+
+/// Whether the app bundle's main executable is a 64-bit ARM Mach-O image
+/// with no 32-bit ARM slice. Used on Android to route ARM64-only apps to the
+/// experimental ARM64 backend while leaving the default 32-bit path untouched.
+#[cfg(target_os = "android")]
+fn bundle_is_arm64_only(bundle_path: &std::path::Path) -> bool {
+    const CPU_TYPE_ARM: u32 = 12;
+    const CPU_TYPE_ARM64: u32 = 0x0100_000c;
+    fn cpu_types(bytes: &[u8]) -> Vec<u32> {
+        let le = |data: &[u8]| u32::from_le_bytes(data.try_into().unwrap());
+        let be = |data: &[u8]| u32::from_be_bytes(data.try_into().unwrap());
+        match bytes.get(..4) {
+            Some([0xca, 0xfe, 0xba, 0xbe]) | Some([0xca, 0xfe, 0xba, 0xbf]) => {
+                if bytes.len() < 8 {
+                    return Vec::new();
+                }
+                let count = be(&bytes[4..8]) as usize;
+                let wide = bytes[3] == 0xbf;
+                let entry_size = if wide { 32 } else { 20 };
+                if count > bytes.len().saturating_sub(8) / entry_size {
+                    return Vec::new();
+                }
+                bytes[8..8 + count * entry_size]
+                    .chunks_exact(entry_size)
+                    .map(|entry| be(&entry[..4]))
+                    .collect()
+            }
+            Some([0xbe, 0xba, 0xfe, 0xca]) | Some([0xbf, 0xba, 0xfe, 0xca]) => {
+                if bytes.len() < 8 {
+                    return Vec::new();
+                }
+                let count = le(&bytes[4..8]) as usize;
+                let wide = bytes[3] == 0xbf;
+                let entry_size = if wide { 32 } else { 20 };
+                if count > bytes.len().saturating_sub(8) / entry_size {
+                    return Vec::new();
+                }
+                bytes[8..8 + count * entry_size]
+                    .chunks_exact(entry_size)
+                    .map(|entry| le(&entry[..4]))
+                    .collect()
+            }
+            Some([0xce, 0xfa, 0xed, 0xfe]) | Some([0xcf, 0xfa, 0xed, 0xfe]) => {
+                if bytes.len() < 8 {
+                    return Vec::new();
+                }
+                vec![le(&bytes[4..8])]
+            }
+            Some([0xfe, 0xed, 0xfa, 0xce]) | Some([0xfe, 0xed, 0xfa, 0xcf]) => {
+                if bytes.len() < 8 {
+                    return Vec::new();
+                }
+                vec![be(&bytes[4..8])]
+            }
+            _ => Vec::new(),
+        }
+    }
+    let Ok(plist) = plist::Value::from_file(bundle_path.join("Info.plist")) else {
+        return false;
+    };
+    let Some(executable) = plist
+        .as_dictionary()
+        .and_then(|dict| dict.get("CFBundleExecutable"))
+        .and_then(|value| value.as_string())
+    else {
+        return false;
+    };
+    let Ok(bytes) = std::fs::read(bundle_path.join(executable)) else {
+        return false;
+    };
+    let cpus = cpu_types(&bytes);
+    cpus.contains(&CPU_TYPE_ARM64) && !cpus.contains(&CPU_TYPE_ARM)
+}
 
 pub fn main<T: Iterator<Item = String>>(mut args: T) -> Result<(), String> {
     echo!("PomeHLE {} — https://github.com/shawnw67/PomeHLE", VERSION);
@@ -323,6 +402,11 @@ pub fn main<T: Iterator<Item = String>>(mut args: T) -> Result<(), String> {
     if arm64_session::Arm64Session::experimental_enabled()
         && std::env::var("POMEHLE_ARM64_WINDOW").ok().as_deref() == Some("1")
     {
+        return arm64_window::run(&bundle_path, &mut options);
+    }
+
+    #[cfg(target_os = "android")]
+    if arm64_session::Arm64Session::experimental_enabled() && bundle_is_arm64_only(&bundle_path) {
         return arm64_window::run(&bundle_path, &mut options);
     }
 

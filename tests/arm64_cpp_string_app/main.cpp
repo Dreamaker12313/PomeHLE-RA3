@@ -173,5 +173,21 @@ int main() {
     if (call_memcmp(cmp_a, cmp_a, 4) != 0) return 69;
     if (!(call_memcmp(cmp_a, cmp_c, 4) < 0)) return 70;
     if (!(call_memcmp(cmp_c, cmp_a, 4) > 0)) return 71;
+
+    // Substring copy constructor and rfind, both emitted out-of-line by
+    // libc++ and observed during Unity IL2CPP startup.
+    std::string sub_long(long_src, 5, 12);
+    if (sub_long.size() != 12) return 72;
+    if (!bytes_equal(sub_long.data(), long_buf + 5, 12)) return 73;
+    std::string sub_short(short22_text, 2, 8);
+    if (sub_short.size() != 8) return 74;
+    if (!bytes_equal(sub_short.data(), short22_text + 2, 8)) return 75;
+    if (long_src.rfind('A') != 26) return 76;
+    // long_src[0] was mutated to 'Z' above, so only index 26 remains 'A'.
+    if (long_src.rfind('A', 25) != std::string::npos) return 77;
+    if (long_src.rfind('!') != std::string::npos) return 78;
+    if (short_src.rfind('v') != 21) return 79;
+    // short_src[0] was mutated to 'Q' above as well.
+    if (short_src.rfind('a', 0) != std::string::npos) return 80;
     return 0;
 }

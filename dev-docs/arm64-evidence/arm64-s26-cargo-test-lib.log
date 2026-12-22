@@ -1,0 +1,9 @@
+cargo test --lib (2026-12-21, after updating stale objc64 release test)
+test stack::tests::startup_vectors_have_separate_terminators ... ok
+test host_fonts::tests::host_interface_matches_and_covers_text ... ok
+test host_fonts::tests::language_specific_faces_are_preferred_when_available ... ok
+test host_fonts::tests::language_weight_and_mixed_requests_are_fully_covered ... ok
+test bundle::display_support_tests::launcher_icon_uses_store_artwork_or_largest_valid_bundle_icon ... ok
+
+test result: ok. 459 passed; 0 failed; 20 ignored; 0 measured; 0 filtered out; finished in 0.95s
+

@@ -96,6 +96,16 @@ pub enum NativeMethod {
     EaglRenderbufferStorage,
     EaglPresent,
     ScreenMain,
+    ScreenScreens,
+    ScreenMaxFps,
+    DisplayLinkCreate,
+    DisplayLinkAddToRunLoop,
+    DisplayLinkRemoveFromRunLoop,
+    DisplayLinkInvalidate,
+    DisplayLinkSetPaused,
+    DisplayLinkPaused,
+    DisplayLinkSetPreferredFps,
+    DisplayLinkPreferredFps,
     TimerScheduled,
     StringWithUtf8,
     StringWithContents,
@@ -174,9 +184,16 @@ pub enum NativeMethod {
     DeviceCurrent,
     DeviceSystemVersion,
     DeviceModel,
+    ReturnZero,
     NotificationCenter,
     NotificationAdd,
+    NotificationRemove,
     FileManager,
+    ProcessInfo,
+    ProcessIdentifier,
+    ProcessEnvironment,
+    ProcessArguments,
+    ProcessName,
     FileExists,
     FileContents,
     FileAttributes,
@@ -189,6 +206,7 @@ pub enum NativeMethod {
     DateWithTimeIntervalSince1970,
     TimeIntervalSinceDate,
     RespondsToSelector,
+    InstancesRespondToSelector,
     KeyedUnarchive,
     KeyedArchive,
     Null,
@@ -326,6 +344,30 @@ pub enum NativeMethod {
     StringInitDataEncoding,
     ThreadDictionary,
     FileManagerContentsOfURL,
+    TextFieldGetText,
+    TextFieldSetText,
+    TextFieldGetPlaceholder,
+    TextFieldSetPlaceholder,
+    TextFieldGetDelegate,
+    TextFieldSetDelegate,
+    TextFieldIsEditing,
+    TextFieldIsFirstResponder,
+    TextFieldCanBecomeFirstResponder,
+    TextFieldBecomeFirstResponder,
+    TextFieldResignFirstResponder,
+    TextFieldInsertText,
+    TextFieldDeleteBackward,
+    TextFieldAddTarget,
+    TextFieldRemoveTarget,
+    TextFieldBoolGetter,
+    TextFieldNoopSetter,
+    AudioSessionSharedInstance,
+    AudioSessionSampleRate,
+    AudioSessionPreferredSampleRate,
+    AudioSessionOutputLatency,
+    AudioSessionIOBufferDuration,
+    AudioSessionYes,
+    AudioSessionOutputVolume,
 }
 
 /// Side effects the prototype UIKit layer reports to its host, so tests can
@@ -418,6 +460,14 @@ fn debug_objc_class(class: &str) -> bool {
         .any(|name| !name.is_empty() && class.contains(name))
 }
 
+#[derive(Clone, Copy)]
+struct DisplayLink64 {
+    target: u64,
+    selector: u64,
+    paused: bool,
+    active: bool,
+}
+
 pub struct Objc64Runtime {
     classes: HashMap<String, Class64>,
     class_by_address: HashMap<u64, String>,
@@ -428,6 +478,16 @@ pub struct Objc64Runtime {
     singletons: HashMap<String, u64>,
     next_alloc: u64,
     arena_end: u64,
+    alloc_count: u64,
+    /// Live arena blocks (payload pointer -> total block size including the
+    /// 16-byte alignment padding) and segregated free lists. ObjC objects and
+    /// their NSString backing bytes are reclaimed when the guest's refcount
+    /// reaches zero; without this the bump arena filled after a few minutes
+    /// of Unity gameplay.
+    arena_sizes: HashMap<u64, u64>,
+    arena_free_bins: Vec<Vec<u64>>,
+    arena_free_large: Vec<(u64, u64)>,
+    refcounts: HashMap<u64, u32>,
     /// Messages in call order, for evidence/reporting.
     pub calls: Vec<MessageCall>,
     /// UIKit-ish effects observed by native methods.
@@ -444,10 +504,12 @@ pub struct Objc64Runtime {
     status_bar_orientation: i64,
     eagl_presents: usize,
     layers: HashMap<u64, u64>,
+    display_links: HashMap<u64, DisplayLink64>,
     numbers: HashMap<u64, u64>,
     number_floats: HashMap<u64, f64>,
     dictionaries: HashMap<u64, Vec<(u64, u64)>>,
     arrays: HashMap<u64, Vec<u64>>,
+    process_arguments: Vec<String>,
     sets: HashMap<u64, Vec<u64>>,
     touches: HashMap<u64, TouchInfo>,
     events: HashMap<u64, u64>,
@@ -486,6 +548,30 @@ pub struct Objc64Runtime {
     data_symbols: HashMap<String, u64>,
     /// Per-NSThread `-threadDictionary` objects.
     thread_dictionaries: HashMap<u64, u64>,
+    text_fields: HashMap<u64, TextField64>,
+    /// The UITextField currently accepting keyboard input, if any.
+    pub text_input_responder: u64,
+    /// NSNotificationCenter selector observers: (observer, selector, name,
+    /// object).
+    notification_observers: Vec<(u64, u64, u64, u64)>,
+    /// Interned immutable short strings. Unity asks for the same handful of
+    /// strings (e.g. "GeometryBuffer") every frame; recreating them in the
+    /// bump arena exhausted it after a few minutes of gameplay.
+    string_cache: HashMap<String, u64>,
+}
+
+#[derive(Clone, Default)]
+struct TextField64 {
+    text: String,
+    placeholder: String,
+    delegate: u64,
+    editing: bool,
+    first_responder: bool,
+    enabled: bool,
+    secure: bool,
+    clears_on_begin_editing: bool,
+    font: u64,
+    targets: Vec<(u64, u64, u64)>,
 }
 
 /// The selectors that were implemented after the first verified launch path.
@@ -845,6 +931,11 @@ impl Objc64Runtime {
             singletons: HashMap::new(),
             next_alloc: OBJC64_ARENA_BASE,
             arena_end: OBJC64_ARENA_BASE + OBJC64_ARENA_SIZE,
+            alloc_count: 0,
+            arena_sizes: HashMap::new(),
+            arena_free_bins: vec![Vec::new(); 17],
+            arena_free_large: Vec::new(),
+            refcounts: HashMap::new(),
             calls: Vec::new(),
             effects: Vec::new(),
             application_delegate: None,
@@ -855,10 +946,12 @@ impl Objc64Runtime {
             status_bar_orientation: 1,
             eagl_presents: 0,
             layers: HashMap::new(),
+            display_links: HashMap::new(),
             numbers: HashMap::new(),
             number_floats: HashMap::new(),
             dictionaries: HashMap::new(),
             arrays: HashMap::new(),
+            process_arguments: Vec::new(),
             sets: HashMap::new(),
             touches: HashMap::new(),
             events: HashMap::new(),
@@ -886,20 +979,168 @@ impl Objc64Runtime {
             deep_foundation: std::env::var("POMEHLE_ARM64_DEEP_FOUNDATION").as_deref() == Ok("1"),
             data_symbols: HashMap::new(),
             thread_dictionaries: HashMap::new(),
+            text_fields: HashMap::new(),
+            text_input_responder: 0,
+            notification_observers: Vec::new(),
+            string_cache: HashMap::new(),
         })
     }
 
+    #[track_caller]
     fn alloc(&mut self, size: u64, align: u64) -> Result<u64, String> {
-        let align = align.max(8);
-        let start = self.next_alloc.div_ceil(align) * align;
-        let end = start
-            .checked_add(size)
-            .ok_or("ObjC arena allocation overflow")?;
-        if end > self.arena_end {
+        debug_assert!(align <= 16);
+        // Round every payload up to 16 bytes so every block address stays
+        // 16-byte aligned; the extra padding also keeps split remainders
+        // aligned.
+        let need = 16u64 + size.max(1);
+        let total = need.div_ceil(16) * 16;
+        let start = self.take_free_block(total).or_else(|| {
+            let block = self.next_alloc.div_ceil(16) * 16;
+            let end = block.checked_add(total)?;
+            if end > self.arena_end {
+                return None;
+            }
+            self.next_alloc = end;
+            Some(block)
+        });
+        let Some(block) = start else {
             return Err("ObjC arena exhausted".into());
+        };
+        let payload = block + 16;
+        self.arena_sizes.insert(payload, total);
+        self.alloc_count = self.alloc_count.wrapping_add(1);
+        if std::env::var_os("POMEHLE_ARM64_OBJC_ARENA_TRACE").is_some()
+            && (self.alloc_count <= 32 || self.alloc_count % 8192 == 0)
+        {
+            let loc = std::panic::Location::caller();
+            eprintln!(
+                "[objc-arena] n={} off={:#x} size={} caller={}:{}",
+                self.alloc_count,
+                payload.wrapping_sub(OBJC64_ARENA_BASE),
+                size,
+                loc.file(),
+                loc.line()
+            );
         }
-        self.next_alloc = end;
-        Ok(start)
+        Ok(payload)
+    }
+
+    fn take_free_block(&mut self, total: u64) -> Option<u64> {
+        let first_bin = (total / 16).max(2) as usize;
+        if first_bin <= 16 {
+            for bin in first_bin..=16 {
+                let Some(block) = self.arena_free_bins[bin].pop() else {
+                    continue;
+                };
+                let found = (bin as u64) * 16;
+                self.split_free_remainder(block, found, total);
+                return Some(block);
+            }
+        }
+        if let Some(index) = self
+            .arena_free_large
+            .iter()
+            .position(|(_, found)| *found >= total)
+        {
+            let (block, found) = self.arena_free_large.swap_remove(index);
+            self.split_free_remainder(block, found, total);
+            return Some(block);
+        }
+        None
+    }
+
+    fn split_free_remainder(&mut self, block: u64, found: u64, total: u64) {
+        let remainder = found - total;
+        if remainder == 0 {
+            return;
+        }
+        let rest = block + total;
+        self.push_free_block(rest, remainder);
+    }
+
+    fn push_free_block(&mut self, block: u64, total: u64) {
+        let bin = (total / 16) as usize;
+        if bin <= 16 {
+            self.arena_free_bins[bin].push(block);
+        } else {
+            self.arena_free_large.push((block, total));
+        }
+    }
+
+    fn free_block(&mut self, payload: u64) {
+        let Some(total) = self.arena_sizes.remove(&payload) else {
+            return;
+        };
+        if payload < OBJC64_ARENA_BASE + 16 || payload >= self.next_alloc {
+            return;
+        }
+        let block = payload - 16;
+        if total < 32 || total % 16 != 0 || block + total > self.next_alloc {
+            return;
+        }
+        self.push_free_block(block, total);
+    }
+
+    pub fn retain_object(&mut self, object: u64) {
+        if object == 0 {
+            return;
+        }
+        if let Some(count) = self.refcounts.get_mut(&object) {
+            if *count != u32::MAX {
+                *count = count.saturating_add(1);
+            }
+        } else if self.objects.contains_key(&object) {
+            self.refcounts.insert(object, 2);
+        }
+    }
+
+    fn drop_backing_maps(&mut self, object: u64) {
+        self.arrays.remove(&object);
+        self.dictionaries.remove(&object);
+        self.sets.remove(&object);
+        self.datas.remove(&object);
+        self.numbers.remove(&object);
+        self.number_floats.remove(&object);
+        self.urls.remove(&object);
+        self.images.remove(&object);
+        self.fonts.remove(&object);
+        self.text_fields.remove(&object);
+        self.touches.remove(&object);
+        self.fast_enum_mutations = 0;
+    }
+
+    pub fn release_object(&mut self, mem: &Mem64, object: u64) {
+        if object == 0 {
+            return;
+        }
+        let Some(count) = self.refcounts.get_mut(&object) else {
+            return;
+        };
+        if *count == u32::MAX {
+            return;
+        }
+        if *count > 1 {
+            *count -= 1;
+            return;
+        }
+        // Only recycle plain string objects for now. Views, layers, windows
+        // and collection objects may still be referenced by the HLE's own
+        // side tables (layer aliases, view/window lists, dictionaries), and
+        // freeing them on a guest `release` broke Unity's startup.
+        let Some(class_name) = self.objects.get(&object).cloned() else {
+            return;
+        };
+        if !class_name.contains("String") || class_name.contains("Mutable") {
+            return;
+        }
+        self.refcounts.remove(&object);
+        self.objects.remove(&object);
+        self.drop_backing_maps(object);
+        let cstr = read_u64(mem, object + 16).unwrap_or(0);
+        if cstr != 0 {
+            self.free_block(cstr);
+        }
+        self.free_block(object);
     }
 
     /// Create a class object for a host-implemented class. Real images get
@@ -962,6 +1203,11 @@ impl Objc64Runtime {
                 (
                     "respondsToSelector:",
                     NativeMethod::RespondsToSelector,
+                    true,
+                ),
+                (
+                    "instancesRespondToSelector:",
+                    NativeMethod::InstancesRespondToSelector,
                     true,
                 ),
                 ("isSubclassOfClass:", NativeMethod::IsSubclass, true),
@@ -1111,7 +1357,62 @@ impl Objc64Runtime {
             }
             "UIScreen" => {
                 self.install_native(name, "mainScreen", true, NativeMethod::ScreenMain);
+                self.install_native(name, "screens", true, NativeMethod::ScreenScreens);
                 for selector in ["bounds", "applicationFrame", "scale"] {
+                    self.install_native(name, selector, false, NativeMethod::Noop);
+                }
+                self.install_native(
+                    name,
+                    "maximumFramesPerSecond",
+                    false,
+                    NativeMethod::ScreenMaxFps,
+                );
+            }
+            "CADisplayLink" => {
+                self.install_native(
+                    name,
+                    "displayLinkWithTarget:selector:",
+                    true,
+                    NativeMethod::DisplayLinkCreate,
+                );
+                self.install_native(
+                    name,
+                    "addToRunLoop:forMode:",
+                    false,
+                    NativeMethod::DisplayLinkAddToRunLoop,
+                );
+                self.install_native(
+                    name,
+                    "removeFromRunLoop:forMode:",
+                    false,
+                    NativeMethod::DisplayLinkRemoveFromRunLoop,
+                );
+                self.install_native(
+                    name,
+                    "invalidate",
+                    false,
+                    NativeMethod::DisplayLinkInvalidate,
+                );
+                self.install_native(
+                    name,
+                    "setPaused:",
+                    false,
+                    NativeMethod::DisplayLinkSetPaused,
+                );
+                self.install_native(name, "isPaused", false, NativeMethod::DisplayLinkPaused);
+                self.install_native(
+                    name,
+                    "setPreferredFramesPerSecond:",
+                    false,
+                    NativeMethod::DisplayLinkSetPreferredFps,
+                );
+                self.install_native(
+                    name,
+                    "preferredFramesPerSecond",
+                    false,
+                    NativeMethod::DisplayLinkPreferredFps,
+                );
+                for selector in ["setFrameInterval:", "removeFromRunLoop:forMode:"] {
                     self.install_native(name, selector, false, NativeMethod::Noop);
                 }
             }
@@ -1159,6 +1460,132 @@ impl Objc64Runtime {
                     true,
                     NativeMethod::Zero,
                 );
+            }
+            "UITextField" => {
+                self.install_native(name, "init", false, NativeMethod::Init);
+                self.install_native(name, "initWithFrame:", false, NativeMethod::InitWithFrame);
+                self.install_native(name, "initWithCoder:", false, NativeMethod::InitWithFrame);
+                self.install_native(name, "text", false, NativeMethod::TextFieldGetText);
+                self.install_native(name, "setText:", false, NativeMethod::TextFieldSetText);
+                self.install_native(
+                    name,
+                    "placeholder",
+                    false,
+                    NativeMethod::TextFieldGetPlaceholder,
+                );
+                self.install_native(
+                    name,
+                    "setPlaceholder:",
+                    false,
+                    NativeMethod::TextFieldSetPlaceholder,
+                );
+                self.install_native(name, "delegate", false, NativeMethod::TextFieldGetDelegate);
+                self.install_native(
+                    name,
+                    "setDelegate:",
+                    false,
+                    NativeMethod::TextFieldSetDelegate,
+                );
+                self.install_native(name, "isEditing", false, NativeMethod::TextFieldIsEditing);
+                self.install_native(
+                    name,
+                    "isFirstResponder",
+                    false,
+                    NativeMethod::TextFieldIsFirstResponder,
+                );
+                self.install_native(
+                    name,
+                    "canBecomeFirstResponder",
+                    false,
+                    NativeMethod::TextFieldCanBecomeFirstResponder,
+                );
+                self.install_native(
+                    name,
+                    "becomeFirstResponder",
+                    false,
+                    NativeMethod::TextFieldBecomeFirstResponder,
+                );
+                self.install_native(
+                    name,
+                    "resignFirstResponder",
+                    false,
+                    NativeMethod::TextFieldResignFirstResponder,
+                );
+                self.install_native(
+                    name,
+                    "insertText:",
+                    false,
+                    NativeMethod::TextFieldInsertText,
+                );
+                self.install_native(
+                    name,
+                    "deleteBackward",
+                    false,
+                    NativeMethod::TextFieldDeleteBackward,
+                );
+                self.install_native(
+                    name,
+                    "addTarget:action:forControlEvents:",
+                    false,
+                    NativeMethod::TextFieldAddTarget,
+                );
+                self.install_native(
+                    name,
+                    "removeTarget:action:forControlEvents:",
+                    false,
+                    NativeMethod::TextFieldRemoveTarget,
+                );
+                for selector in [
+                    "enabled",
+                    "isEnabled",
+                    "hasText",
+                    "secureTextEntry",
+                    "isSecureTextEntry",
+                    "textAlignment",
+                    "keyboardType",
+                    "returnKeyType",
+                    "autocapitalizationType",
+                    "autocorrectionType",
+                    "spellCheckingType",
+                    "borderStyle",
+                    "clearButtonMode",
+                ] {
+                    self.install_native(name, selector, false, NativeMethod::TextFieldBoolGetter);
+                }
+                for selector in [
+                    "setEnabled:",
+                    "setSecureTextEntry:",
+                    "setTextAlignment:",
+                    "setTextColor:",
+                    "setBackgroundColor:",
+                    "setFont:",
+                    "setKeyboardType:",
+                    "setReturnKeyType:",
+                    "setAutocapitalizationType:",
+                    "setAutocorrectionType:",
+                    "setSpellCheckingType:",
+                    "setBorderStyle:",
+                    "setClearButtonMode:",
+                    "setMinimumFontSize:",
+                    "setAdjustsFontSizeToFitWidth:",
+                    "setClearsOnBeginEditing:",
+                    "setEnablesReturnKeyAutomatically:",
+                    "setContentVerticalAlignment:",
+                    "setAttributedPlaceholder:",
+                    "setAttributedText:",
+                    "setInputAccessoryView:",
+                    "setInputView:",
+                    "setLeftView:",
+                    "setLeftViewMode:",
+                    "setRightView:",
+                    "setRightViewMode:",
+                    "setTypingAttributes:",
+                    "setTextContentType:",
+                    "setSmartQuotesType:",
+                    "setSmartDashesType:",
+                ] {
+                    self.install_native(name, selector, false, NativeMethod::TextFieldNoopSetter);
+                }
             }
             "UIWindow" => {
                 self.install_native(
@@ -1299,6 +1726,12 @@ impl Objc64Runtime {
                 self.install_native(
                     name,
                     "initWithBytes:length:encoding:",
+                    false,
+                    NativeMethod::StringInitBytes,
+                );
+                self.install_native(
+                    name,
+                    "initWithBytesNoCopy:length:encoding:freeWhenDone:",
                     false,
                     NativeMethod::StringInitBytes,
                 );
@@ -1508,13 +1941,13 @@ impl Objc64Runtime {
                     true,
                     NativeMethod::DictWithObjects,
                 );
+                self.install_native(
+                    name,
+                    "dictionaryWithObjects:forKeys:count:",
+                    true,
+                    NativeMethod::DictWithObjectsArrays,
+                );
                 if self.deep_foundation {
-                    self.install_native(
-                        name,
-                        "dictionaryWithObjects:forKeys:count:",
-                        true,
-                        NativeMethod::DictWithObjectsArrays,
-                    );
                     self.install_native(
                         name,
                         "addEntriesFromDictionary:",
@@ -1868,6 +2301,88 @@ impl Objc64Runtime {
                 );
                 self.install_native(name, "synchronize", false, NativeMethod::DefaultsSync);
             }
+            "NSProcessInfo" => {
+                self.install_native(name, "processInfo", true, NativeMethod::ProcessInfo);
+                self.install_native(
+                    name,
+                    "processIdentifier",
+                    false,
+                    NativeMethod::ProcessIdentifier,
+                );
+                self.install_native(name, "environment", false, NativeMethod::ProcessEnvironment);
+                self.install_native(name, "arguments", false, NativeMethod::ProcessArguments);
+                self.install_native(name, "processName", false, NativeMethod::ProcessName);
+            }
+            "AVAudioSession" => {
+                self.install_native(
+                    name,
+                    "sharedInstance",
+                    true,
+                    NativeMethod::AudioSessionSharedInstance,
+                );
+                self.install_native(
+                    name,
+                    "sampleRate",
+                    false,
+                    NativeMethod::AudioSessionSampleRate,
+                );
+                self.install_native(
+                    name,
+                    "preferredSampleRate",
+                    false,
+                    NativeMethod::AudioSessionPreferredSampleRate,
+                );
+                self.install_native(
+                    name,
+                    "outputLatency",
+                    false,
+                    NativeMethod::AudioSessionOutputLatency,
+                );
+                self.install_native(
+                    name,
+                    "inputLatency",
+                    false,
+                    NativeMethod::AudioSessionOutputLatency,
+                );
+                self.install_native(
+                    name,
+                    "ioBufferDuration",
+                    false,
+                    NativeMethod::AudioSessionIOBufferDuration,
+                );
+                for selector in [
+                    "setActive:error:",
+                    "setActive:withOptions:error:",
+                    "setCategory:error:",
+                    "setCategory:withOptions:error:",
+                    "setMode:error:",
+                    "setPreferredSampleRate:error:",
+                    "setPreferredIOBufferDuration:error:",
+                    "setPreferredOutputNumberOfChannels:error:",
+                ] {
+                    self.install_native(name, selector, false, NativeMethod::AudioSessionYes);
+                }
+                self.install_native(
+                    name,
+                    "outputVolume",
+                    false,
+                    NativeMethod::AudioSessionOutputVolume,
+                );
+                for selector in [
+                    "addObserver:forKeyPath:options:context:",
+                    "removeObserver:forKeyPath:context:",
+                    "removeObserver:forKeyPath:",
+                ] {
+                    self.install_native(name, selector, false, NativeMethod::Noop);
+                }
+                for selector in [
+                    "isOtherAudioPlaying",
+                    "isInputAvailable",
+                    "secondaryAudioShouldBeSilencedHint",
+                ] {
+                    self.install_native(name, selector, false, NativeMethod::Zero);
+                }
+            }
             "NSFileManager" => {
                 self.install_native(name, "defaultManager", true, NativeMethod::FileManager);
                 self.install_native(name, "fileExistsAtPath:", false, NativeMethod::FileExists);
@@ -1958,7 +2473,12 @@ impl Objc64Runtime {
                     false,
                     NativeMethod::NotificationAdd,
                 );
-                self.install_native(name, "removeObserver:", false, NativeMethod::Noop);
+                self.install_native(
+                    name,
+                    "removeObserver:",
+                    false,
+                    NativeMethod::NotificationRemove,
+                );
                 self.install_native(
                     name,
                     "addObserverForName:object:queue:usingBlock:",
@@ -1987,6 +2507,14 @@ impl Objc64Runtime {
                     NativeMethod::DeviceSystemVersion,
                 );
                 self.install_native(name, "model", false, NativeMethod::DeviceModel);
+                for selector in [
+                    "orientation",
+                    "isGeneratingDeviceOrientationNotifications",
+                    "beginGeneratingDeviceOrientationNotifications",
+                    "endGeneratingDeviceOrientationNotifications",
+                ] {
+                    self.install_native(name, selector, false, NativeMethod::ReturnZero);
+                }
                 self.install_native(name, "systemName", false, NativeMethod::SystemName);
                 self.install_native(
                     name,
@@ -2379,6 +2907,36 @@ impl Objc64Runtime {
         self.classes.get(name).map(|class| class.address)
     }
 
+    /// Views and subviews observed while booting, for hosts whose app delegate
+    /// does not expose a `glView`/`view` getter (Unity, storyboard apps).
+    /// Returns `(address, class_name, source)` in priority order: views stored
+    /// through `setView:` first, then subview children, then windows.
+    pub fn view_candidates(&self, mem: &Mem64) -> Vec<(u64, String, &'static str)> {
+        let mut out = Vec::new();
+        let mut push = |addr: u64, source: &'static str| {
+            if addr == 0 || out.iter().any(|(existing, _, _)| *existing == addr) {
+                return;
+            }
+            let isa = read_u64(mem, addr).unwrap_or(0);
+            let class = self.class_name_for_address(isa).unwrap_or("?").to_string();
+            out.push((addr, class, source));
+        };
+        for value in self.views.values() {
+            push(*value, "views");
+        }
+        for effect in &self.effects {
+            match effect {
+                HostEffect::SubviewAdded { child, .. } => push(*child, "subview"),
+                HostEffect::WindowBecameVisible(window) => push(*window, "window-visible"),
+                _ => {}
+            }
+        }
+        for window in &self.windows {
+            push(*window, "window");
+        }
+        out
+    }
+
     pub fn class_name_for_address(&self, address: u64) -> Option<&str> {
         self.class_by_address.get(&address).map(String::as_str)
     }
@@ -2406,6 +2964,61 @@ impl Objc64Runtime {
     /// dereferences it (`ldr x8, _NSLocaleIdentifier; ldr x2, [x8]`).
     pub fn prepare_deep_data_symbols(&mut self, mem: &mut Mem64) -> Result<(), String> {
         if !self.deep_foundation {
+            // NSFileManager's filesystem-attributes dictionary is answered by
+            // the base HLE layer too, so its keys must always resolve to real
+            // NSString constants instead of nil.
+            for (symbol, value) in [
+                ("_NSFileSystemSize", "NSFileSystemSize"),
+                ("_NSFileSystemFreeSize", "NSFileSystemFreeSize"),
+                (
+                    "_UIKeyboardWillShowNotification",
+                    "UIKeyboardWillShowNotification",
+                ),
+                (
+                    "_UIKeyboardDidShowNotification",
+                    "UIKeyboardDidShowNotification",
+                ),
+                (
+                    "_UIKeyboardWillHideNotification",
+                    "UIKeyboardWillHideNotification",
+                ),
+                (
+                    "_UIKeyboardDidHideNotification",
+                    "UIKeyboardDidHideNotification",
+                ),
+                (
+                    "_UIKeyboardDidChangeFrameNotification",
+                    "UIKeyboardDidChangeFrameNotification",
+                ),
+                (
+                    "_UIKeyboardBoundsUserInfoKey",
+                    "UIKeyboardBoundsUserInfoKey",
+                ),
+                (
+                    "_UIKeyboardFrameBeginUserInfoKey",
+                    "UIKeyboardFrameBeginUserInfoKey",
+                ),
+                (
+                    "_UIKeyboardFrameEndUserInfoKey",
+                    "UIKeyboardFrameEndUserInfoKey",
+                ),
+                (
+                    "_UITextFieldTextDidChangeNotification",
+                    "UITextFieldTextDidChangeNotification",
+                ),
+                (
+                    "_UITextFieldTextDidEndEditingNotification",
+                    "UITextFieldTextDidEndEditingNotification",
+                ),
+            ] {
+                if self.data_symbols.contains_key(symbol) {
+                    continue;
+                }
+                let object = self.alloc_string(mem, value)?;
+                let slot = self.alloc(8, 8)?;
+                write_u64(mem, slot, object)?;
+                self.data_symbols.insert(symbol.to_string(), slot);
+            }
             return Ok(());
         }
         let constants: &[(&str, &str)] = &[
@@ -3174,6 +3787,42 @@ impl Objc64Runtime {
         Ok(false)
     }
 
+    /// Whether instances of `class_name` (or its superclasses) implement
+    /// `selector_name`. Used by `+[NSObject instancesRespondToSelector:]`.
+    pub fn class_instances_respond_to_selector(
+        &self,
+        class_name: &str,
+        selector_name: &str,
+    ) -> bool {
+        let mut name = class_name.to_string();
+        loop {
+            let Some(class) = self.classes.get(&name) else {
+                return false;
+            };
+            if self
+                .native
+                .get(&(class.name.clone(), selector_name.to_string(), false))
+                .is_some_and(|method| self.deep_foundation || !is_deep_foundation_method(*method))
+            {
+                return true;
+            }
+            if class
+                .instance_methods
+                .iter()
+                .any(|method| method.name == selector_name && method.imp != 0)
+            {
+                return true;
+            }
+            let Some(superclass) = class.superclass else {
+                return false;
+            };
+            let Some(superclass_name) = self.class_by_address.get(&superclass).cloned() else {
+                return false;
+            };
+            name = superclass_name;
+        }
+    }
+
     /// `objc_msgSend(receiver, selector, ...)` with native-only dispatch.
     /// Guest-implemented methods are reported as a blocker; the ARM64 session
     /// uses [`Self::lookup_method`] to invoke them.
@@ -3211,19 +3860,35 @@ impl Objc64Runtime {
         let class_name = self
             .class_by_address
             .get(&class_address)
-            .ok_or("alloc receiver is not a class object")?
+            .ok_or_else(|| {
+                format!(
+                    "alloc receiver {class_address:#x} is not a class object (object class {:?})",
+                    self.objects.get(&class_address)
+                )
+            })?
             .clone();
         let size = self
             .classes
             .get(&class_name)
             .map(|class| class.instance_size)
             .unwrap_or(DEFAULT_INSTANCE_SIZE);
+        if std::env::var_os("POMEHLE_ARM64_OBJC_ARENA_TRACE").is_some() {
+            static OBJ_ALLOCS: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+            let n = OBJ_ALLOCS.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+            if n < 16 || n % 4096 == 0 {
+                eprintln!("[objc-object] n={n} class={class_name} size={size}");
+            }
+        }
         let instance = self.alloc(size.max(DEFAULT_INSTANCE_SIZE), 16)?;
         write_u64(mem, instance, class_address)?;
         if self.deep_foundation {
             self.ensure_backing(instance, &class_name);
         }
         self.objects.insert(instance, class_name.clone());
+        self.refcounts.insert(instance, 1);
+        if class_name == "UITextField" {
+            self.ensure_text_field(instance);
+        }
         if class_name == "UIWindow" {
             self.windows.push(instance);
             self.effects.push(HostEffect::WindowCreated(instance));
@@ -3257,12 +3922,114 @@ impl Objc64Runtime {
         }
     }
 
+    fn ensure_text_field(&mut self, instance: u64) -> &mut TextField64 {
+        self.text_fields
+            .entry(instance)
+            .or_insert_with(|| TextField64 {
+                enabled: true,
+                ..TextField64::default()
+            })
+    }
+
+    pub fn text_field_text(&self, receiver: u64) -> String {
+        self.text_fields
+            .get(&receiver)
+            .map(|field| field.text.clone())
+            .unwrap_or_default()
+    }
+
+    pub fn set_text_field_text(&mut self, receiver: u64, text: String) {
+        self.ensure_text_field(receiver).text = text;
+    }
+
+    pub fn text_field_delegate(&self, receiver: u64) -> u64 {
+        self.text_fields
+            .get(&receiver)
+            .map_or(0, |field| field.delegate)
+    }
+
+    pub fn text_field_editing(&self, receiver: u64) -> bool {
+        self.text_fields
+            .get(&receiver)
+            .is_some_and(|field| field.editing)
+    }
+
+    pub fn set_text_field_editing(&mut self, receiver: u64, editing: bool) {
+        let field = self.ensure_text_field(receiver);
+        field.editing = editing;
+        field.first_responder = editing;
+        if editing {
+            self.text_input_responder = receiver;
+        } else if self.text_input_responder == receiver {
+            self.text_input_responder = 0;
+        }
+    }
+
+    pub fn text_field_targets(&self, receiver: u64) -> Vec<(u64, u64, u64)> {
+        self.text_fields
+            .get(&receiver)
+            .map(|field| field.targets.clone())
+            .unwrap_or_default()
+    }
+
+    pub fn notification_observers_matching(
+        &self,
+        mem: &Mem64,
+        name: &str,
+        object: u64,
+    ) -> Vec<(u64, u64)> {
+        let mut out = Vec::new();
+        for &(observer, selector, observer_name, observer_object) in &self.notification_observers {
+            if observer_object != 0 && observer_object != object {
+                continue;
+            }
+            if observer_name != 0 {
+                let matches = self
+                    .read_string_object(mem, observer_name)
+                    .ok()
+                    .flatten()
+                    .is_some_and(|registered| registered == name);
+                if !matches {
+                    continue;
+                }
+            }
+            out.push((observer, selector));
+        }
+        out
+    }
+
+    #[track_caller]
     pub fn alloc_string(&mut self, mem: &mut Mem64, text: &str) -> Result<u64, String> {
+        static STRING_ALLOCS: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+        if std::env::var_os("POMEHLE_ARM64_OBJC_ARENA_TRACE").is_some() {
+            let n = STRING_ALLOCS.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+            if n < 8 || n % 512 == 0 {
+                let loc = std::panic::Location::caller();
+                let preview: String = text.chars().take(40).collect();
+                eprintln!(
+                    "[objc-string] n={n} len={} caller={}:{} text={preview:?}",
+                    text.len(),
+                    loc.file(),
+                    loc.line()
+                );
+            }
+        }
+        if text.len() <= 64 {
+            if let Some(&cached) = self.string_cache.get(text) {
+                return Ok(cached);
+            }
+        }
         let class = self
             .class_address("NSString")
             .ok_or("NSString is not registered")?;
         let object = self.alloc_for_class(mem, class)?;
         self.write_string_object(mem, object, text)?;
+        if text.len() <= 64 && self.string_cache.len() < 4096 {
+            self.string_cache.insert(text.to_string(), object);
+            // Cached strings are shared by every caller; never let a guest
+            // release recycle the object under the cache.
+            self.refcounts.insert(object, u32::MAX);
+        }
         Ok(object)
     }
 
@@ -3272,6 +4039,11 @@ impl Objc64Runtime {
         object: u64,
         text: &str,
     ) -> Result<(), String> {
+        // A cached immutable string must not stay in the cache if some guest
+        // mutable-string operation rewrites this object in place.
+        if !self.string_cache.is_empty() {
+            self.string_cache.retain(|_, value| *value != object);
+        }
         let bytes = text.as_bytes();
         let cstr = self.alloc(bytes.len() as u64 + 1, 1)?;
         mem.write_bytes(cstr, bytes)
@@ -3443,6 +4215,16 @@ impl Objc64Runtime {
         self.invocations.get(&object)
     }
 
+    /// Active, unpaused CADisplayLink callbacks to fire from the ARM64
+    /// run-loop tick: (display_link_object, target, selector).
+    pub fn active_display_links(&self) -> Vec<(u64, u64, u64)> {
+        self.display_links
+            .iter()
+            .filter(|(_, link)| link.active && !link.paused)
+            .map(|(&object, link)| (object, link.target, link.selector))
+            .collect()
+    }
+
     pub fn alloc_touch(
         &mut self,
         mem: &mut Mem64,
@@ -3506,6 +4288,12 @@ impl Objc64Runtime {
         self.events.get(&object).copied()
     }
 
+    /// Minimal `NSMapTable` backing: Unity uses one as an object-keyed lookup
+    /// table, which the dictionary representation already models.
+    pub fn alloc_map_table(&mut self, mem: &mut Mem64) -> Result<u64, String> {
+        self.alloc_dictionary(mem)
+    }
+
     fn alloc_dictionary(&mut self, mem: &mut Mem64) -> Result<u64, String> {
         let class = self
             .class_address("NSMutableDictionary")
@@ -3556,6 +4344,26 @@ impl Objc64Runtime {
         } else {
             entries.push((key, value));
         }
+    }
+
+    /// Build an `NSMutableDictionary` from already-allocated key/value
+    /// objects. Used when loading property lists into guest Foundation
+    /// containers.
+    pub fn alloc_dictionary_from_objects(
+        &mut self,
+        mem: &mut Mem64,
+        entries: &[(u64, u64)],
+    ) -> Result<u64, String> {
+        let dictionary = self.alloc_dictionary(mem)?;
+        for (key, value) in entries {
+            self.dict_set(dictionary, *key, *value);
+        }
+        Ok(dictionary)
+    }
+
+    /// Return the key/value pairs stored in a guest `NSDictionary`.
+    pub fn dictionary_entries(&self, object: u64) -> Vec<(u64, u64)> {
+        self.dictionaries.get(&object).cloned().unwrap_or_default()
     }
 
     /// Build an `NSMutableDictionary` from host-side string key/value pairs.
@@ -3865,6 +4673,10 @@ impl Objc64Runtime {
 
     pub fn set_native_stack_pointer(&mut self, sp: u64) {
         self.native_stack_pointer = sp;
+    }
+
+    pub fn set_process_arguments(&mut self, arguments: Vec<String>) {
+        self.process_arguments = arguments;
     }
 
     pub fn font_size(&self, object: u64) -> Option<f32> {
@@ -4197,6 +5009,67 @@ impl Objc64Runtime {
         args: &[u64],
     ) -> Result<u64, String> {
         match method {
+            NativeMethod::TextFieldGetText => {
+                let text = self.text_field_text(receiver);
+                self.alloc_string(mem, &text)
+            }
+            NativeMethod::TextFieldSetText => {
+                let text = self
+                    .read_string_object(mem, args.first().copied().unwrap_or(0))?
+                    .unwrap_or_default();
+                self.set_text_field_text(receiver, text);
+                Ok(0)
+            }
+            NativeMethod::TextFieldGetPlaceholder => {
+                let text = self
+                    .text_fields
+                    .get(&receiver)
+                    .map(|field| field.placeholder.clone())
+                    .unwrap_or_default();
+                self.alloc_string(mem, &text)
+            }
+            NativeMethod::TextFieldSetPlaceholder => {
+                let text = self
+                    .read_string_object(mem, args.first().copied().unwrap_or(0))?
+                    .unwrap_or_default();
+                self.ensure_text_field(receiver).placeholder = text;
+                Ok(0)
+            }
+            NativeMethod::TextFieldGetDelegate => Ok(self.text_field_delegate(receiver)),
+            NativeMethod::TextFieldSetDelegate => {
+                let delegate = args.first().copied().unwrap_or(0);
+                self.ensure_text_field(receiver).delegate = delegate;
+                Ok(0)
+            }
+            NativeMethod::TextFieldIsEditing => Ok(self.text_field_editing(receiver) as u64),
+            NativeMethod::TextFieldIsFirstResponder => {
+                Ok((self.text_input_responder == receiver && receiver != 0) as u64)
+            }
+            NativeMethod::TextFieldCanBecomeFirstResponder => Ok(1),
+            NativeMethod::TextFieldBecomeFirstResponder => {
+                self.set_text_field_editing(receiver, true);
+                Ok(1)
+            }
+            NativeMethod::TextFieldResignFirstResponder => {
+                self.set_text_field_editing(receiver, false);
+                Ok(1)
+            }
+            NativeMethod::TextFieldInsertText | NativeMethod::TextFieldDeleteBackward => Ok(0),
+            NativeMethod::TextFieldAddTarget => {
+                let field = self.ensure_text_field(receiver);
+                field.targets.push((
+                    args.first().copied().unwrap_or(0),
+                    args.get(1).copied().unwrap_or(0),
+                    args.get(2).copied().unwrap_or(0),
+                ));
+                Ok(0)
+            }
+            NativeMethod::TextFieldRemoveTarget => {
+                self.ensure_text_field(receiver).targets.clear();
+                Ok(0)
+            }
+            NativeMethod::TextFieldBoolGetter => Ok(1),
+            NativeMethod::TextFieldNoopSetter => Ok(0),
             NativeMethod::Alloc | NativeMethod::New => self.alloc_for_class(mem, receiver),
             NativeMethod::Init => {
                 if self.deep_foundation {
@@ -4206,9 +5079,13 @@ impl Objc64Runtime {
                 }
                 Ok(receiver)
             }
-            NativeMethod::Retain | NativeMethod::Autorelease => Ok(receiver),
+            NativeMethod::Retain => {
+                self.retain_object(receiver);
+                Ok(receiver)
+            }
+            NativeMethod::Autorelease => Ok(receiver),
             NativeMethod::Release | NativeMethod::Dealloc | NativeMethod::Drain => {
-                self.objects.remove(&receiver);
+                self.release_object(mem, receiver);
                 Ok(0)
             }
             NativeMethod::SelfMethod => Ok(receiver),
@@ -4219,6 +5096,7 @@ impl Objc64Runtime {
                     Ok(read_u64(mem, receiver)?)
                 }
             }
+            NativeMethod::ReturnZero => Ok(0),
             NativeMethod::InitWithFrame | NativeMethod::SetFrame | NativeMethod::Noop => {
                 Ok(receiver)
             }
@@ -4325,6 +5203,76 @@ impl Objc64Runtime {
                 self.singletons.insert("UIScreen".into(), screen);
                 Ok(screen)
             }
+            NativeMethod::ScreenScreens => {
+                let screen = if let Some(screen) = self.singletons.get("UIScreen") {
+                    *screen
+                } else {
+                    let screen = self.alloc_for_class(mem, receiver)?;
+                    self.singletons.insert("UIScreen".into(), screen);
+                    screen
+                };
+                self.alloc_array_from(mem, vec![screen])
+            }
+            NativeMethod::ScreenMaxFps => Ok(60),
+            NativeMethod::DisplayLinkCreate => {
+                let class = self
+                    .class_address("CADisplayLink")
+                    .ok_or("CADisplayLink is not registered")?;
+                let object = self.alloc_for_class(mem, class)?;
+                let target = args.first().copied().unwrap_or(0);
+                let selector = args.get(1).copied().unwrap_or(0);
+                if std::env::var("POMEHLE_ARM64_METAL_TRACE").as_deref() == Ok("1") {
+                    let sel_name = self.selector_name(mem, selector).unwrap_or_default();
+                    let target_class = self
+                        .object_class(target)
+                        .map(str::to_string)
+                        .unwrap_or_default();
+                    eprintln!(
+                        "[arm64] CADisplayLink +displayLinkWithTarget={target:#x} ({target_class}) selector={sel_name}"
+                    );
+                }
+                self.display_links.insert(
+                    object,
+                    DisplayLink64 {
+                        target,
+                        selector,
+                        paused: false,
+                        active: false,
+                    },
+                );
+                Ok(object)
+            }
+            NativeMethod::DisplayLinkAddToRunLoop => {
+                if let Some(link) = self.display_links.get_mut(&receiver) {
+                    link.active = true;
+                }
+                Ok(0)
+            }
+            NativeMethod::DisplayLinkRemoveFromRunLoop => {
+                if let Some(link) = self.display_links.get_mut(&receiver) {
+                    link.active = false;
+                }
+                Ok(0)
+            }
+            NativeMethod::DisplayLinkInvalidate => {
+                if let Some(link) = self.display_links.get_mut(&receiver) {
+                    link.active = false;
+                }
+                Ok(0)
+            }
+            NativeMethod::DisplayLinkSetPaused => {
+                if let Some(link) = self.display_links.get_mut(&receiver) {
+                    link.paused = args.first().copied().unwrap_or(0) != 0;
+                }
+                Ok(0)
+            }
+            NativeMethod::DisplayLinkPaused => Ok(self
+                .display_links
+                .get(&receiver)
+                .map(|link| link.paused as u64)
+                .unwrap_or(0)),
+            NativeMethod::DisplayLinkSetPreferredFps => Ok(0),
+            NativeMethod::DisplayLinkPreferredFps => Ok(60),
             NativeMethod::TimerScheduled => self.alloc_for_class(mem, receiver),
             NativeMethod::AddSubview => {
                 let child = args.first().copied().unwrap_or(0);
@@ -5048,8 +5996,74 @@ impl Objc64Runtime {
             NativeMethod::DeviceSystemVersion => self.alloc_string(mem, "11.0"),
             NativeMethod::DeviceModel => self.alloc_string(mem, "iPhone"),
             NativeMethod::NotificationCenter => self.singleton(mem, "NSNotificationCenter"),
-            NativeMethod::NotificationAdd => Ok(0),
+            NativeMethod::NotificationAdd => {
+                let observer = args.first().copied().unwrap_or(0);
+                let selector = args.get(1).copied().unwrap_or(0);
+                let name = args.get(2).copied().unwrap_or(0);
+                let object = args.get(3).copied().unwrap_or(0);
+                if observer != 0
+                    && selector != 0
+                    && !self
+                        .notification_observers
+                        .contains(&(observer, selector, name, object))
+                {
+                    self.notification_observers
+                        .push((observer, selector, name, object));
+                }
+                if std::env::var_os("POMEHLE_ARM64_TEXT_TRACE").is_some() {
+                    let name_text = if name == 0 {
+                        None
+                    } else {
+                        self.read_string_object(mem, name).ok().flatten()
+                    };
+                    eprintln!(
+                        "[text] addObserver observer={observer:#x} selector={selector:#x} name={name_text:?}"
+                    );
+                }
+                Ok(0)
+            }
+            NativeMethod::NotificationRemove => {
+                let observer = args.first().copied().unwrap_or(0);
+                if std::env::var_os("POMEHLE_ARM64_TEXT_TRACE").is_some() {
+                    eprintln!(
+                        "[text] removeObserver observer={observer:#x} total={}",
+                        self.notification_observers.len()
+                    );
+                }
+                if observer != 0 {
+                    self.notification_observers
+                        .retain(|(queued, _, _, _)| *queued != observer);
+                }
+                Ok(0)
+            }
             NativeMethod::FileManager => self.singleton(mem, "NSFileManager"),
+            NativeMethod::ProcessInfo => self.singleton(mem, "NSProcessInfo"),
+            NativeMethod::AudioSessionSharedInstance => self.singleton(mem, "AVAudioSession"),
+            NativeMethod::AudioSessionSampleRate => Ok(48000.0f64.to_bits()),
+            NativeMethod::AudioSessionPreferredSampleRate => Ok(48000.0f64.to_bits()),
+            NativeMethod::AudioSessionOutputLatency => Ok(0.01f64.to_bits()),
+            NativeMethod::AudioSessionIOBufferDuration => Ok(0.005f64.to_bits()),
+            NativeMethod::AudioSessionYes => Ok(1),
+            NativeMethod::AudioSessionOutputVolume => Ok(1.0f32.to_bits() as u64),
+            NativeMethod::ProcessIdentifier => Ok(std::process::id() as u64),
+            NativeMethod::ProcessEnvironment => self.alloc_dictionary_from_strings(mem, &[]),
+            NativeMethod::ProcessArguments => {
+                let argc = self.process_arguments.len();
+                let mut objects = Vec::with_capacity(argc);
+                for argument in self.process_arguments.clone() {
+                    objects.push(self.alloc_string(mem, &argument)?);
+                }
+                self.alloc_array_from(mem, objects)
+            }
+            NativeMethod::ProcessName => {
+                let path = self.bundle_path();
+                let name = std::path::Path::new(&path)
+                    .file_stem()
+                    .and_then(|value| value.to_str())
+                    .unwrap_or("PomeHLE")
+                    .to_string();
+                self.alloc_string(mem, &name)
+            }
             NativeMethod::FileExists => {
                 let path = self
                     .read_string_object(mem, args.first().copied().unwrap_or(0))?
@@ -5209,6 +6223,20 @@ impl Objc64Runtime {
                 }
                 let name = self.selector_name(mem, selector)?;
                 Ok(self.responds_to_selector(mem, receiver, &name)? as u64)
+            }
+            NativeMethod::InstancesRespondToSelector => {
+                let selector = args.first().copied().unwrap_or(0);
+                if selector == 0 {
+                    return Ok(0);
+                }
+                let name = self.selector_name(mem, selector)?;
+                let class_name = self
+                    .class_name_for_address(receiver)
+                    .or_else(|| self.object_class(receiver))
+                    .unwrap_or("")
+                    .trim_end_matches("(meta)")
+                    .to_string();
+                Ok(self.class_instances_respond_to_selector(&class_name, &name) as u64)
             }
             NativeMethod::IsKindOfClass => {
                 let target = args.first().copied().unwrap_or(0);
@@ -6037,6 +7065,25 @@ impl Objc64Runtime {
         self.objects.get(&address).map(String::as_str)
     }
 
+    /// Whether `class_name` is `parent_name` or inherits from it in the
+    /// runtime's class table. Guest-defined UIKit subclasses (for example
+    /// UnityView) must answer geometry selectors the same way UIView does.
+    pub fn class_inherits(&self, class_name: &str, parent_name: &str) -> bool {
+        let mut current = Some(class_name);
+        while let Some(name) = current {
+            if name == parent_name {
+                return true;
+            }
+            current = self
+                .classes
+                .get(name)
+                .and_then(|class| class.superclass)
+                .and_then(|address| self.class_by_address.get(&address))
+                .map(String::as_str);
+        }
+        false
+    }
+
     /// Name of the class whose `class_t` lives at `address`, if any.
     pub fn class_name_at(&self, address: u64) -> Option<&str> {
         self.class_by_address.get(&address).map(String::as_str)
@@ -6104,23 +7151,13 @@ fn parse_method_list(mem: &Mem64, address: u64) -> Result<Vec<Method64>, String>
 }
 
 pub fn read_u64(mem: &Mem64, address: u64) -> Result<u64, String> {
-    let mut bytes = [0u8; 8];
-    for (i, byte) in bytes.iter_mut().enumerate() {
-        *byte = mem
-            .read_u8(address + i as u64)
-            .ok_or_else(|| format!("ObjC read at {address:#x} is unmapped"))?;
-    }
-    Ok(u64::from_le_bytes(bytes))
+    mem.read_u64(address)
+        .ok_or_else(|| format!("ObjC read at {address:#x} is unmapped"))
 }
 
 pub fn read_u32(mem: &Mem64, address: u64) -> Result<u32, String> {
-    let mut bytes = [0u8; 4];
-    for (i, byte) in bytes.iter_mut().enumerate() {
-        *byte = mem
-            .read_u8(address + i as u64)
-            .ok_or_else(|| format!("ObjC read at {address:#x} is unmapped"))?;
-    }
-    Ok(u32::from_le_bytes(bytes))
+    mem.read_u32(address)
+        .ok_or_else(|| format!("ObjC read at {address:#x} is unmapped"))
 }
 
 pub fn write_u32(mem: &mut Mem64, address: u64, value: u32) -> Result<(), String> {
@@ -6451,7 +7488,10 @@ mod tests {
                 .unwrap(),
             0
         );
-        assert_eq!(runtime.object_class(pool), None);
+        // Non-string objects are intentionally not recycled on `release`
+        // (HLE side tables may still hold them), so the runtime keeps their
+        // class mapping.
+        assert_eq!(runtime.object_class(pool), Some("NSAutoreleasePool"));
 
         // The class symbol resolver returns real class objects, not stubs.
         assert_eq!(

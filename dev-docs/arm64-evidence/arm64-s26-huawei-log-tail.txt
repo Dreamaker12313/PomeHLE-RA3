@@ -1,0 +1,25 @@
+
+PomeHLE::arm64_session: NSLogv: 
+PomeHLE::arm64_session: vfprintf: Forcing refresh!
+
+PomeHLE::arm64_session: NSLogv: 
+PomeHLE::arm64_session: vfprintf: Forcing refresh!
+
+PomeHLE::arm64_session: NSLogv: 
+PomeHLE::arm64_session: vfprintf: Forcing refresh!
+
+PomeHLE::arm64_session: NSLogv: 
+PomeHLE::arm64_session: vfprintf: Forcing refresh!
+
+PomeHLE::arm64_session: NSLogv: 
+PomeHLE::arm64_session: vfprintf: 12/21/2026 3:01:25 PM Saving the map
+
+PomeHLE::arm64_session: NSLogv: 
+PomeHLE::arm64_session: vfprintf: 12/21/2026 3:01:25 PM Map saved!
+
+PomeHLE::arm64_session: NSLogv: 
+PomeHLE::arm64_session: vfprintf: 12/21/2026 3:01:25 PM Saving the player
+
+PomeHLE::arm64_session: NSLogv: 
+PomeHLE::arm64_session: vfprintf: 12/21/2026 3:01:25 PM Saved the player!
+

@@ -157,7 +157,10 @@ fn test_snap_to_screen_edge() {
     assert_eq!(snap_to_screen_edge((-100.0, 600.0), size), (-100.0, 600.0));
 }
 
-fn rotate_fullscreen_size(orientation: DeviceOrientation, screen_size: (u32, u32)) -> (u32, u32) {
+pub(crate) fn rotate_fullscreen_size(
+    orientation: DeviceOrientation,
+    screen_size: (u32, u32),
+) -> (u32, u32) {
     let (short_side, long_side) = if screen_size.0 < screen_size.1 {
         (screen_size.0, screen_size.1)
     } else {
@@ -577,6 +580,15 @@ pub struct Window {
     /// until then the launch image stays on screen and is redrawn on
     /// expose/resize.
     guest_has_presented: bool,
+    /// Cached GL texture + size used by `present_arm64_frame` so the ARM64
+    /// host reuses one texture with glTexSubImage2D instead of creating and
+    /// destroying a full-resolution texture every frame.
+    arm64_present_tex: Option<(u32, usize, usize)>,
+    /// Cached shader/VAO for the Android direct present path (textured quad
+    /// drawn straight from the guest drawable texture in the portable GL
+    /// context, with no CPU readback).
+    #[cfg(target_os = "android")]
+    arm64_direct_present: Option<crate::arm64_metal_gles::DirectPresent>,
     /// When the last blank-frame probe happened while the launch image was
     /// still active, see [Window::swap_window].
     splash_blank_check_time: Option<Instant>,
@@ -999,6 +1011,9 @@ impl Window {
             screenshot_requested: std::cell::Cell::new(false),
             splash_image: launch_image,
             guest_has_presented: false,
+            arm64_present_tex: None,
+            #[cfg(target_os = "android")]
+            arm64_direct_present: None,
             splash_blank_check_time: None,
             device_family,
             portrait_size,
@@ -2360,33 +2375,106 @@ impl Window {
                 &mut |s| cached_gl_proc_address(&self.video_ctx, &self.gl_proc_addresses, s),
             );
             use crate::gles::gles11_raw as gles11;
-            let mut texture = 0;
-            gl_ctx.GenTextures(1, &mut texture);
+            let texture = match self.arm64_present_tex {
+                Some((texture, cached_w, cached_h)) if cached_w == width && cached_h == height => {
+                    texture
+                }
+                previous => {
+                    if let Some((old, _, _)) = previous {
+                        gl_ctx.DeleteTextures(1, &old);
+                    }
+                    let mut texture = 0;
+                    gl_ctx.GenTextures(1, &mut texture);
+                    gl_ctx.BindTexture(gles11::TEXTURE_2D, texture);
+                    gl_ctx.TexImage2D(
+                        gles11::TEXTURE_2D,
+                        0,
+                        gles11::RGBA as _,
+                        width as _,
+                        height as _,
+                        0,
+                        gles11::RGBA,
+                        gles11::UNSIGNED_BYTE,
+                        std::ptr::null(),
+                    );
+                    gl_ctx.TexParameteri(
+                        gles11::TEXTURE_2D,
+                        gles11::TEXTURE_MIN_FILTER,
+                        gles11::LINEAR as _,
+                    );
+                    gl_ctx.TexParameteri(
+                        gles11::TEXTURE_2D,
+                        gles11::TEXTURE_MAG_FILTER,
+                        gles11::LINEAR as _,
+                    );
+                    // Non-power-of-two frames require CLAMP_TO_EDGE wrap modes
+                    // on strict ES 1.1 drivers before uploading.
+                    gl_ctx.TexParameteri(
+                        gles11::TEXTURE_2D,
+                        gles11::TEXTURE_WRAP_S,
+                        gles11::CLAMP_TO_EDGE as _,
+                    );
+                    gl_ctx.TexParameteri(
+                        gles11::TEXTURE_2D,
+                        gles11::TEXTURE_WRAP_T,
+                        gles11::CLAMP_TO_EDGE as _,
+                    );
+                    self.arm64_present_tex = Some((texture, width, height));
+                    texture
+                }
+            };
             gl_ctx.BindTexture(gles11::TEXTURE_2D, texture);
-            gl_ctx.TexImage2D(
+            gl_ctx.TexSubImage2D(
                 gles11::TEXTURE_2D,
                 0,
-                gles11::RGBA as _,
+                0,
+                0,
                 width as _,
                 height as _,
-                0,
                 gles11::RGBA,
                 gles11::UNSIGNED_BYTE,
                 pixels.as_ptr() as *const _,
             );
-            gl_ctx.TexParameteri(
-                gles11::TEXTURE_2D,
-                gles11::TEXTURE_MIN_FILTER,
-                gles11::LINEAR as _,
-            );
-            gl_ctx.TexParameteri(
-                gles11::TEXTURE_2D,
-                gles11::TEXTURE_MAG_FILTER,
-                gles11::LINEAR as _,
-            );
             present_frame(gl_ctx.as_mut(), viewport, matrix, None, true);
-            gl_ctx.DeleteTextures(1, &texture);
         }
+        self.window.gl_swap_window();
+    }
+
+    /// Present an ARM64 guest frame directly from its GL texture. The
+    /// texture belongs to the portable GL context, which must be current.
+    /// Unlike [Self::present_arm64_frame] this avoids the full-frame
+    /// readback and re-upload.
+    #[cfg(target_os = "android")]
+    pub unsafe fn present_arm64_gl_texture(&mut self, width: usize, height: usize, texture: u32) {
+        if width == 0 || height == 0 || texture == 0 {
+            return;
+        }
+        if self.arm64_direct_present.is_none() {
+            match crate::arm64_metal_gles::init_direct_present() {
+                Ok(state) => self.arm64_direct_present = Some(state),
+                Err(e) => {
+                    log!("[arm64-window] direct present init failed: {e}");
+                    return;
+                }
+            }
+        }
+        let Some(state) = self.arm64_direct_present.as_ref() else {
+            return;
+        };
+        let (draw_w, draw_h) = self.window.drawable_size();
+        let (vx, vy, vw, vh) = self.viewport();
+        let viewport = (
+            vx,
+            vy + self.viewport_y_offset() as i32,
+            vw as i32,
+            vh as i32,
+        );
+        crate::arm64_metal_gles::draw_direct_present(
+            state,
+            texture,
+            (draw_w.max(1) as i32, draw_h.max(1) as i32),
+            viewport,
+        );
         self.window.gl_swap_window();
     }
 

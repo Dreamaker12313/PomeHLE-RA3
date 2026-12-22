@@ -2488,3 +2488,675 @@ POMEHLE_ARM64_APP_BUNDLE=/tmp/terraria_arm64_app/Payload/Terraria.app \
   语义，本轮只记录证据未实现；不顺手补完整 libc++、Swift 或 Metal。
 - 未在 deep-on 下重跑 Terraria；未重跑 ARM64 Fieldrunners 的真实 macOS 窗口（本轮以
   既有 §17 基线和四个严格回归测试为准）；未提交、未推送。
+
+## 22. 2026-12-19 Terraria #538：posix_memalign / pthread mutex / mach time HLE，UnityFramework 初始化完成并进入 runUIApplicationMain
+
+### 22.1 根因证据：#538 的 write64 at 0x78
+
+承接 §21 的未提交工作树，Terraria 固定包
+`PomeHLE_apps/Terraria_v4.4.14_arm64.ipa`（4.4.14 / build 101081，纯 ARM64），
+解压到 `/tmp/terraria_arm64_app/Payload/Terraria.app`，隔离存档
+`/tmp/terraria_arm64_docs`，deep-off。§21 中 UnityFramework 在 module initializer
+#538（RVA `0x83126c`）失败，报 `write64 at 0x78`。
+
+unknown trace 与反汇编证据：
+
+- `_posix_memalign` 走 unknown fallback，调用后返回 0，但没有写回
+  `*memptr`（`x0` 为 `memptr` 时仍为调用前的 0 或未初始化值）；随后 #538 把
+  `memptr` 中的对象指针当作有效对象并写字段，触发 `write64 at 0x78`。
+- `_pthread_mutex_init` / `_pthread_mutex_lock` / `_pthread_mutex_unlock` /
+  `_pthread_mutex_destroy` / `_pthread_mutexattr_*`、`_getpagesize`、
+  `_mach_timebase_info`、`_mach_absolute_time`、`___cxa_atexit` 等同时走未知符号
+  分支。仅把符号绑定到 stub 或返回 0 不能修复；`_posix_memalign` 必须分配 guest
+  内存并把真实 guest 地址写回 `*memptr`，mutex 必须有真实状态语义。
+
+### 22.2 最小通用修复
+
+在 `src/arm64_session.rs` 的 `Arm64Session` 增加通用 HLE（不按包名或游戏特判）：
+
+- **`_getpagesize`**：返回 4096，与 guest 可见页大小一致。
+- **`_posix_memalign(memptr, alignment, size)`**：校验 `memptr != 0`、alignment
+  为 2 的幂且 `>= 8`，非法时返回 `EINVAL(22)` 且不写 `*memptr`；合法时用
+  `alloc_heap(size, alignment)` 分配 guest 内存，成功把 64 位 guest 地址写回
+  `*memptr` 返回 0，失败返回 `ENOMEM(12)` 且不写 `*memptr`。
+- **`_mach_timebase_info(info*)`**：写入 `{numer: 1, denom: 1}` 返回
+  `KERN_SUCCESS(0)`，空指针返回 1；**`_mach_absolute_time()`** 返回
+  session `timer_epoch` 已过纳秒数。
+- **pthread mutex**：新增 `GuestMutexState { kind, locked, depth }`、
+  `pthread_mutexes` 与 `pthread_mutex_attrs` 映射；guest 头写
+  `PTHREAD_MUTEX_SIGNATURE = 0x32aaaba7`。`attr_init/settype/destroy` 维护 attr
+  kind（默认 normal，recursive=2）；`mutex_init` 写 signature 并登记状态；
+  `lock/trylock` 对内存中已是 static signature 的 mutex 懒登记，未初始化零内存
+  返回 `EINVAL(22)`；normal 重复 lock 返回 `EDEADLK(11)`，trylock 冲突返回
+  `EBUSY(16)`，recursive 支持 depth 重入；`unlock` 未持有/未锁返回
+  `EPERM(1)`/`EINVAL`；`destroy` 锁定中返回 `EBUSY`，成功则移除登记并把 guest
+  signature 清零。
+- 将这些符号加入 `is_known_arm64_hle_symbol()`。`___cxa_atexit` 等仍走既有
+  unknown 分支，不顺手扩展完整 libc++/pthread。
+
+### 22.3 自制同 ABI C++/POSIX 测试
+
+新增 `tests/arm64_posix_app/`：`main.c` 用真实 iOS ARM64 SDK clang 编译
+（`-arch arm64 -miphoneos-version-min=11.0 -isysroot ... -O0
+-Wl,-undefined,dynamic_lookup -Wl,-no_fixup_chains`），`build.sh` 生成
+`tests/arm64_posix_app/build/PosixTestApp.app`。`llvm-nm -u` 确认导入
+`_getpagesize`、`_mach_absolute_time`、`_mach_timebase_info`、`_posix_memalign`、
+`_pthread_mutex_*`、`_pthread_mutexattr_*` 等。
+
+测试覆盖：`getpagesize()`；`mach_timebase_info` 与 `mach_absolute_time`；
+`posix_memalign` 非法 alignment 不覆盖 sentinel；64 字节对齐写入/读回/free；
+`PTHREAD_MUTEX_INITIALIZER` 静态 mutex；零内存未初始化 mutex 返回 EINVAL；
+normal mutex trylock 返回 EBUSY、unlock 返回 EPERM、destroy 返回 EBUSY；
+recursive attr depth。Rust 测试
+`arm64_posix_memalign_pthread_and_mach_time_abi` 启动该 App，断言 `main=0`
+且 trace 经过各 HLE 符号。
+
+```sh
+cd /Users/wesley/Documents/PomeHLE
+./tests/arm64_posix_app/build.sh
+POMEHLE_ARM64_EXPERIMENTAL=1 cargo test --lib \
+  arm64_posix_memalign_pthread_and_mach_time_abi -- --nocapture
+```
+
+结果：**1 passed**（`arm64-s22-posix-abi.log`，构建日志
+`arm64-s22-posix-app-build.log`）。
+
+### 22.4 构建与 Terraria 复测
+
+```sh
+cd /Users/wesley/Documents/PomeHLE
+rustfmt --edition 2021 src/arm64_session.rs
+CMAKE_POLICY_VERSION_MINIMUM=3.5 cargo build
+# 最终 target/debug/PomeHLE SHA-256:
+# 5472397c6dbea65b3087411565bb3f775b375b927eaa9018ddbf04732bda0628
+rm -rf /tmp/terraria_arm64_docs && mkdir -p /tmp/terraria_arm64_docs
+POMEHLE_ARM64_DEEP_FOUNDATION=0 POMEHLE_ARM64_EXPERIMENTAL=1 POMEHLE_ARM64_WINDOW=1 \
+POMEHLE_ARM64_DOCUMENTS=/tmp/terraria_arm64_docs \
+POMEHLE_ARM64_APP_BUNDLE=/tmp/terraria_arm64_app/Payload/Terraria.app \
+  target/debug/PomeHLE /tmp/terraria_arm64_app/Payload/Terraria.app
+```
+
+实际到达阶段（只声明日志证明的阶段）：
+
+- **PlayFabParty：完整加载。** `load_address=0x203000000`、
+  `rebased=20290 objc_classes=1 bound=2779 direct=43
+  first_missing=Some("__ZNKSt11logic_error4whatEv") module_initializers=321
+  principal="AudioFocusHandleObjC"`；321 个初始化器全部通过。
+- **UnityFramework：完整加载、566 个 module initializers 全部返回。**
+  `load_address=0x200000000 slide=0x200000000 rebased=189997 objc_classes=61
+  bound=2235 direct=734 first_missing=Some("_NDR_record")
+  module_initializers=566 principal="UnityFramework"@0x20269c2e0`。
+  `#538` 进入并正常返回，旧 `write64 at 0x78` 故障消失；`#539`–`#566`
+  全部进入并正常返回；记录到 `loaded framework`。
+- **已进入 `runUIApplicationMainWithArgc:argv:`。** `NSBundle -principalClass`
+  返回 `UnityFramework@0x20269c2e0`；主程序 Terraria RVA `0x7c90` 反汇编确认
+  `__objc_stubs` `0x7e80`（selref `0x7f54` 指向字符串
+  `runUIApplicationMainWithArgc:argv:`）被调用且无 unrecognized selector。
+- **尚未进入 Unity 游戏主循环/首屏。** 之后 post-load 路径失败，进程 rc -6，未
+  截取游戏窗口，不能宣称 Unity 已启动或进入首屏。
+
+**下一独立阻塞（本轮只记录，未修）：**
+
+- post-load 在 `runUIApplicationMainWithArgc:argv:` 内部继续执行后，unknown
+  trace 依次出现 `_NSGetUncaughtExceptionHandler`、`_NSSetUncaughtExceptionHandler`；
+  `+instancesRespondToSelector:` 在 `UIScreen`/`UIView` 上 unrecognized；
+  `_imp_implementationWithBlock`、`_class_replaceMethod` 未知（返回 0）；`_getpid`
+  未知；`-URLForResource:withExtension:` 在 `NSBundle`（receiver
+  `0x600000fa0`）上 unrecognized；随后 `_strdup`、`_vsnprintf`（2 次）未知。
+- 之后出现 `fopen:  mode=rb -> not found`、guest 输出
+  `assertion failed: false` / `Message:segfaultlibc++abi: terminating`，dynarmic
+  `Segfault happened within JITted code` / `Segfault wasn't at a fastmem patch
+  location!`，rc -6。
+- 初始化器期间另有非阻塞未知调用（未修）：`___cxa_atexit` 1466、
+  `_pthread_self` 70、`_pthread_key_create` 29、`_pthread_cond_init` 5、
+  `_clock_getres` 2、`_clock_gettime_nsec_np` 2、`_time` 1。
+- 证据：`dev-docs/arm64-evidence/arm64-s22-terraria-framework.log`、
+  `arm64-s22-terraria-unknown.log.gz`、`arm64-s22-terraria-excerpt.log`。
+
+### 22.5 回归结果
+
+| 项目 | 实际命令/开关 | 结果 |
+| --- | --- | --- |
+| `cargo test --lib` | `POMEHLE_ARM64_EXPERIMENTAL=0 cargo test --lib` | **455 passed / 0 failed / 20 ignored**（0.55s，`arm64-s22-cargo-test-lib.log`） |
+| 自制 POSIX/mach ABI | 见 §22.3 | **1 passed**（0.19s，`arm64-s22-posix-abi.log`） |
+| 自制 dispatch semaphore ABI | `POMEHLE_ARM64_EXPERIMENTAL=1 cargo test --lib arm64_dispatch_semaphores_match_libdispatch_abi -- --nocapture` | **1 passed**（0.18s，`arm64-s22-dispatch-abi.log`） |
+| 自制 abort ABI | `POMEHLE_ARM64_EXPERIMENTAL=1 cargo test --lib arm64_abort_stops_execution_with_call_site -- --nocapture` | **1 passed**（0.17s，`arm64-s22-abort-abi.log`） |
+| Tiny.framework（含重复加载/坏包） | `POMEHLE_ARM64_EXPERIMENTAL=1 cargo test --lib arm64_embedded_framework_loads_tiny_framework -- --nocapture` | **1 passed**（0.19s，`arm64-s22-tiny-framework.log`） |
+| 最小 ARM64 App 一次触摸 | `POMEHLE_ARM64_EXPERIMENTAL=1 cargo test --lib minimal_arm64_ios11_app_launches_and_handles_touch -- --ignored --nocapture` | **1 passed**（0.17s，`arm64-s22-minimal-app.log`）；`main returned 0`，`touchCount after one touch: 1` |
+| Fieldrunners ARM64 严格冷启动→选图 | `POMEHLE_ARM64_EXPERIMENTAL=1 POMEHLE_ARM64_DEEP_FOUNDATION=0 POMEHLE_ARM64_APP_BUNDLE=/tmp/fr_inspect/Payload/Fieldrunners.app POMEHLE_ARM64_TEST_DOCUMENTS=/tmp/fr-arm64-s22-deep-off-docs-0 cargo test --lib arm64_session::game_tests::arm64_fieldrunners_strict_cold_start_reaches_map_selection -- --ignored --exact --nocapture --test-threads=1` | **PASS**，84s（`arm64-s22-fieldrunners-strict-cold-start.log`） |
+| Fieldrunners ARM64 严格进图可见 | 同上，测试名 `arm64_fieldrunners_strict_start_draws_visible_map`，docs 目录 `...-docs-1` | **PASS**，172s（`arm64-s22-fieldrunners-strict-visible-map.log`） |
+| Fieldrunners ARM64 严格落塔 | 同上，测试名 `arm64_fieldrunners_strict_tower_placement`，docs 目录 `...-docs-2` | **PASS**，323s（`arm64-s22-fieldrunners-strict-tower-placement.log`） |
+| Fieldrunners ARM64 严格拒绝同格 | 同上，测试名 `arm64_fieldrunners_strict_tower_rejection`，docs 目录 `...-docs-3` | **PASS**，294s（`arm64-s22-fieldrunners-strict-tower-rejection.log`） |
+| 同包默认 ARMv7 Fieldrunners 真实窗口 | 不设任何 `POMEHLE_ARM64_*`；临时 cwd `/tmp/pomehle-s22-fr32`（仅软链 `PomeHLE_dylibs`，隔离 sandbox）运行最终二进制；点击 CANCEL 后重截 | **PASS**；`Loading armv7 slice for "Fieldrunners"`、Version 1.8.180368、有效 iOS 11.2；窗口 `495,286 480x352`，标题页正常（`arm64-s22-fieldrunners-armv7-window.log/.png`） |
+| ARMv6 HoldEm 真实窗口 | 不设 `POMEHLE_ARM64_*`；临时 cwd `/tmp/pomehle-s22-th32` 运行 | **未通过环境前置校验**：运行中 panic `Attempted null-page access at 0x0 (0x1 bytes)`，栈为 `ns_timer::handle_timer → objc_msgSend → guest _strlen`；检查发现 `/tmp/th_inspect/Payload/HoldEm.app` 仅剩二进制与 `Info.plist`（`find -type f` 仅 2 个文件，`Characters/*` 等资源目录为空），历史通过日志曾成功 `fopen` 读取资源（stale-address 警告说明资源存在），因此本次 HoldEm 失败是临时解压包缺资源，未定位为代码回归；未拿到完整 IPA 无法公平复测（`arm64-s22-holdem-armv6-window.log/.png`、`arm64-s22-holdem-debug.log`） |
+| 格式检查 | `rustfmt --edition 2021 --check src/arm64_session.rs` | 通过 |
+
+说明：Fieldrunners 四个测试按完整测试名逐个显式运行，未使用宽泛 `strict` 过滤，
+没有混入已知过时诊断。实验开关默认关闭、双架构包默认 ARMv7 未改；未改真实存档、
+未改原 IPA、未提交、未推送。
+
+### 22.6 证据归档
+
+`dev-docs/arm64-evidence/` 下：
+
+- `arm64-s22-build.log`（最终构建）
+- `arm64-s22-cargo-test-lib.log`
+- `arm64-s22-posix-app-build.log`、`arm64-s22-posix-abi.log`
+- `arm64-s22-dispatch-abi.log`、`arm64-s22-abort-abi.log`
+- `arm64-s22-tiny-framework.log`、`arm64-s22-minimal-app.log`
+- `arm64-s22-terraria-framework.log`、`arm64-s22-terraria-unknown.log.gz`、
+  `arm64-s22-terraria-excerpt.log`
+- `arm64-s22-fieldrunners-summary.txt`
+- `arm64-s22-fieldrunners-strict-cold-start.log`、
+  `arm64-s22-fieldrunners-strict-visible-map.log`、
+  `arm64-s22-fieldrunners-strict-tower-placement.log`、
+  `arm64-s22-fieldrunners-strict-tower-rejection.log`
+- `arm64-s22-fieldrunners-armv7-window.log` / `.png`
+- `arm64-s22-holdem-armv6-window.log` / `.png`、`arm64-s22-holdem-debug.log`
+- 测试源码：`tests/arm64_posix_app/`；`tests/arm64_dispatch_app/`（沿用 §21）。
+
+### 22.7 本轮未测/未修
+
+- **未进入 Unity 游戏主循环/首屏**：Terraria 仅到 UnityFramework 完整加载与
+  `runUIApplicationMainWithArgc:argv:` 入口，随后在 post-load 的
+  `-[NSBundle URLForResource:withExtension:]`、`+instancesRespondToSelector:`、
+  `_imp_implementationWithBlock` 等缺失/未知符号导致 guest assertion + JIT
+  segfault（rc -6）；未顺手补完整 Foundation/UIKit/libc++/Swift/Metal。
+- **ARMv6 HoldEm 未有效复测**：当前 `/tmp/th_inspect` 为缺资源的临时解压包；
+  需重新提供完整 HoldEm IPA 后才能重做该项回归。
+- 未在 deep-on 下重跑 Terraria；未重跑 ARM64 Fieldrunners 的真实 macOS 窗口
+  （以四个严格测试为准）；未提交、未推送。
+
+## 23. 2026-12-19 继续推进 Terraria ARM64：pthread_key_t 8 字节/TSD 槽语义与 realloc/malloc_size，越过 #313 到 Enlighten 线程创建
+
+### 23.1 根因证据：UnityFramework RVA `0x158df8` 的 `write64 at 0x1800000000`
+
+承接 §22 的未提交工作树，继续使用固定包
+`PomeHLE_apps/Terraria_v4.4.14_arm64.ipa`（4.4.14 / build 101081，纯 ARM64），
+解压到 `/tmp/terraria_arm64_app/Payload/Terraria.app`，隔离存档
+`/tmp/terraria_arm64_docs`（运行前清空重建），`POMEHLE_ARM64_DEEP_FOUNDATION=0`
+（deep-off），打开 `POMEHLE_ARM64_UNKNOWN_TRACE=1`。此前的 §20 已修复 PlayFabParty
+#313 的 libc++ `std::string` 路径；本轮首先遇到的是独立故障：
+
+- 崩溃在 `UnityFramework` module initializer #21 `0x200159e68`（RVA
+  `0x159e68`）内部的 RVA `0x158df8`：
+  `str x20, [x9, x8, lsl #3]`，`last fault: write64 at 0x1800000000`；
+  `x20=0x800c63010`、`x8=0x200000000`、`TPIDRRO_EL0=0x800000000`。
+- 在 `Mem64::write_u8` / `bus_write64` 临时埋点（已还原）后，`run17` 日志给出
+  对象指针来源：PC `0x200159d38` 先向 `[0x2027ef4b8]` 写 `0xffffffffffffffff`，
+  PC `0x200159d54` 再向同一地址写 `0x200000000`。
+- 反汇编 `/tmp/unity_arm64`（`image_base=0x200000000`）确认：
+  - `0x159d38` 是该局部静态对象（`0x2027ef4b8`）的构造函数：
+    `str -1, [x0]`（字段 0），随后 `bl 0x6f1530`，再 `str x0, [x8], #8`
+    把包装器返回值写入字段 8。该字段是 `pthread_key_t`。
+  - `0x6f1530` 包装器把栈上 8 字节 out 参数 `sp+8` 传给
+    `_pthread_key_create`（GOT stub `0x21ca770`），成功后用
+    `ldr x0, [sp, #8]` 一次性读回 8 字节 key（实现是 64 位 `pthread_key_t`）。
+  - 旧的 ARM64 HLE `_pthread_key_create` 只把 32 位 key 写 4 字节，栈上高 4
+    字节残留 `0x00000002`，于是构造器写入 `0x0000000200000000`（即
+    `0x200000000`）。
+  - `0x158de8` 从 `[0x2027ef4b8]` 读出该 key，`0x158df0` 取
+    `TPIDRRO_EL0`，`0x158df4` 清低 3 位，`0x158df8` 按
+    `pthread_self + key*8` 写 TSD 槽；代入 `0x800000000 + 0x200000000*8`
+    得到 `0x1800000000`，正好是 fault 地址。
+- 宿主校验与此一致：宿主 macOS `sizeof(pthread_key_t)=8`；宿主
+  `pthread_key_create` 实测返回 `0x102/0x103/0x104`；`libsystem_pthread.dylib`
+  的 `_pthread_getspecific` 直接 `mrs TPIDRRO_EL0; ldr [x8, key, lsl #3]`，
+  动态 key 从 `0x100` 起、有效到 `0x2ff`。
+- 因此本轮首个 ABI 缺口不是 `std::string` 或 `logic_error::what`，也不是
+  “没有绑定符号”；绑定到 trampoline 但 HLE 只实现了 4 字节 key，后续 guest
+  按 Darwin 真实布局解释返回值即崩溃。
+
+### 23.2 最小通用修复
+
+在 `src/arm64_session.rs`（不按包名/游戏特判，不改 IPA）：
+
+- **pthread key ABI**：
+  - `next_pthread_key` 改为 `u64`，从 `0x100` 起；`GUEST_PTHREAD_SIZE = 0x2000`
+    覆盖 `0x300` 个 8 字节 TSD 槽（原 `0x200` 不够），`Arm64Session::new` 与
+    `_pthread_self` 懒创建都分配 `0x2000` 字节。
+  - `_pthread_key_create` 写满 8 字节小端 key；`key >= 0x300` 返回 `EAGAIN(35)`；
+    空 out 指针不再写内存，返回 0；destructor 参数暂不调用（原型无线程退出）。
+  - `_pthread_key_delete` 清 `[pthread_self + key*8]` 8 字节；越界 key 返回
+    `EINVAL(22)`。
+  - `_pthread_getspecific` / `_pthread_setspecific` 改为直接读写
+    `pthread_self + key*8` 的 guest 内存（不再用旧的独立 `HashMap`），无效 key
+    返回 0 / `EINVAL`；移除旧 `pthread_key_values` 映射。`_pthread_self` 返回的
+    guest pthread 结构首位与 `TPIDRRO_EL0` 一致。
+- **`_realloc` / `_malloc_size`**：修复 key 后 `run18` 立即遇到新的独立缺口：
+  UnityFramework RVA `0x15eca4` 调 `_realloc(0x800ca1020, 0x37)`、
+  `0x160c44` 调 `_malloc_size(0x800ca1030)` 均走 unknown 返回 0，随后
+  RVA `0x15f32c` 的 `ldr x8,[x26]` 在 `x26=0` 处 `read64 at 0x0`。
+  - 新增 `heap_allocations: BTreeMap<u64, u64>`，在 `alloc_heap` 返回前登记
+    `start -> size`。
+  - `_realloc(ptr, size)`：`ptr == 0` 等价 `malloc`；`size == 0` 返回 0；已知
+    guest 指针则在 bump 堆分配新块并复制 `min(old_size, size)`（bump 堆不回收
+    旧块，语义对 guest 等价）；未知指针在 trace 开启时记录并返回 0。支持
+    alignment 16。
+  - `_malloc_size(ptr)` 返回登记请求大小（未登记返回 0）。
+- 新符号加入 `is_known_arm64_hle_symbol()` 及 trace 断言；其他 libc++/pthread/
+  Swift/Metal 符号仍保持未知，不顺手扩展。
+- 上述修复后 `run22` 不再在 `0x158df8` 或 `0x15f32c` 崩溃。
+
+### 23.3 同 iOS ARM64 ABI 的自制测试
+
+`tests/arm64_posix_app/main.c` 用真实 iOS ARM64 SDK clang 编译（见
+`build.sh`），本轮扩展并重跑：
+
+- **pthread key 布局**：预填两个 8 字节栈槽为 `0x1122334455667788` /
+  `0xaaaaaaaaaaaaaaaa`，调用 `pthread_key_create` 后断言高 4 字节被清零、key
+  落在 `0x100..=0x2ff` 且单调递增；用内联 `mrs TPIDRRO_EL0` 得到
+  `slots = (tp & ~7)`，直接检查 `slots[key]` 与
+  `pthread_getspecific/setspecific` 交叉一致；`pthread_key_delete` 后断言
+  `slots[key] == 0`。
+- **realloc / malloc_size**：`realloc(NULL, 32)`、扩容与缩容内容保留、
+  `malloc_size` 返回 `>=` 请求大小、释放后不崩溃。
+- Rust 测试 `arm64_posix_memalign_pthread_and_mach_time_abi` 的 trace 断言新增
+  `_pthread_key_create`、`_pthread_key_delete`、`_pthread_getspecific`、
+  `_pthread_setspecific`、`_realloc`、`_malloc_size`。
+
+```sh
+cd /Users/wesley/Documents/PomeHLE
+./tests/arm64_posix_app/build.sh
+POMEHLE_ARM64_EXPERIMENTAL=1 CMAKE_POLICY_VERSION_MINIMUM=3.5 cargo test --lib \
+  arm64_posix_memalign_pthread_and_mach_time_abi -- --nocapture
+```
+
+结果：**1 passed**（`arm64-s23-posix-abi.log`，构建日志
+`arm64-s23-posix-app-build.log`）。
+
+### 23.4 构建与 Terraria 同包复测
+
+```sh
+cd /Users/wesley/Documents/PomeHLE
+export PATH="/opt/homebrew/opt/rustup/bin:/opt/homebrew/opt/llvm@22/bin:/opt/homebrew/bin:/Users/wesley/.cargo/bin:/usr/bin:/bin:/usr/sbin:/sbin:$PATH"
+rustfmt --edition 2021 --check src/arm64_session.rs
+CMAKE_POLICY_VERSION_MINIMUM=3.5 cargo build
+# 最终 target/debug/PomeHLE SHA-256:
+# 583e4a2b2ed7e3ba2621daf99ba84ee552b8d28ad06f9b18cc99a9e711e89ecc
+rm -rf /tmp/terraria_arm64_docs && mkdir -p /tmp/terraria_arm64_docs
+POMEHLE_ARM64_UNKNOWN_TRACE=1 POMEHLE_ARM64_DEEP_FOUNDATION=0 \
+POMEHLE_ARM64_EXPERIMENTAL=1 POMEHLE_ARM64_WINDOW=1 \
+POMEHLE_ARM64_DOCUMENTS=/tmp/terraria_arm64_docs \
+POMEHLE_ARM64_APP_BUNDLE=/tmp/terraria_arm64_app/Payload/Terraria.app \
+  target/debug/PomeHLE /tmp/terraria_arm64_app/Payload/Terraria.app \
+  > /tmp/s23-terraria-run22.log 2>&1
+```
+
+实际到达阶段（只声明日志证明的阶段，rc=1）：
+
+- **PlayFabParty：完整加载、321 个 module initializer 全部返回。**
+  `#313`（`0x203298184`）进入并正常推进到 `#314`，`#321`（`0x2033ab050`）
+  进入并返回；`loaded framework ... PlayFabParty ... load_address=0x203000000
+  rebased=20290 objc_classes=1 bound=2779 direct=43
+  first_missing=Some("__ZNKSt11logic_error4whatEv") module_initializers=321
+  principal="AudioFocusHandleObjC"`。§20 的 `#313` 路径保持正常，旧
+  `write64 at 0x1800000000` 已消失。
+- **UnityFramework：完整加载、566 个 module initializer 全部返回。**
+  `#313`（`0x200439930`）进入并推进到 `#314`，`#566`（`0x2008b79a8`）进入并
+  返回；`loaded framework ... UnityFramework ... load_address=0x200000000
+  slide=0x200000000 rebased=189997 objc_classes=61 bound=2235 direct=734
+  first_missing=Some("_NDR_record") module_initializers=566
+  principal="UnityFramework"@0x20269c2e0`。
+- **已进入 `runUIApplicationMainWithArgc:argv:` 与 `frameworkWarmup:argv:`。**
+  `NSBundle -principalClass` 返回 `UnityFramework@0x20269c2e0`；最终错误栈
+  明确为 `Guest -[runUIApplicationMainWithArgc:argv:] at 0x2000159ac failed:
+  Guest -[frameworkWarmup:argv:] at 0x200015968 failed: ...`，说明两层方法都已
+  调用；随后读到 `Data/boot.config`（49 字节）、输出 UnityMemory 配置并尝试创建
+  `EnlightenRuntime.m_TCSHandle` 线程。
+- **尚未进入 Unity 游戏主循环/首屏，未验证窗口或可玩性。** 进程随后在
+  `_dispatch_semaphore_wait` 报错退出（rc=1），没有首帧/黑窗可验收，不宣称
+  Unity 已启动。
+
+**下一独立阻塞（本轮只记录，未修）：**
+
+- `frameworkWarmup` 在创建 Enlighten 线程时调用未知 `_pthread_create`：
+  `lr=UnityFramework+0x29f2a4`，参数 `out=0x800e65a58`、`attr=0x7000ffd10`、
+  `start=0x20029d580`、`arg=0x800e65a50`；相邻的 `_pthread_attr_init` /
+  `_pthread_attr_setschedpolicy` / `_pthread_attr_setschedparam` /
+  `_pthread_attr_destroy` / `_pthread_getschedparam` 也未实现。
+- `start=0x20029d580` 的 trampoline 会从 `arg+0x18` 取参数、`arg+0x20` 取
+  callback（`0x200216c9c`）并调用到 `0x200210c28` 的 Enlighten worker loop；
+  该循环不是一次性函数，依赖线程并发/调度，不能用伪造返回值或返回 `EAGAIN`
+  绕过（临时试过返回 `EAGAIN(35)`，guest 忽略返回值后仍死等同一 semaphore，
+  已还原）。
+- 主线程最终阻塞在
+  `_dispatch_semaphore_wait: semaphore 0x800e65bb0 wait at pc 0x500001b58
+  (lr UnityFramework+0x6f13f0) would block forever with no queued guest work`。
+  因此下一项需要实现真正的 guest pthread 创建与协作式线程调度（或等价线程
+  执行模型），不是继续补零散 libc++/Swift/Metal 符号。
+- 证据：`dev-docs/arm64-evidence/arm64-s23-terraria-framework.log`（完整）、
+  `arm64-s23-terraria-unknown.log.gz`（同次 unknown trace）、
+  `arm64-s23-terraria-rootcause.log`（写点与指针来源摘录）。
+
+### 23.5 回归结果
+
+| 项目 | 实际命令/开关 | 结果 |
+| --- | --- | --- |
+| `cargo test --lib` | `POMEHLE_ARM64_EXPERIMENTAL=0 CMAKE_POLICY_VERSION_MINIMUM=3.5 cargo test --lib` | **457 passed / 0 failed / 20 ignored**（0.64s，`arm64-s23-cargo-test-lib.log`） |
+| 自制 POSIX/pthread key/mach/realloc ABI | 见 §23.3；`POMEHLE_ARM64_EXPERIMENTAL=1 cargo test --lib arm64_posix_memalign_pthread_and_mach_time_abi -- --nocapture` | **1 passed**（`arm64-s23-posix-abi.log`） |
+| 自制 dispatch semaphore ABI | `POMEHLE_ARM64_EXPERIMENTAL=1 cargo test --lib arm64_dispatch_semaphores_match_libdispatch_abi -- --nocapture` | **1 passed**（`arm64-s23-dispatch-abi.log`） |
+| 自制 abort ABI | `POMEHLE_ARM64_EXPERIMENTAL=1 cargo test --lib arm64_abort_stops_execution_with_call_site -- --nocapture` | **1 passed**（`arm64-s23-abort-abi.log`） |
+| Tiny.framework（含重复加载/坏包） | `POMEHLE_ARM64_EXPERIMENTAL=1 cargo test --lib arm64_embedded_framework_loads_tiny_framework -- --nocapture` | **1 passed**（`arm64-s23-tiny-framework.log`） |
+| 最小 ARM64 App 一次触摸 | `POMEHLE_ARM64_EXPERIMENTAL=1 cargo test --lib minimal_arm64_ios11_app_launches_and_handles_touch -- --ignored --nocapture` | **1 passed**；`main returned 0`，`touchCount after one touch: 1`（`arm64-s23-minimal-app.log`） |
+| Fieldrunners ARM64 严格冷启动→选图 | `POMEHLE_ARM64_EXPERIMENTAL=1 POMEHLE_ARM64_DEEP_FOUNDATION=0 POMEHLE_ARM64_APP_BUNDLE=/tmp/fr_inspect/Payload/Fieldrunners.app POMEHLE_ARM64_TEST_DOCUMENTS=/tmp/fr-arm64-s23-deep-off-docs-0 cargo test --lib arm64_session::game_tests::arm64_fieldrunners_strict_cold_start_reaches_map_selection -- --ignored --exact --nocapture --test-threads=1` | **PASS**，83s（`arm64-s23-fieldrunners-strict-cold_start_reaches_map_selection.log`；测试自身清空并重建 `/tmp/pomehle-arm64-map-selection-docs`） |
+| Fieldrunners ARM64 严格进图可见 | 同上，测试名 `arm64_fieldrunners_strict_start_draws_visible_map`，docs 目录 `...-docs-1` | **PASS**，172s（`arm64-s23-fieldrunners-strict-start_draws_visible_map.log`；测试自身清空并重建 `/tmp/pomehle-arm64-visible-map-docs`） |
+| Fieldrunners ARM64 严格落塔 | 同上，测试名 `arm64_fieldrunners_strict_tower_placement`，docs 目录 `...-docs-2` | **PASS**，324s（`arm64-s23-fieldrunners-strict-tower_placement.log`；使用隔离 `/tmp/fr-arm64-s23-deep-off-docs-2`） |
+| Fieldrunners ARM64 严格拒绝同格 | 同上，测试名 `arm64_fieldrunners_strict_tower_rejection`，docs 目录 `...-docs-3` | **PASS**，295s（`arm64-s23-fieldrunners-strict-tower_rejection.log`；使用隔离 `/tmp/fr-arm64-s23-deep-off-docs-3`） |
+| 同包默认 ARMv7 Fieldrunners 真实窗口 | 不设任何 `POMEHLE_ARM64_*`（`env -u ...`）；临时 cwd `/tmp/pomehle-s23-fr32`（仅软链 `PomeHLE_dylibs`/`PomeHLE_fonts`，隔离 sandbox）运行最终二进制；对 `495,286 480x352` 窗口截屏，点击 upsell 的 CANCEL 后重截 | **PASS**；日志 `Loading armv7 slice for "Fieldrunners"`、Version 1.8.180368、有效 iOS 11.2（profile 11.2, Darwin 17.3.0）；窗口标题 `Fieldrunners (PomeHLE v1.6.0)`，标题页正常（`arm64-s23-fieldrunners-armv7-window.log/.png`） |
+| ARMv6 HoldEm 真实窗口 | 不设任何 `POMEHLE_ARM64_*`；临时 cwd `/tmp/pomehle-s23-th32` 运行最终二进制 | **未通过环境前置校验**：二进制为 `Mach-O executable arm_v6` 且日志确认 `Loading armv6 slice for "HoldEm"`，但 `/tmp/th_inspect` 仅含 `HoldEm` 与 `Info.plist` 两个文件，复跑仍 panic `Attempted null-page access at 0x0 (0x1 bytes)`（PC `0x4481c`，LR `0xbe37`），与 §22 相同；缺完整 HoldEm IPA/资源，未定位为代码回归（`arm64-s23-holdem-armv6-window.log`、`arm64-s23-holdem-files.txt`） |
+| 格式检查 | `rustfmt --edition 2021 --check src/arm64_session.rs`、`src/cpu/arm64.rs` | **通过**（`arm64-s23-rustfmt-check.log`） |
+
+说明：Fieldrunners 四个测试按完整测试名逐个显式运行，未使用宽泛 `strict` 过滤，
+未混入已知过时诊断；cold/visible 测试按原有实现自行清空固定 docs 目录，tower
+两项使用本轮新建的隔离 docs 目录。实验开关默认关闭、双架构默认 ARMv7 未改；
+未改动真实存档、未改动原 IPA、未提交、未推送。
+
+### 23.6 证据归档
+
+`dev-docs/arm64-evidence/` 下本轮新增：
+
+- `arm64-s23-build.log`（最终构建）
+- `arm64-s23-binary-sha256.txt`（最终 `target/debug/PomeHLE` 校验和）
+- `arm64-s23-cargo-test-lib.log`
+- `arm64-s23-rustfmt-check.log`
+- `arm64-s23-posix-app-build.log`、`arm64-s23-posix-abi.log`
+- `arm64-s23-dispatch-abi.log`、`arm64-s23-abort-abi.log`
+- `arm64-s23-tiny-framework.log`、`arm64-s23-minimal-app.log`
+- `arm64-s23-terraria-framework.log`、`arm64-s23-terraria-unknown.log.gz`、
+  `arm64-s23-terraria-rootcause.log`
+- `arm64-s23-fieldrunners-summary.txt`
+- `arm64-s23-fieldrunners-strict-cold_start_reaches_map_selection.log`、
+  `arm64-s23-fieldrunners-strict-start_draws_visible_map.log`、
+  `arm64-s23-fieldrunners-strict-tower_placement.log`、
+  `arm64-s23-fieldrunners-strict-tower_rejection.log`
+- `arm64-s23-fieldrunners-armv7-window.log` / `.png`
+- `arm64-s23-holdem-armv6-window.log`、`arm64-s23-holdem-files.txt`
+- `arm64-s23-git-status.txt`
+- 测试源码：`tests/arm64_posix_app/`（本轮扩展 pthread key/realloc 用例）。
+
+### 23.7 本轮未测/未修
+
+- **未进入 Unity 游戏主循环/首屏**：Terraria 到达
+  `runUIApplicationMainWithArgc:argv:` / `frameworkWarmup:argv:` 并完成
+  PlayFabParty 321 与 UnityFramework 566 个初始化器，但随后在
+  `EnlightenRuntime.m_TCSHandle` 的 `_pthread_create` 与
+  `_dispatch_semaphore_wait` 阻塞处退出；未拿到首帧/窗口，也未在 deep-on 下复跑。
+- **下一阻塞未修**：需要 guest pthread/协作式线程执行模型，以及
+  `pthread_attr` / `getschedparam` 等相邻语义；未顺手补完整 libc++、Swift 或
+  Metal。
+- **ARMv6 HoldEm 未有效复测**：当前 `/tmp/th_inspect` 为缺资源的临时解压包
+  （仅 2 个文件）；需要完整 HoldEm IPA 后才能重做该项回归。
+- 未修改原 IPA、真实存档；未提交、未推送；需要用户操作的设备项按要求跳过。
+
+## 24. ARM64 Terraria：IL2CPP 元数据加载、Unity 启动与渲染 API 阻塞
+
+本轮从 §23 的基线继续：Terraria 4.4.14 / build 101081（纯 ARM64、deep-off、
+隔离存档 `/tmp/terraria_arm64_docs`）已经越过 PlayFabParty 321 个和
+UnityFramework 566 个模块初始化器，但停在 `_pthread_create` 与
+`_dispatch_semaphore_wait`。本轮只沿真实日志调用链补齐最小通用 HLE / ABI
+语义，没有按游戏或 Bundle ID 特判，也没有跳过初始化器、伪造返回值或改动 IPA。
+
+### 24.1 根因证据与修复
+
+1. **IL2CPP 打开 `global-metadata.dat` 但读到全零**（run10–run15）
+   - 补齐 `_access`、`_dup`、`std::__1::basic_string` 拷贝赋值、`_strncmp`、
+     `_strlcpy`、`_strcpy` 等基础符号后，首次成功打开
+     `Data/Managed/Metadata/global-metadata.dat`；随后仍然在
+     `UnityFramework+0x862280`（`il2cpp_assembly_get_image`）读取空指针崩溃。
+   - `POMEHLE_ARM64_IL2CPP_TRACE=1` 显示 `UnityFramework+0x28e5f28` 的 codegen
+     module 计数为 0；运行期确认 `+0x891594` 的 MetadataLoader 调用
+     `_open`（fd=5）后紧接 `_mmap(addr=0, len=0x767000, prot=1, flags=1)`
+     （文件映射，不是 `MAP_ANON`）。旧 `_mmap` 无条件分配清零匿名内存，没有把
+     文件内容读入 guest 地址，metadata header 全 0，导致模块向量为空。
+   - 修复：`_mmap` 仅对 Darwin `MAP_ANON (0x1000)` 清零；否则用
+     `try_clone` 的 fd 按 offset seek 并读入最多 length 字节写入返回的 guest
+     地址。重跑后 `[il2cpp-data] ... 0x2028e5f28=0x1f0000001f`，metadata
+     解析开始推进（version 0x1d，文件大小 0x766ea0）。
+
+2. **IL2CPP 初始化链的 libc++ / 线程缺口**（run15–run24）
+   - `basic_string`：补齐 `reserve`、`append`（char*、char*+len、count/c）、
+     `assign`、`compare(substr,char*,len)`、`resize`，以及本轮新增的子串拷贝
+     构造 `C1ERKS5_mmRKS4_` 与 `rfind(char, pos)`。仍使用 libc++ 的 24 字节
+     guest 布局（SSO byte23 bit7 与 long ptr/size），不套用宿主布局。
+   - 文件与字符串：补齐 `_open/_read/_write/_close/_lseek/_fstat/_access/_dup`、
+     `__NSGetExecutablePath`、`_strncmp/_strcpy/_strncpy/_strcat/_strlcpy`、
+     `_stat/_lstat`、`_time`，以及通过 `call_guest` 调用 guest comparator 的
+     `_bsearch`。
+   - 线程：新增协作式 condvar（`_pthread_cond_init/destroy/wait/signal/broadcast`，
+     generation 计数）、`_pthread_get_stackaddr_np/_pthread_get_stacksize_np/
+     _pthread_setcancelstate`、`_mach_thread_self/_mach_port_deallocate` 等；
+     修复了 Boehm GC 因 guest 线程栈基址缺失打印
+     `Bad stack base in GC_register_my_thread` 后 `abort()` 的问题。
+   - 其余小缺口：`___tolower/___toupper`、`_clock_gettime_nsec_np`、
+     `_clock_getres`、`_setenv`、`_sched_get_priority_min/max` 返回有效值、
+     `_getenv/_clock/_signal`；`___assert_rtn` 改为按 noreturn 语义返回错误，
+     不再让 guest 继续执行到断言后的非法指令。
+
+3. **`_stat` 未写 Darwin stat 导致 24GB 假分配**（run24，根因已修）
+   - run24 日志最后出现未知 `_stat`（`pc=0x500000be0`，返回点
+     `UnityFramework+0x28e518`，参数 `statbuf=0x7000ff130`）。未知 HLE 分支
+     只返回 0 不填出参，调用方从栈垃圾读到大尺寸，随后
+     `ARM64 guest heap exhausted (used 107 MiB of 256 MiB, request 25769813096
+     bytes at pc 0x5000009bc)`。
+   - 修复 `_stat/_lstat` 填写 144 字节 Darwin arm64 `struct stat`（mode @4、
+     size @96、blksize @112），成功返回 0，失败写 guest errno 并返回 -1；
+     同时补上 `_tolower` 等相邻解析依赖。run25 立即越过该点并完成 IL2CPP
+     初始化与 `data.unity3d` 加载。
+
+### 24.2 Terraria 复测：实际到达的阶段
+
+复现命令（最终二进制，隔离存档，Terraria 4.4.14 / build 101081 纯 ARM64）：
+
+```sh
+export PATH="/opt/homebrew/opt/rustup/bin:/opt/homebrew/opt/llvm@22/bin:/opt/homebrew/bin:/Users/wesley/.cargo/bin:/usr/bin:/bin:/usr/sbin:/sbin:$PATH"
+CMAKE_POLICY_VERSION_MINIMUM=3.5 cargo build
+rm -rf /tmp/terraria_arm64_docs && mkdir -p /tmp/terraria_arm64_docs
+POMEHLE_ARM64_THREAD_TRACE=1 POMEHLE_ARM64_UNKNOWN_TRACE=1 \
+POMEHLE_ARM64_DEEP_FOUNDATION=0 POMEHLE_ARM64_EXPERIMENTAL=1 \
+POMEHLE_ARM64_WINDOW=1 POMEHLE_ARM64_DOCUMENTS=/tmp/terraria_arm64_docs \
+POMEHLE_ARM64_APP_BUNDLE=/tmp/terraria_arm64_app/Payload/Terraria.app \
+  target/debug/PomeHLE /tmp/terraria_arm64_app/Payload/Terraria.app
+```
+
+- **PlayFabParty**：映射并绑定 `PlayFabParty.framework`（16,360,256 字节，
+  load_address `0x203000000`），321 个模块初始化器全部进入并完成；首个未解析
+  的 `__ZNKSt11logic_error4whatEv` 未再触发本次崩溃（按日志仅记录为未解析项）。
+- **UnityFramework**：映射并绑定 `UnityFramework.framework`（43,418,384 字节，
+  load_address `0x200000000`），566 个模块初始化器全部进入并完成；IL2CPP
+  完成 `global-metadata.dat` 解析，UnityMemory 参数初始化，并打印
+  `Loading player data from .../Data/data.unity3d`。
+- **是否真正进入 `runUIApplicationMainWithArgc:argv:`**：是。日志错误链明确
+  为 `runUIApplicationMainWithArgc:argv:`（`0x2000159ac`）→
+  `application:didFinishLaunchingWithOptions:`（`0x2000110a8`）→
+  `selectRenderingAPI`（`0x200016214`）→ 断言失败。
+- **下一个独立阻塞（未修，属于 Metal 渲染路径）**：
+  `[NSBundle] +bundleWithPath: "/System/Library/Frameworks/Metal.framework"
+  failed: missing Info.plist`，随后
+  `___assert_rtn SelectRenderingAPIImpl UnityAppController+Rendering.mm:208: false`。
+  最终报错：
+  `arm64 guest assertion failed at pc 0x5000006d0: SelectRenderingAPIImpl UnityAppController+Rendering.mm:208: false`。
+  这是 Terraria 4.4.14（Info.plist `Required device capabilities: arm64, metal,
+  gamekit`）走 Metal-only 渲染选择的真实缺口；按本轮约束不顺手补完整 Metal、
+  Swift 或 libc++。**尚未进入 Unity 游戏主循环/首帧/窗口，不能算 Unity 启动或
+  可游玩。**
+  - 进一步静态核对（`arm64-s24-terraria-metal-only.txt`）：`selectRenderingAPI`
+    （`UnityFramework+0x16214`）要求 `SelectRenderingAPIImpl`（`+0x617cdc`）
+    返回 `w0=4`（Metal），随后强制查找 `Metal.framework` bundle，再通过
+    `dlopen(NULL, 5)` / `dlsym("MTLCreateSystemDefaultDevice")` 取函数并调用；
+    bundle 或 device 为 nil 都直接跳到同一断言。二进制包含
+    `GfxDeviceMetalBase` / `GfxDeviceMetal` / `PresentMTL` / `MetalHelper`，
+    没有任何 `GfxDeviceGLES`/`PresentGLES`/`UnityGLES` 或 `_gl*` 导入，且断言
+    字符串为 `UnitySelectedRenderingAPI() == apiMetal`。因此该包没有 OpenGL ES
+    渲染回退，真正进入可玩画面必须新增 ARM64 Metal 兼容/翻译层，不是继续补
+    libc++ 或 HLE 基础函数能越过的阻塞。
+
+### 24.3 本轮补充的自制同 ABI 测试
+
+- `tests/arm64_cpp_string_app/main.cpp`（iOS ARM64 SDK、`-nostdlib++` 编译）：
+  在原有短/长字符串、拷贝独立所有权、析构、相邻内存 guard 基础上，新增子串
+  拷贝构造 `std::string(src, pos, n)`（长/短两种表示）与 `rfind(char,pos)`
+  （命中、限制 pos、npos、短串）测试，并确认导入符号确为
+  `__ZNSt3__112basic_string...C1ERKS5_mmRKS4_` 与 `...5rfindEcm`。
+- `tests/arm64_posix_app/main.c`（真实 iOS SDK 编译）：新增
+  `open/read/lseek/close` 真实字节往返与 `stat`（真实文件 size/mode、
+  不存在路径返回 -1 且 errno=ENOENT）测试。
+
+### 24.4 回归结果
+
+| 项目 | 命令/说明 | 结果 |
+|---|---|---|
+| `cargo test --lib` | `POMEHLE_ARM64_EXPERIMENTAL=0 CMAKE_POLICY_VERSION_MINIMUM=3.5 cargo test --lib` | **457 passed / 0 failed / 20 ignored**（`arm64-s24-cargo-test-lib.log`） |
+| 自制 C++ basic_string ABI | `POMEHLE_ARM64_EXPERIMENTAL=1 cargo test --lib arm64_cpp_basic_string_abi -- --nocapture` | **PASS**（退出码 0，`arm64-s24-cpp-string-abi.log`） |
+| 自制 POSIX/pthread/mach 文件 ABI | `POMEHLE_ARM64_EXPERIMENTAL=1 cargo test --lib arm64_posix_memalign_pthread_and_mach_time_abi -- --nocapture` | **PASS**（退出码 0，`arm64-s24-posix-abi.log`） |
+| dispatch semaphore ABI | `POMEHLE_ARM64_EXPERIMENTAL=1 cargo test --lib arm64_dispatch_semaphores_match_libdispatch_abi -- --nocapture` | **PASS**（`arm64-s24-dispatch-abi.log`） |
+| abort ABI | `POMEHLE_ARM64_EXPERIMENTAL=1 cargo test --lib arm64_abort_stops_execution_with_call_site -- --nocapture` | **PASS**（`arm64-s24-abort-abi.log`） |
+| Tiny.framework（含重复加载/坏包） | `POMEHLE_ARM64_EXPERIMENTAL=1 cargo test --lib arm64_embedded_framework_loads_tiny_framework -- --nocapture` | **PASS**（`arm64-s24-tiny-framework.log`） |
+| 最小 ARM64 App 一次触摸 | `POMEHLE_ARM64_EXPERIMENTAL=1 cargo test --lib minimal_arm64_ios11_app_launches_and_handles_touch -- --ignored --nocapture` | **PASS**（`arm64-s24-minimal-app.log`） |
+| Fieldrunners ARM64 严格冷启动→选图 | `POMEHLE_ARM64_EXPERIMENTAL=1 POMEHLE_ARM64_DEEP_FOUNDATION=0 POMEHLE_ARM64_APP_BUNDLE=/tmp/fr_inspect/Payload/Fieldrunners.app POMEHLE_ARM64_TEST_DOCUMENTS=/tmp/fr-arm64-s24-deep-off-docs-0 CMAKE_POLICY_VERSION_MINIMUM=3.5 cargo test --lib arm64_session::game_tests::arm64_fieldrunners_strict_cold_start_reaches_map_selection -- --ignored --exact --nocapture --test-threads=1` | **PASS**，rc=0，85s（`arm64-s24-arm64_fieldrunners_strict_cold_start_reaches_map_selection.log`） |
+| Fieldrunners ARM64 严格进图可见 | 同上，测试名 `arm64_fieldrunners_strict_start_draws_visible_map`，docs 目录 `...-docs-1` | **PASS**，rc=0，172s（`arm64-s24-arm64_fieldrunners_strict_start_draws_visible_map.log`） |
+| Fieldrunners ARM64 严格落塔 | 同上，测试名 `arm64_fieldrunners_strict_tower_placement`，docs 目录 `...-docs-2` | **PASS**，rc=0，325s（`arm64-s24-arm64_fieldrunners_strict_tower_placement.log`） |
+| Fieldrunners ARM64 严格拒绝同格 | 同上，测试名 `arm64_fieldrunners_strict_tower_rejection`，docs 目录 `...-docs-3` | **PASS**，rc=0，296s（`arm64-s24-arm64_fieldrunners_strict_tower_rejection.log`）；四项逐一显式 `--exact` 运行，未用宽泛 `strict` 过滤，汇总见 `arm64-s24-fieldrunners-summary.txt` |
+| 同包默认 ARMv7 Fieldrunners | 不设 `POMEHLE_ARM64_*`，隔离 cwd `/tmp/pomehle-s24-fr32`；日志 `Loading armv7 slice for "Fieldrunners"`、iOS 11.2、窗口 `495,286 480x352` 标题 `Fieldrunners (PomeHLE v1.6.0)`，截图 `arm64-s24-fieldrunners-armv7-window.png` | **PASS**（`arm64-s24-fieldrunners-armv7-window.log`） |
+| ARMv6 HoldEm | 不设 `POMEHLE_ARM64_*`，隔离 cwd `/tmp/pomehle-s24-th32` | **未通过环境前置校验**：`Loading armv6 slice for "HoldEm"` 后仍因 `/tmp/th_inspect/Payload/HoldEm.app` 缺完整资源而 `Attempted null-page access at 0x0 (0x1 bytes)`（`arm64-s24-holdem-armv6-window.log`、`arm64-s24-holdem-files.txt`），与 §22/§23 相同，不是本轮代码回归 |
+| 格式检查 | `rustfmt --edition 2021 --check src/arm64_session.rs src/cpu/arm64.rs` | **通过**（先 `rustfmt` 格式化本轮改动，随后重建并重跑 quick tests；Fieldrunners/Terraria 日志与重建后二进制逻辑相同，仅调试行号表因空白格式化有差异；`arm64-s24-rustfmt-check.log`、`arm64-s24-build.log`） |
+
+实验开关仍默认关闭、双架构默认 ARMv7；未修改真实存档、原 IPA；未提交、未推送。
+
+### 24.5 证据归档与未测项
+
+`dev-docs/arm64-evidence/` 新增 `arm64-s24-*`：最终 Terraria 日志
+`arm64-s24-terraria-framework.log`（run26，2766 行）、修正断言前日志
+`arm64-s24-terraria-before-assert-fix.log`（run25）、`_stat` 崩溃日志
+`arm64-s24-terraria-il2cpp-heap-exhausted.log.gz`（run24）、构建产物
+`arm64-s24-binary-sha256.txt`、quick 回归与 Fieldrunners 日志、ARMv7 窗口日志
+与截图、HoldEm 日志与文件清单、git status。
+
+未测/未修：Terraria 未进入游戏场景、没有首帧/窗口，不宣称 Unity 已启动可玩；
+下一阻塞为 Metal 渲染路径（见 §24.2）；未实现完整 libc++、Swift 或 Metal；
+ARMv6 HoldEm 因本地仅有不完整临时包无法有效复测；deep-on 未复测。
+
+## 25. 2026-12-21 Terraria 4.4.14 ARM64：FMOD 音频链路、`_qsort` 修复与可玩验收
+
+- 游戏在 §24 之后已能通过 Metal 兼容层进入已有世界；本轮补齐 FMOD 初始化所需的
+  AudioToolbox 最小层（`_AudioComponentFindNext` / `_AudioComponentInstanceNew` /
+  `_AudioUnitSetProperty` / `_AudioUnitInitialize` / `_AudioOutputUnitStart` 等），
+  在 `arm64_session.rs` 用 OpenAL Soft 以 `AL_FORMAT_STEREO16` 实时播放 guest
+  渲染回调（UnityFramework `+0x7d7814`）输出的 PCM，并加 `AVAudioSession` HLE
+  类（`sampleRate` 按头文件返回 `double`）。
+- 音频泵调度修正为落后超过 3 个块时长就重同步，稳定约 48 块/秒（24 kHz、512 帧）。
+- 补齐 libm/运行时 HLE：`sincos`/`sincosf`（HFA 返回）、`exp10`/`exp2f`/`ldexp`/
+  `logb`/`modf`/`scalbn`、`arc4random_buf`、`strstr`、`strtol`/`strtoul`、`nanosleep`、
+  `std::mutex`（复用 guest mutex 状态）、`_qsort`（堆排序 + guest comparator 回调）。
+  **关键发现**：菜单音频长期呈宽带噪声（硬削 65%、diff/rms 1.3–1.7）的根因是
+  `_qsort` 未被 HLE（未知 SVC 返回 0 且不排序），补齐后标题曲 PCM 变为以 1 kHz
+  以下为主的谐波谱（削波 0%，diff/rms 0.13–0.71，频谱图出现清晰泛音线）。
+- 运行验证（`/tmp/terraria_launch_audio.sh run218`，隔离 docs，原 IPA 只读）：
+  - 标题曲完整播放约 109 s（Overworld 自然长度）；进入世界约 2 分钟后白天曲与
+    跳跃等音效出现（峰值 2.3k–12k，无削波）；世界曲会间隔静音后再次出现，与
+    Terraria iOS 已知的音乐循环停止反馈一致；继续游玩时 34–36 fps。
+  - 实际操作验收：进入已有世界（Hero，100 HP）、左右移动/跳跃、持铜镐挖掘泥土并
+    拾取（快捷栏出现泥土 ×2）、打开背包（合成/装备栏完整）、受到敌怪伤害（生命
+    数值与心形同步变化）与自然回血、昼夜天色变化、首次自动存档（`config.json`、
+    `VirtualControls.json`、`InterfaceProfiles.json`、`Worlds/*.wld` 2993103→2996552
+    字节、`Players/Hero.plr` 均更新），全程无崩溃。
+  - 回归启动（run219，全新 docs）标题音乐仍正常播放，确认 `_qsort` 改动无回归。
+  - 未改动 ARMv7 默认路径与实验开关默认值；未提交、未推送。
+
+### 25.1 证据
+
+- 截图：`arm64-s25-world-start.png`（世界加载完成）、`arm64-s25-mining-dirt.png`
+  （镐子挥动与泥土入包）、`arm64-s25-inventory.png`（背包/合成界面）、
+  `arm64-s25-chat-input.png`（聊天输入框）、`arm64-s25-hud-life.png`（生命数值）。
+- 日志：`arm64-s25-terraria-run218-tail.log`（关键事件摘录）。
+- 音频分析：`arm64-s25-audio-analysis.txt`（标题曲/世界曲分段 RMS、频段占比、
+  削波与频谱图 `/tmp/spec_world.png`）。
+
+### 25.2 已知限制（不影响可玩）
+
+- 世界加载约 2–2.5 分钟（主要耗在 “Settling liquids 99%”），进入后 34–36 fps。
+- 世界音乐在曲目结束后有一段静音再恢复，与官方 iOS 版反馈的音频循环问题一致，
+  属游戏自身行为而非宿主音频输出中断（静音期间音频泵仍以 48 块/秒运行）。
+- 存档 `config.json` 中浮点设置项（音量/灵敏度等）被游戏写为 0.0，但本次未确认会
+  影响再次启动时的实际音量（隔离脚本每次重置 docs）。
+- 未在 Android/真机复测；未运行全量 `cargo test`（本轮只重建 release 并做上述实机
+  窗口验证）。
+
+## 26. 2026-12-21 Terraria 4.4.14 ARM64：Android 入口、可移植 Metal→GLES、HLE 性能优化与华为真机可玩验收
+
+- Android ARM64 入口：`Arm64Session::experimental_enabled()` 在 Android 恒为真，`lib.rs`
+  仅在 `bundle_is_arm64_only(bundle_path)` 时进入 `arm64_window::run`（32 位 ARM 路径
+  不变）；guest Documents 目录在 Android 默认取
+  `user_data_base_path()/arm64_documents`。`POMEHLE_ARM64_DOCUMENTS` 仍可覆盖。
+- 可移植渲染后端（`src/arm64_metal_gles.rs`，入口在 `src/arm64_window.rs`）：
+  `arm64_metal::portable_backend_selected()` 在 Android 恒选 GLES3.0（macOS 需显式
+  `POMEHLE_ARM64_METAL_BACKEND=gles` 走 GL 3.3 core），把 Unity 的 Metal 调用翻译为
+  GLES，帧由 `present_arm64_frame` 上传为纹理呈现。Metal 直连仅 macOS。
+- HLE 性能优化（`src/arm64_session.rs`、`src/mem64.rs`，仅 ARM64 实验路径）：
+  - 堆分配器 `heap_allocations` 从 BTreeMap 改为 `PtrMap<u64>`（FastIntHasher），
+    新增 `heap_free_sizes: BTreeSet<(size, base)>` best-fit 索引，拆分/合并同步维护；
+    `POMEHLE_ARM64_HEAP_WATCH` 解析用 `OnceLock` 缓存。新增不零化的
+    `alloc_heap_uninit`/`alloc_heap_inner`：`_malloc`/`__Znwm`/`__Znam`/`_posix_memalign`/
+    `_realloc` 走回收块不零化，`_calloc` 与需要零化的内部路径仍走 `alloc_heap`。
+  - `_strcmp`/`_strlen`/`_memcmp` 改用新增的 `Mem64::page_tail(addr)` 页内切片循环。
+  - 调度：`run_worker_thread`/`run_until_return` 不再每轮 SVC 调 `Instant::now()` 与
+    `std::env::var`，改每 16 轮查一次时钟（Normal 长切片返回后立即查），
+    `POMEHLE_ARM64_RUN_QUANTUM`/`POMEHLE_ARM64_PREEMPT_US` 用 `OnceLock` 缓存。
+  - 效果：macOS 本地世界加载 5m31s → 4m19s（分配器/字符串）→ 约 85s（调度），
+    in-game 约 55 fps（原 34–36 fps）。
+- 华为真机（SUP-AL90a，Android 12/API 31，arm64-v8a，Maleoon 920A，2760×1320）：
+  独立品牌包 `org.pomehle.android.arm64fx`（`POMEHLE_BRANDING=arm64fx`，避开同机并发
+  会话的 `hyperhlesync` 覆盖/抢前台），APK
+  `PomeHLE_arm64fx_test6_Android_AArch64.apk`（75,594,313 B，SHA-256
+  `6b5750c54a5373b91d5799aad396d3b18539e03a57eb6941c91991c3ef574e72`）。
+  `am start -a org.pomehle.android.action.PLAY -n
+  org.pomehle.android.arm64fx/org.pomehle.android.LauncherActivity --es
+  org.pomehle.android.APP_PATH <P>/PomeHLE_apps/Terraria.app --es
+  org.pomehle.android.BUNDLE_ID com.505games.terraria --es
+  org.pomehle.android.APP_NAME Terraria` 启动。
+  - 黑屏根因：adb tar 解包的 `arm64_documents` 属主是 shell(2000)，app 进程写
+    `OldSaves/Players` 被拒（`System.UnauthorizedAccessException`）后停在 60 fps 黑屏；
+    `chmod -R 777` 后恢复（正常用户/启动器创建的目录无此问题）。
+  - 真机实测：冷启动约 48s 到标题；选 Hero→Play→真实世界 Play（按钮有时单击只高亮，
+    再点一次生效）后约 90s 进入白天世界；日志约 125 行/秒（每帧 5 条 selector 日志）
+    ≈ 25 fps；RSS 1.8 G→2.6 G。左摇杆拖动世界/相机平移；攻击史莱姆显示
+    `Slime: 16/24` 与伤害数字；玩家 6/100 HP 被击杀显示 `You were slain…` 并自动重生满血；
+    游戏写入 `Players/Hero.plr`/`Hero.plr.bak`、`OldSaves/`、`PersistentUserData.dat`；
+    右上角暂停气泡弹出模拟器菜单（快进/按键保持/截图/发送问题日志/返回游戏库/继续游戏，
+    中文渲染正常），继续游戏恢复；被其他 App 切后台后进程存活并可恢复渲染。
+  - 清理了 tar 解包带出的 AppleDouble `._Hero.plr`、`._The_Fabulous_Run_of_Bodies.wld`
+    乱码条目（macOS 打包应加 `COPYFILE_DISABLE=1`）。
+- 未做/未验证：真机音频（OpenAL Soft 在 Android 输出）、另一种品牌 Android 机复测、
+  每帧 5 条 unrecognized selector（CMMotionManager ×3、GCController、UIApplication）
+  的桩化、Android 正式包与文档整理、提交与推送。证据见
+  `dev-docs/arm64-evidence/arm64-s26-*`（summary、华为/macOS 截图、日志摘录、cargo test 日志）。
+- 回归：`cargo test --lib` 459 passed / 0 failed / 20 ignored（更新了一处过时的
+  `objc64` release 断言：非 String 对象按现有设计不回收）；`cargo fmt --check` 对这些
+  ARM64 未提交 WIP 文件仍有既有差异，未统一格式化。
+
+## 27. 2026-12-22 Terraria 模糊修复（自适应 screen_scale + 直呈）与“世界下方纯黑”复查结论
+
+- 模糊根因：Unity 按 `UIScreen.scale × bounds` 决定 drawable 尺寸，默认 scale=1 时
+  480×320 绘制后被拉伸 4.125 倍（华为 2760×1320）。修复：`src/arm64_window.rs`
+  Android 默认 `screen_scale = min(display_w/480, display_h/320).clamp(1.0, 4.5)`
+  （华为 2760×1320 → 4.125，drawable 1980×1320 与 Window Fit 视口 1:1），可用
+  `POMEHLE_ARM64_SCREEN_SCALE` 覆盖；每 5 s `log!` 输出 fps/tick/present/scale。
+- 直呈路径：`src/arm64_metal_gles.rs` 的 `DirectPresent`/`init_direct_present`/
+  `draw_direct_present` 与 `src/arm64_metal.rs` 的 `HostMetal.direct_present`/
+  `latest_present_texture`/`frame_texture`/`drawable_texture`、
+  `src/window.rs` 的 `present_arm64_gl_texture` 转发，跳过 CPU 回读+上传（省约
+  15 ms/帧）；回退路径复用缓冲/原地翻转/`TexSubImage2D` 缓存。华为真机：标题/选世界
+  50–60 fps，世界 21–23 fps（tick ≈38–40 ms），scale 4.125 画面清晰。APK 06:47 构建并
+  已装华为验收。
+- 任务 #46“世界场景只渲染在顶部 ~186.5 pt、下方纯黑”复查结论：**不是视口裁剪，是
+  Terraria 正常的光照表现**。本地 macOS 新建 Small 世界（Spring of Caves，白天日出）：
+  世界层铺满 480 pt 宽全屏，地表在 ~53% 屏高处，草下约 5 行土块亮度逐行衰减到纯黑
+  （像素采样 158→138→110→82→55→25→0），与真机 1.4.4.9 参照截图
+  `/tmp/ref_nxacc.jpg` 的“地表 + 数行渐暗土带 + 下方黑底 + 虚拟控件”完全一致；
+  华为截图 `hw_final_04_world.png` 为黄昏（天光低，透入更浅，仅 1–2 行）。逐 draw
+  抓帧里所谓“黑色覆盖层”（prog 12，顶点色 (0,0,0,255)）是地下背景墙 tile 在
+  light=0 时的合并绘制，tile 颜色 (22,22,22,255) 是 tile×0 光照；全部 draw 共用
+  1114×742 全屏 VP，无 scissor/viewport 改变。未改代码，任务 #46 以“非缺陷”关闭。
+- 遗留：`arm64_metal_gles.rs` 中为本轮调查加的 `POMEHLE_ARM64_MTL_CAPDRAW`/
+  `VERTDUMP_QUADS2`/`TEXDUMP2`/prim+blend 摘要探针保留（均受环境变量门控，默认不生效）。
+  本轮复查时华为无线 ADB（192.168.1.38:5555）不在局域网，未能再抓白天真机截图。

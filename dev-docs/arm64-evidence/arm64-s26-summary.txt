@@ -1,0 +1,39 @@
+ARM64 Terraria 4.4.14 — Android（华为）真机 + 性能优化，2026-12-21（§26）
+
+APK: PomeHLE_arm64fx_test6_Android_AArch64.apk
+  size: 75594313 bytes
+  sha256: 6b5750c54a5373b91d5799aad396d3b18539e03a57eb6941c91991c3ef574e72
+  package: org.pomehle.android.arm64fx (POMEHLE_BRANDING=arm64fx, 与并发会话 hyperhlesync 包隔离)
+  build: cd android && gradle assembleRelease
+
+Device: HUAWEI SUP-AL90a, Android 12 (SDK 31), arm64-v8a, Maleoon 920A, 2760x1320
+Game: Terraria.app (com.505games.terraria, build 101081, ARM64-only, UnityFramework)
+Docs: /sdcard/Android/data/org.pomehle.android.arm64fx/files/arm64_documents (Hero.plr + The_Fabulous_Run_of_Bodies.wld)
+
+性能（本轮改动：PtrMap/BTreeSet best-fit 堆分配器、POMEHLE_ARM64_HEAP_WATCH/PREEMPT_US 等 OnceLock 缓存、
+run_worker_thread/run_until_return 每 16 轮查时钟、_strcmp/_strlen/_memcmp 走 page_tail 切片）:
+  macOS 本地世界加载: 5m31s -> 4m19s -> 约 85s；in-game 约 55 fps
+  华为真机: 世界加载约 90s（首次/冷启动后选世界到画面）；PomeHLE_log.txt 约 125 行/秒
+  （每帧 5 条 unrecognized selector 日志）≈ 25 fps；RSS 1.8G -> 2.6G（游玩中）
+
+华为真机验收:
+  1. Select Player / Select World -> 进入已有世界：白天画面、角色/NPC/树/天空/HUD/双摇杆/中间 3:2、两侧黑边
+     （arm64-s26-huawei-world.png；macOS 本地对照 arm64-s26-macos-world.png）
+  2. 左摇杆滑动：世界/相机随玩家平移（before/after 两张）
+  3. 攻击/战斗：史莱姆受击显示 "Slime: 16/24" 与伤害数字 5；玩家生命降到 6/100 后被击杀，
+     显示 "You were slain... dropped 1 silver 14 copper" 死亡文本，随后自动重生满血（respawn 截图）
+  4. 存档：游玩中 Worlds/*.wld 2993103 字节不变，Players/Hero.plr 写入 22:58，
+     游戏自建 Hero.plr.bak 与 OldSaves/、PersistentUserData.dat（写权限正常，旧 UnauthorizedAccessException 已消失）
+  5. 模拟器菜单：点右上角暂停气泡弹出菜单（快进/按键保持/截图/发送问题日志/返回游戏库/继续游戏），
+     中文渲染正常；点继续游戏恢复画面（arm64-s26-huawei-pause-menu.png）
+  6. 切后台/被其他 App 盖到前台后回来，进程存活（pid 21082）且恢复渲染与运行
+  7. 清理了 tar 解包产生的 AppleDouble ._Hero.plr / ._The_Fabulous_Run_of_Bodies.wld 乱码条目
+
+仍未验证/遗留:
+  - 真机音频未验证（OpenAL Soft 在 Android 构建下的输出未测）
+  - 菜单按钮单击常只高亮、需再点一次（本地也有，疑似 Terraria 移动版 UI 行为，未定性）
+  - 每帧 5 条 unrecognized selector 仍走 dispatch/log（CMMotionManager x3、GCController、UIApplication）
+  - 未在另一种品牌 Android 机复测；cargo test --lib 459 passed / 0 failed / 20 ignored
+    （顺带更新了 objc64 一个过时的 release 断言：非 String 对象按现有设计不回收）；
+    cargo fmt --check 在 ARM64 WIP 文件上仍有既有差异，未统一格式化
+  - 未提交、未推送

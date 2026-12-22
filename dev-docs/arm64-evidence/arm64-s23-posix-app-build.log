@@ -1,0 +1,2 @@
+ld: warning: -undefined dynamic_lookup is deprecated on iOS
+built build/PosixTestApp.app

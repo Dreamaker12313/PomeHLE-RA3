@@ -56,9 +56,11 @@ const MAX_PENDING_RX: usize = 64;
 
 #[derive(Default)]
 pub(super) struct State {
-    /// Weak references to live `GKSession*` objects with active LAN transport/discovery.
+    /// Weak references to live `GKSession*` objects with active LAN
+    /// transport/discovery.
     active_sessions: Vec<id>,
-    /// Weak references to live `GKPeerPickerController*` objects waiting for a peer.
+    /// Weak references to live `GKPeerPickerController*` objects waiting for a
+    /// peer.
     active_pickers: Vec<id>,
     pumping: bool,
 }
@@ -95,7 +97,8 @@ struct GKSessionHostObject {
     peers: BTreeMap<PlayerId, PeerInfo>,
     /// Packets received before `setDataReceiveHandler:withContext:` was called
     pending_rx: VecDeque<(PlayerId, Vec<u8>)>,
-    /// Weak reference to a `GKPeerPickerController*` waiting on this session, if any
+    /// Weak reference to a `GKPeerPickerController*` waiting on this session,
+    /// if any
     owner_picker: id,
 }
 impl HostObject for GKSessionHostObject {}

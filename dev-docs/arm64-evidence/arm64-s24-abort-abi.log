@@ -1,0 +1,283 @@
+warning: PomeHLE_version@0.3.0: Cargo.toml version (v0.3.0) is not a prefix of `git describe` version (v1.6.0)!
+warning: PomeHLE_dynarmic_wrapper@0.3.0: /Users/wesley/Documents/PomeHLE/src/cpu/dynarmic_wrapper/fiber64.cpp:76:7: warning: 'getcontext' is deprecated: first deprecated in macOS 10.6 - No longer supported [-Wdeprecated-declarations]
+warning: PomeHLE_dynarmic_wrapper@0.3.0:    76 |   if (getcontext(&context->ctx) != 0) {
+warning: PomeHLE_dynarmic_wrapper@0.3.0:       |       ^
+warning: PomeHLE_dynarmic_wrapper@0.3.0: /Library/Developer/CommandLineTools/SDKs/MacOSX.sdk/usr/include/ucontext.h:38:6: note: 'getcontext' has been explicitly marked deprecated here
+warning: PomeHLE_dynarmic_wrapper@0.3.0:    38 | int  getcontext(ucontext_t *);
+warning: PomeHLE_dynarmic_wrapper@0.3.0:       |      ^
+warning: PomeHLE_dynarmic_wrapper@0.3.0: /Users/wesley/Documents/PomeHLE/src/cpu/dynarmic_wrapper/fiber64.cpp:96:3: warning: 'makecontext' is deprecated: first deprecated in macOS 10.6 - No longer supported [-Wdeprecated-declarations]
+warning: PomeHLE_dynarmic_wrapper@0.3.0:    96 |   makecontext(&context->ctx, reinterpret_cast<void (*)()>(pomehle_fiber_trampoline),
+warning: PomeHLE_dynarmic_wrapper@0.3.0:       |   ^
+warning: PomeHLE_dynarmic_wrapper@0.3.0: /Library/Developer/CommandLineTools/SDKs/MacOSX.sdk/usr/include/ucontext.h:41:6: note: 'makecontext' has been explicitly marked deprecated here
+warning: PomeHLE_dynarmic_wrapper@0.3.0:    41 | void makecontext(ucontext_t *, void (*)(), int, ...);
+warning: PomeHLE_dynarmic_wrapper@0.3.0:       |      ^
+warning: PomeHLE_dynarmic_wrapper@0.3.0: /Users/wesley/Documents/PomeHLE/src/cpu/dynarmic_wrapper/fiber64.cpp:128:10: warning: 'swapcontext' is deprecated: first deprecated in macOS 10.6 - No longer supported [-Wdeprecated-declarations]
+warning: PomeHLE_dynarmic_wrapper@0.3.0:   128 |   return swapcontext(&from_context->ctx, &to_context->ctx);
+warning: PomeHLE_dynarmic_wrapper@0.3.0:       |          ^
+warning: PomeHLE_dynarmic_wrapper@0.3.0: /Library/Developer/CommandLineTools/SDKs/MacOSX.sdk/usr/include/ucontext.h:47:6: note: 'swapcontext' has been explicitly marked deprecated here
+warning: PomeHLE_dynarmic_wrapper@0.3.0:    47 | int  swapcontext(ucontext_t * __restrict, const ucontext_t * __restrict);
+warning: PomeHLE_dynarmic_wrapper@0.3.0:       |      ^
+warning: PomeHLE_dynarmic_wrapper@0.3.0: 3 warnings generated.
+warning: unused import: `Entity`
+  --> src/frameworks/foundation/ns_persistent_store_coordinator.rs:14:54
+   |
+14 | use crate::frameworks::foundation::core_data_model::{Entity, Model, Property, PropertyKind};
+   |                                                      ^^^^^^
+   |
+   = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+
+warning: unused import: `Ptr`
+  --> src/frameworks/foundation/ns_persistent_store_coordinator.rs:19:50
+   |
+19 | use crate::mem::{ConstPtr, ConstVoidPtr, MutPtr, Ptr};
+   |                                                  ^^^
+
+warning: unused imports: `Class` and `ObjC`
+  --> src/frameworks/foundation/ns_persistent_store_coordinator.rs:22:5
+   |
+22 |     Class, ClassExports, HostObject, NSZonePtr, ObjC, IMP, SEL,
+   |     ^^^^^                                       ^^^^
+
+warning: unused import: `NSInteger`
+  --> src/frameworks/foundation/ns_run_loop.rs:11:34
+   |
+11 | use super::{ns_string, ns_timer, NSInteger, NSTimeInterval, NSUInteger};
+   |                                  ^^^^^^^^^
+
+warning: unused import: `CGAffineTransform`
+  --> src/frameworks/uikit/ui_view/ui_alert_view.rs:15:5
+   |
+15 |     CGAffineTransform, CGAffineTransformIdentity,
+   |     ^^^^^^^^^^^^^^^^^
+
+warning: unreachable statement
+    --> src/arm64_session.rs:9995:9
+     |
+9994 |         return;
+     |         ------ any code following this expression is unreachable
+9995 |         println!("trace timer: {:?}", session.last_timer_fire());
+     |         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ unreachable statement
+     |
+     = note: `#[warn(unreachable_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: variable does not need to be mutable
+    --> src/frameworks/foundation/ns_persistent_store_coordinator.rs:1948:17
+     |
+1948 |             let mut host = env.objc.borrow_mut::<NSFetchRequestHostObject>(req);
+     |                 ----^^^^
+     |                 |
+     |                 help: remove this `mut`
+     |
+     = note: `#[warn(unused_mut)]` (part of `#[warn(unused)]`) on by default
+
+warning: variable does not need to be mutable
+    --> src/frameworks/foundation/ns_persistent_store_coordinator.rs:2971:9
+     |
+2971 |     let mut host = env.objc.borrow_mut::<NSFetchedResultsControllerHostObject>(this);
+     |         ----^^^^
+     |         |
+     |         help: remove this `mut`
+
+warning: variable does not need to be mutable
+   --> src/frameworks/foundation/ns_set.rs:545:9
+    |
+545 |     let mut host_obj: SetHostObject = std::mem::take(env.objc.borrow_mut(this));
+    |         ----^^^^^^^^
+    |         |
+    |         help: remove this `mut`
+
+warning: variable does not need to be mutable
+   --> src/frameworks/uikit/ui_view/ui_table_view.rs:713:9
+    |
+713 |     let mut host = env.objc.borrow_mut::<UITableViewHostObject>(this);
+    |         ----^^^^
+    |         |
+    |         help: remove this `mut`
+
+warning: variable does not need to be mutable
+   --> src/frameworks/uikit/ui_view/ui_alert_view.rs:375:13
+    |
+375 |         let mut host = env.objc.borrow_mut::<UIAlertViewHostObject>(this);
+    |             ----^^^^
+    |             |
+    |             help: remove this `mut`
+
+warning: variable does not need to be mutable
+   --> src/frameworks/uikit/ui_view/ui_alert_view.rs:432:13
+    |
+432 |         let mut host = env.objc.borrow_mut::<UIAlertViewHostObject>(this);
+    |             ----^^^^
+    |             |
+    |             help: remove this `mut`
+
+warning: value assigned to `result` is never read
+    --> src/arm64_session.rs:6581:34
+     |
+6581 |                 let mut result = 0u64;
+     |                                  ^^^^ this value is reassigned later and never used
+...
+6591 |                                 result = PTHREAD_EINVAL as u64;
+     |                                 ------------------------------ `result` is overwritten here before the previous value is read
+     |
+     = note: `#[warn(unused_assignments)]` (part of `#[warn(unused)]`) on by default
+
+warning: value assigned to `timed_out` is never read
+    --> src/arm64_session.rs:7735:37
+     |
+7735 |                 let mut timed_out = timeout != DISPATCH_TIME_FOREVER;
+     |                                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ this value is reassigned later and never used
+...
+7740 |                             timed_out = false;
+     |                             ----------------- `timed_out` is overwritten here before the previous value is read
+
+warning: value assigned to `length_start` is never read
+    --> src/arm64_session.rs:8023:13
+     |
+8023 |             length_start = index;
+     |             ^^^^^^^^^^^^^^^^^^^^
+     |
+     = help: maybe it is overwritten before being read?
+
+warning: variable does not need to be mutable
+     --> src/arm64_session.rs:11708:13
+      |
+11708 |         let mut probe = |session: &mut Arm64Session, label: &str, tile: (u64, u64)| {
+      |             ----^^^^^
+      |             |
+      |             help: remove this `mut`
+
+warning: value assigned to `projectile_list` is never read
+     --> src/arm64_session.rs:12026:35
+      |
+12026 |         let mut projectile_list = read_u64(&session.mem, map + 88).unwrap_or(0);
+      |                                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ this value is reassigned later and never used
+...
+12077 |             projectile_list = read_u64(&session.mem, map + 88).unwrap_or(0);
+      |             --------------------------------------------------------------- `projectile_list` is overwritten here before the previous value is read
+
+warning: unused variable: `error_string`
+   --> src/objc/classes.rs:211:15
+    |
+211 |               $($arg: $ty,)*
+    |                 ^^^^
+    |
+   ::: src/frameworks/foundation/ns_property_list_serialization.rs:59:35
+    |
+ 59 |   pub const CLASSES: ClassExports = objc_classes! {
+    |  ___________________________________-
+ 60 | |
+ 61 | | (env, this, _cmd);
+...   |
+182 | | };
+    | |_- in this macro invocation
+    |
+help: `error_string` is captured in macro and introduced a unused variable
+   --> src/objc/classes.rs:211:15
+    |
+211 |               $($arg: $ty,)*
+    |                 ^^^^
+    |
+   ::: src/frameworks/foundation/ns_property_list_serialization.rs:59:35
+    |
+ 59 |   pub const CLASSES: ClassExports = objc_classes! {
+    |  ___________________________________-
+ 60 | |
+ 61 | | (env, this, _cmd);
+...   |
+182 | | };
+    | |_- in this macro invocation
+    = note: `#[warn(unused_variables)]` (part of `#[warn(unused)]`) on by default
+    = note: this warning originates in the macro `$crate::_objc_method` which comes from the expansion of the macro `objc_classes` (in Nightly builds, run with -Z macro-backtrace for more info)
+
+warning: variable does not need to be mutable
+   --> src/frameworks/uikit/ui_view/ui_alert_view.rs:211:13
+    |
+211 |         let mut host = env.objc.borrow_mut::<UIAlertViewHostObject>(this);
+    |             ----^^^^
+    |             |
+    |             help: remove this `mut`
+
+warning: unused variable: `event`
+   --> src/objc/classes.rs:211:15
+    |
+211 |               $($arg: $ty,)*
+    |                 ^^^^
+    |
+   ::: src/frameworks/uikit/ui_view/ui_alert_view.rs:296:35
+    |
+296 |   pub const CLASSES: ClassExports = objc_classes! {
+    |  ___________________________________-
+297 | |
+298 | | (env, this, _cmd);
+...   |
+680 | | };
+    | |_- in this macro invocation
+    |
+help: `event` is captured in macro and introduced a unused variable
+   --> src/objc/classes.rs:211:15
+    |
+211 |               $($arg: $ty,)*
+    |                 ^^^^
+    |
+   ::: src/frameworks/uikit/ui_view/ui_alert_view.rs:296:35
+    |
+296 |   pub const CLASSES: ClassExports = objc_classes! {
+    |  ___________________________________-
+297 | |
+298 | | (env, this, _cmd);
+...   |
+680 | | };
+    | |_- in this macro invocation
+    = note: this warning originates in the macro `$crate::_objc_method` which comes from the expansion of the macro `objc_classes` (in Nightly builds, run with -Z macro-backtrace for more info)
+
+warning: field `destination` is never read
+  --> src/frameworks/foundation/core_data_model.rs:26:9
+   |
+25 |     Relationship {
+   |     ------------ field in this variant
+26 |         destination: Option<String>,
+   |         ^^^^^^^^^^^
+   |
+   = note: `PropertyKind` has derived impls for the traits `Debug` and `Clone`, but these are intentionally ignored during dead code analysis
+   = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: field `class_name` is never read
+   --> src/frameworks/foundation/ns_persistent_store_coordinator.rs:219:5
+    |
+217 | struct EntitySnapshot {
+    |        -------------- field in this struct
+218 |     name: String,
+219 |     class_name: String,
+    |     ^^^^^^^^^^
+    |
+    = note: `EntitySnapshot` has a derived impl for the trait `Clone`, but this is intentionally ignored during dead code analysis
+
+warning: method `debug_all_class_selectors_as_strings` is never used
+   --> src/objc/methods.rs:340:12
+    |
+194 | impl ObjC {
+    | --------- method in this implementation
+...
+340 |     pub fn debug_all_class_selectors_as_strings(&self, mem: &Mem, class: Class) -> Vec<String> {
+    |            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+warning: method `debug_all_class_ivars_as_strings` is never used
+   --> src/objc/properties.rs:152:12
+    |
+123 | impl ObjC {
+    | --------- method in this implementation
+...
+152 |     pub fn debug_all_class_ivars_as_strings(&self, class: Class) -> Vec<String> {
+    |            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+warning: `PomeHLE` (lib test) generated 24 warnings (run `cargo fix --lib -p PomeHLE --tests` to apply 13 suggestions)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.07s
+     Running unittests src/lib.rs (target/debug/deps/PomeHLE-bc75362210033101)
+
+running 1 test
+PomeHLE::arm64_session: ARM64 guest: using thin image (49424 bytes)
+PomeHLE::objc64: ObjC64 image "TestApp" has no __objc_classlist section; loading 0 classes
+test arm64_session::tests::arm64_abort_stops_execution_with_call_site ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 476 filtered out; finished in 0.18s
+
