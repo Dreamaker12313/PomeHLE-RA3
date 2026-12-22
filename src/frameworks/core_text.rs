@@ -109,6 +109,9 @@ struct CTFontHostObject {
     /// Host font matches already attached, so the same host font is never
     /// attached twice.
     attached: Vec<(String, u32)>,
+    /// Per-guest-glyph narrow/half-width classification recorded during
+    /// `CTFontGetGlyphsForCharacters`, used when `narrow_glyph_scale != 1.0`.
+    glyph_is_narrow: HashMap<CGGlyph, bool>,
 }
 
 /// The most fonts one `CTFont` will attach. A host with many fonts for one
@@ -135,6 +138,7 @@ impl CTFontHostObject {
             main_glyph_count,
             aliases_exhausted: false,
             attached: Vec::new(),
+            glyph_is_narrow: HashMap::new(),
         }
     }
 
@@ -151,6 +155,7 @@ impl CTFontHostObject {
             main_glyph_count: 0,
             aliases_exhausted: true,
             attached: Vec::new(),
+            glyph_is_narrow: HashMap::new(),
         }
     }
 }
@@ -698,14 +703,49 @@ fn narrow_glyph_scale_for_app(env: &Environment) -> CGFloat {
     }
 }
 
+/// Whether a character is a narrow/half-width script glyph (e.g. Latin,
+/// digits, punctuation) rather than a full-width CJK/East Asian glyph.
+/// Checking the Unicode character avoids font-dependent width-threshold cliffs
+/// where wide uppercase letters like `'W'` or `'M'` (e.g. ~0.89 em in Roboto)
+/// drop back to 1.0x while neighboring letters scale to 1.3x.
+fn is_narrow_char(c: char) -> bool {
+    !matches!(
+        c as u32,
+        0x1100..=0x115F
+            | 0x2329..=0x232A
+            | 0x2E80..=0x303E
+            | 0x3040..=0x33FF
+            | 0x3400..=0x4DBF
+            | 0x4E00..=0xA4CF
+            | 0xAC00..=0xD7A3
+            | 0xF900..=0xFAFF
+            | 0xFE10..=0xFE19
+            | 0xFE30..=0xFE6F
+            | 0xFF00..=0xFF60
+            | 0xFFE0..=0xFFE6
+            | 0x20000..=0x3FFFD
+    )
+}
+
 /// The size to draw a glyph at.
-fn glyph_size(env: &Environment, font: CTFontRef, cg_font: CGFontRef, glyph: CGGlyph) -> CGFloat {
+fn glyph_size(
+    env: &Environment,
+    font: CTFontRef,
+    cg_font: CGFontRef,
+    guest_glyph: CGGlyph,
+    real_glyph: CGGlyph,
+) -> CGFloat {
     let host = env.objc.borrow::<CTFontHostObject>(font);
     let size = host.size;
     if host.narrow_glyph_scale != 1.0 {
-        let font = &env.objc.borrow::<CGFontHostObject>(cg_font).font;
-        let rect = glyph_rect(font, size, glyph);
-        if rect.size.width < size * NARROW_GLYPH_WIDTH {
+        let is_narrow = match host.glyph_is_narrow.get(&guest_glyph).copied() {
+            Some(flag) => flag,
+            None => {
+                let font = &env.objc.borrow::<CGFontHostObject>(cg_font).font;
+                glyph_rect(font, size, real_glyph).size.width < size * NARROW_GLYPH_WIDTH
+            }
+        };
+        if is_narrow {
             return size * host.narrow_glyph_scale;
         }
     }
@@ -1226,11 +1266,18 @@ fn CTFontGetGlyphsForCharacters(
     ensure_fallbacks(env, font, &String::from_utf16_lossy(&units));
     let all_found = crate::font::map_utf16_glyphs(&mut units, |c| {
         let (font_index, glyph) = select_for_char(env, font, c);
-        if font_index == 0 {
+        let guest_glyph = if font_index == 0 {
             glyph
         } else {
             alias_for(env, font, font_index, glyph).unwrap_or(0)
+        };
+        if guest_glyph != 0 {
+            let host = env.objc.borrow_mut::<CTFontHostObject>(font);
+            if host.narrow_glyph_scale != 1.0 {
+                host.glyph_is_narrow.insert(guest_glyph, is_narrow_char(c));
+            }
         }
+        guest_glyph
     });
     for (i, glyph) in units.into_iter().enumerate() {
         env.mem.write(glyphs + i as GuestUSize, glyph);
@@ -1273,9 +1320,9 @@ fn CTFontGetBoundingRectsForGlyphs(
     let count: GuestUSize = count.try_into().unwrap();
     let mut union: Option<(CGFloat, CGFloat, CGFloat, CGFloat)> = None;
     for i in 0..count {
-        let glyph = env.mem.read(glyphs + i);
-        let (cg_font, glyph) = font_for_glyph(env, font, glyph);
-        let size = glyph_size(env, font, cg_font, glyph);
+        let guest_glyph = env.mem.read(glyphs + i);
+        let (cg_font, glyph) = font_for_glyph(env, font, guest_glyph);
+        let size = glyph_size(env, font, cg_font, guest_glyph, glyph);
         let rect = glyph_rect(
             &env.objc.borrow::<CGFontHostObject>(cg_font).font,
             size,
@@ -1346,9 +1393,9 @@ fn CTFontDrawGlyphs(
     // Each glyph may be from a different font, so draw them one at a time.
     let glyph_ptr: MutPtr<CGGlyph> = env.mem.alloc_and_write(0);
     for i in 0..count {
-        let glyph = env.mem.read(glyphs + i);
-        let (cg_font, glyph) = font_for_glyph(env, font, glyph);
-        let size = glyph_size(env, font, cg_font, glyph);
+        let guest_glyph = env.mem.read(glyphs + i);
+        let (cg_font, glyph) = font_for_glyph(env, font, guest_glyph);
+        let size = glyph_size(env, font, cg_font, guest_glyph, glyph);
         env.mem.write(glyph_ptr, glyph);
         show_glyphs_with_font(
             env,
@@ -1961,3 +2008,18 @@ pub const FUNCTIONS: FunctionExports = &[
     export_c_func!(CTParagraphStyleCreateCopy(_)),
     export_c_func!(CTParagraphStyleGetValueForSpecifier(_, _, _, _)),
 ];
+
+#[cfg(test)]
+mod tests {
+    use super::is_narrow_char;
+
+    #[test]
+    fn narrow_char_includes_wide_latin_and_excludes_cjk() {
+        for ch in ['W', 'M', 'w', 'm', 'N', 'E', '0', 'É', 'ß', 'ｱ'] {
+            assert!(is_narrow_char(ch), "expected {ch:?} to be narrow");
+        }
+        for ch in ['あ', 'ア', '漢', '한', 'Ｗ', 'Ｍ', '。', '「'] {
+            assert!(!is_narrow_char(ch), "expected {ch:?} to be full-width");
+        }
+    }
+}
