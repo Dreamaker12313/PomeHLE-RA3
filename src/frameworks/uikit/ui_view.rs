@@ -1150,8 +1150,11 @@ pub const CLASSES: ClassExports = objc_classes! {
                fromView:(id)other { // UIView*
     if other == nil {
         let window: id = msg![env; this window];
-        assert!(window != nil);
-        return msg![env; this convertPoint:point fromView:window]
+        if window != nil {
+            return msg![env; this convertPoint:point fromView:window];
+        }
+        let this_layer = env.objc.borrow::<UIViewHostObject>(this).layer;
+        return msg![env; this_layer convertPoint:point fromLayer:nil];
     }
     let this_layer = env.objc.borrow::<UIViewHostObject>(this).layer;
     let other_layer = env.objc.borrow::<UIViewHostObject>(other).layer;
@@ -1161,8 +1164,11 @@ pub const CLASSES: ClassExports = objc_classes! {
                  toView:(id)other { // UIView*
     if other == nil {
         let window: id = msg![env; this window];
-        assert!(window != nil);
-        return msg![env; this convertPoint:point toView:window]
+        if window != nil {
+            return msg![env; this convertPoint:point toView:window];
+        }
+        let this_layer = env.objc.borrow::<UIViewHostObject>(this).layer;
+        return msg![env; this_layer convertPoint:point toLayer:nil];
     }
     let this_layer = env.objc.borrow::<UIViewHostObject>(this).layer;
     let other_layer = env.objc.borrow::<UIViewHostObject>(other).layer;
@@ -1172,8 +1178,11 @@ pub const CLASSES: ClassExports = objc_classes! {
              fromView:(id)other { // UIView*
     if other == nil {
         let window: id = msg![env; this window];
-        assert!(window != nil);
-        return msg![env; this convertRect:rect fromView:window]
+        if window != nil {
+            return msg![env; this convertRect:rect fromView:window];
+        }
+        let this_layer = env.objc.borrow::<UIViewHostObject>(this).layer;
+        return msg![env; this_layer convertRect:rect fromLayer:nil];
     }
     let this_layer = env.objc.borrow::<UIViewHostObject>(this).layer;
     let other_layer = env.objc.borrow::<UIViewHostObject>(other).layer;
@@ -1183,8 +1192,11 @@ pub const CLASSES: ClassExports = objc_classes! {
                toView:(id)other { // UIView*
     if other == nil {
         let window: id = msg![env; this window];
-        assert!(window != nil);
-        return msg![env; this convertRect:rect toView:window]
+        if window != nil {
+            return msg![env; this convertRect:rect toView:window];
+        }
+        let this_layer = env.objc.borrow::<UIViewHostObject>(this).layer;
+        return msg![env; this_layer convertRect:rect toLayer:nil];
     }
     let this_layer = env.objc.borrow::<UIViewHostObject>(this).layer;
     let other_layer = env.objc.borrow::<UIViewHostObject>(other).layer;
