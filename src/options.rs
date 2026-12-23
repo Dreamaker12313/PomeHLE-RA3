@@ -135,6 +135,7 @@ pub struct Options {
     pub initial_orientation: DeviceOrientation,
     pub scale_hack: NonZeroU32,
     pub deadzone: f32,
+    pub analog_stick_scale: f32,
     pub analog_stick_tilt_controls: bool,
     pub x_tilt_range: f32,
     pub y_tilt_range: f32,
@@ -230,6 +231,7 @@ impl Default for Options {
             scale_hack: NonZeroU32::new(1).unwrap(),
             analog_stick_tilt_controls: true,
             deadzone: 0.1,
+            analog_stick_scale: 1.0,
             x_tilt_range: 60.0,
             y_tilt_range: 60.0,
             x_tilt_offset: 0.0,
@@ -411,6 +413,15 @@ impl Options {
             self.analog_stick_tilt_controls = false;
         } else if let Some(value) = arg.strip_prefix("--deadzone=") {
             self.deadzone = parse_degrees(value, "deadzone")?;
+        } else if let Some(value) = arg.strip_prefix("--analog-stick-scale=") {
+            let scale: f32 = value
+                .parse()
+                .ok()
+                .filter(|&s: &f32| s.is_finite() && (0.5..=2.0).contains(&s))
+                .ok_or_else(|| {
+                    "Invalid value for --analog-stick-scale= (expected 0.5..=2.0)".to_string()
+                })?;
+            self.analog_stick_scale = scale;
         } else if let Some(value) = arg.strip_prefix("--x-tilt-range=") {
             self.x_tilt_range = parse_degrees(value, "X tilt range")?;
         } else if let Some(value) = arg.strip_prefix("--y-tilt-range=") {

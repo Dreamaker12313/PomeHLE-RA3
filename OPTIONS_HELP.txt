@@ -115,13 +115,20 @@ Device options:
 
 Game controller options:
     --deadzone=...
-        Configures the size of the \"dead zone\" for analog stick inputs.
+        Configures the size of the radial \"dead zone\" for analog stick inputs.
 
-        The default value is 0.1, which means that 10% of the stick's range on
-        the X and Y axes around the center position will be collapsed into a
-        single point, so that movements in that range are ignored.
+        The default value is 0.1, which means that 10% of the stick's radial
+        range around the center position will be collapsed into a single point,
+        so that movements in that range are ignored.
 
         This is a floating-point (decimal) number between 0 and 1.
+
+    --analog-stick-scale=...
+        Scales analog thumbstick X and Y outputs after radial deadzone
+        normalization (clamped to [-1.0, 1.0]).
+
+        The default value is 1.0. Values between 0.5 and 2.0 are accepted
+        (for example, 1.2–1.4 on controllers whose diagonals under-report).
 
     --disable-analog-stick-tilt-controls
         Disables mapping of analog stick input to simulated rotation of the

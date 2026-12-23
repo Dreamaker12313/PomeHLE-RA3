@@ -374,7 +374,8 @@ pub fn handle_controllers(env: &mut Environment) {
     let Some(window) = env.window.as_ref() else {
         return;
     };
-    let snapshots = window.controller_snapshots(env.options.deadzone);
+    let snapshots =
+        window.controller_snapshots(env.options.deadzone, env.options.analog_stick_scale);
     state.updating = true;
     let disconnected: Vec<_> = state
         .controllers

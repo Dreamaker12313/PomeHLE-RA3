@@ -477,6 +477,53 @@ fn normalize_controller_axis(value: i16, deadzone: f32) -> f32 {
     ((value.abs() - deadzone).max(0.0) / (1.0 - deadzone)).copysign(value)
 }
 
+/// Normalize a 2D analog thumbstick pair using a radial (circular) deadzone
+/// and a small outer-rim saturation margin, matching real iOS
+/// `GameController.framework` / MFi HID stick calibration.
+///
+/// Applying a 1D deadzone independently to X and Y shrinks diagonal deflection
+/// and creates a cross-shaped deadzone along the axes; radial normalization
+/// preserves full diagonal deflection and exact stick angle. An optional
+/// `stick_scale` (default `1.0`) scales each axis and clamps to `[-1.0, 1.0]`.
+fn normalize_controller_stick(
+    raw_x: i16,
+    raw_y: i16,
+    deadzone: f32,
+    stick_scale: f32,
+) -> (f32, f32) {
+    let deadzone = if deadzone.is_finite() {
+        deadzone.clamp(0.0, 1.0)
+    } else {
+        0.0
+    };
+    if deadzone == 1.0 {
+        return (0.0, 0.0);
+    }
+    let x = (raw_x as f32 / i16::MAX as f32).clamp(-1.0, 1.0);
+    let y = (raw_y as f32 / i16::MAX as f32).clamp(-1.0, 1.0);
+    let mag = x.hypot(y);
+    if mag <= deadzone || mag == 0.0 {
+        return (0.0, 0.0);
+    }
+    // Physical circular thumbsticks often stop around ~0.95 radial magnitude
+    // along diagonals due to gate tolerances; saturate at 0.95 so full rim
+    // deflection reliably reaches 1.0 in every direction.
+    const STICK_OUTER_MAX: f32 = 0.95;
+    let outer = STICK_OUTER_MAX.max(deadzone);
+    let scaled_mag = if outer <= deadzone {
+        1.0
+    } else {
+        ((mag - deadzone) / (outer - deadzone)).clamp(0.0, 1.0)
+    };
+    let axis_scale = if stick_scale.is_finite() && stick_scale > 0.0 {
+        stick_scale
+    } else {
+        1.0
+    };
+    let factor = (scaled_mag / mag) * axis_scale;
+    ((x * factor).clamp(-1.0, 1.0), (y * factor).clamp(-1.0, 1.0))
+}
+
 /// Hysteresis prevents noisy triggers from chattering at the press threshold.
 fn trigger_pressed(value: i16, held: bool) -> bool {
     value as f32 / i16::MAX as f32 >= if held { 0.4 } else { 0.5 }
@@ -720,58 +767,59 @@ impl Window {
     }
 
     /// Report connected host controllers, with neutral input while unfocused.
-    /// Stick axes use the supplied deadzone; triggers retain their full range.
-    pub fn controller_snapshots(&self, deadzone: f32) -> Vec<ControllerSnapshot> {
+    /// Stick pairs use a radial deadzone; triggers retain their full range.
+    pub fn controller_snapshots(&self, deadzone: f32, stick_scale: f32) -> Vec<ControllerSnapshot> {
         use sdl2::controller::{Axis, Button};
         let snapshots: Vec<ControllerSnapshot> = self
             .controllers
             .iter()
             .filter(|c| c.attached())
-            .map(|c| ControllerSnapshot {
-                instance_id: c.instance_id(),
-                name: c.name(),
-                axes: [
-                    Axis::LeftX,
-                    Axis::LeftY,
-                    Axis::RightX,
-                    Axis::RightY,
-                    Axis::TriggerLeft,
-                    Axis::TriggerRight,
-                ]
-                .map(|axis| {
-                    let value = c.axis(axis);
-                    if matches!(axis, Axis::TriggerLeft | Axis::TriggerRight) {
-                        normalize_controller_axis(value.max(0), 0.0)
-                    } else {
-                        normalize_controller_axis(value, deadzone)
-                    }
-                }),
-                buttons: [
-                    Button::A,
-                    Button::B,
-                    Button::X,
-                    Button::Y,
-                    Button::Back,
-                    Button::Guide,
-                    Button::Start,
-                    Button::LeftStick,
-                    Button::RightStick,
-                    Button::LeftShoulder,
-                    Button::RightShoulder,
-                    Button::DPadUp,
-                    Button::DPadDown,
-                    Button::DPadLeft,
-                    Button::DPadRight,
-                    Button::Misc1,
-                    Button::Paddle1,
-                    Button::Paddle2,
-                    Button::Paddle3,
-                    Button::Paddle4,
-                    Button::Touchpad,
-                ]
-                .into_iter()
-                .filter(|&b| c.button(b))
-                .collect(),
+            .map(|c| {
+                let (lx, ly) = normalize_controller_stick(
+                    c.axis(Axis::LeftX),
+                    c.axis(Axis::LeftY),
+                    deadzone,
+                    stick_scale,
+                );
+                let (rx, ry) = normalize_controller_stick(
+                    c.axis(Axis::RightX),
+                    c.axis(Axis::RightY),
+                    deadzone,
+                    stick_scale,
+                );
+                let lt = normalize_controller_axis(c.axis(Axis::TriggerLeft).max(0), 0.0);
+                let rt = normalize_controller_axis(c.axis(Axis::TriggerRight).max(0), 0.0);
+                ControllerSnapshot {
+                    instance_id: c.instance_id(),
+                    name: c.name(),
+                    axes: [lx, ly, rx, ry, lt, rt],
+                    buttons: [
+                        Button::A,
+                        Button::B,
+                        Button::X,
+                        Button::Y,
+                        Button::Back,
+                        Button::Guide,
+                        Button::Start,
+                        Button::LeftStick,
+                        Button::RightStick,
+                        Button::LeftShoulder,
+                        Button::RightShoulder,
+                        Button::DPadUp,
+                        Button::DPadDown,
+                        Button::DPadLeft,
+                        Button::DPadRight,
+                        Button::Misc1,
+                        Button::Paddle1,
+                        Button::Paddle2,
+                        Button::Paddle3,
+                        Button::Paddle4,
+                        Button::Touchpad,
+                    ]
+                    .into_iter()
+                    .filter(|&b| c.button(b))
+                    .collect(),
+                }
             })
             .map(|snapshot| snapshot.with_focus(self.controller_input_focused))
             .collect();
@@ -2233,8 +2281,14 @@ impl Window {
                     Button::RightShoulder,
                 )
             };
-            x += normalize_controller_axis(controller.axis(x_axis), options.deadzone);
-            y += normalize_controller_axis(controller.axis(y_axis), options.deadzone);
+            let (sx, sy) = normalize_controller_stick(
+                controller.axis(x_axis),
+                controller.axis(y_axis),
+                options.deadzone,
+                options.analog_stick_scale,
+            );
+            x += sx;
+            y += sy;
             let mapped = |button| match button {
                 Button::RightStick => options
                     .button_to_touch
@@ -3108,7 +3162,9 @@ fn p2g_input_viewport((x, y, w, h): (i32, i32, u32, u32)) -> (i32, i32, u32, u32
 
 #[cfg(test)]
 mod controller_input_tests {
-    use super::{normalize_controller_axis, trigger_pressed, ControllerSnapshot};
+    use super::{
+        normalize_controller_axis, normalize_controller_stick, trigger_pressed, ControllerSnapshot,
+    };
 
     #[test]
     fn camera_swipe_seeds_moves_continuously_and_releases() {
@@ -3218,6 +3274,35 @@ mod controller_input_tests {
         for deadzone in [1.0, 2.0, f32::NAN] {
             assert!(normalize_controller_axis(i16::MAX, deadzone).is_finite());
         }
+    }
+
+    #[test]
+    fn radial_stick_preserves_full_diagonal_and_optional_scale() {
+        // Full 45-degree diagonal on a circular stick (~0.707 per axis) must
+        // retain full radial magnitude 1.0 instead of shrinking under an axial
+        // deadzone.
+        let diag = (i16::MAX as f32 * std::f32::consts::FRAC_1_SQRT_2) as i16;
+        let (dx, dy) = normalize_controller_stick(diag, diag, 0.1, 1.0);
+        assert!((dx.hypot(dy) - 1.0).abs() < 0.002);
+        assert!((dx - dy).abs() < 0.001);
+
+        // Slightly recessed physical circular gate (~0.68 per axis, r ~= 0.96)
+        // still reaches full 1.0 radial deflection via outer-rim saturation.
+        let recessed = (i16::MAX as f32 * 0.68) as i16;
+        let (rx, ry) = normalize_controller_stick(recessed, recessed, 0.1, 1.0);
+        assert!((rx.hypot(ry) - 1.0).abs() < 0.002);
+
+        // Off-cardinal tilt does not snap the minor axis to zero.
+        let (ox, oy) = normalize_controller_stick(32000, 2500, 0.1, 1.0);
+        assert!(ox > 0.99 && oy > 0.07);
+
+        // Inside radial deadzone stays neutral.
+        assert_eq!(normalize_controller_stick(2000, 2000, 0.1, 1.0), (0.0, 0.0));
+
+        // Optional stick scale boosts diagonals and clamps each axis to 1.0.
+        let (sx, sy) = normalize_controller_stick(diag, diag, 0.1, 1.4);
+        assert!(sx > 0.98 && sx <= 1.0);
+        assert!(sy > 0.98 && sy <= 1.0);
     }
 
     #[test]
