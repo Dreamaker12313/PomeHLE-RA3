@@ -189,10 +189,11 @@ fn AudioServicesPlaySystemSound(env: &mut Environment, sys_sound_id: SystemSound
                 );
             }
         } else {
-            panic!(
-                "Incorrect/unsupported system sound {:x} played!",
+            log!(
+                "Warning: ignoring unknown/unsupported system sound {:#x}",
                 sys_sound_id
             );
+            return;
         }
     }
     let state = &mut env.framework_state.audio_toolbox.audio_services;
