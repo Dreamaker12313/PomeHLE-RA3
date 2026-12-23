@@ -1719,7 +1719,12 @@ pub const CLASSES: ClassExports = objc_classes! {
     // TODO: avoid copy?
     let path = to_rust_string(env, path);
     let Ok(bytes) = env.fs.read(GuestPath::new(&path)) else {
-        assert!(error.is_null()); // TODO: error handling
+        if !error.is_null() {
+            let domain = get_static_str(env, super::ns_error::NSCocoaErrorDomain);
+            let code: NSInteger = super::ns_error::NSFileReadNoSuchFileError;
+            let err: id = msg_class![env; NSError errorWithDomain:domain code:code userInfo:nil];
+            env.mem.write(error, err);
+        }
         release(env, this);
         return nil;
     };
@@ -1730,6 +1735,14 @@ pub const CLASSES: ClassExports = objc_classes! {
             log!(
                 "Warning: initWithContentsOfFile:encoding:error: could not decode file as encoding {encoding:#x}"
             );
+            if !error.is_null() {
+                let domain = get_static_str(env, super::ns_error::NSCocoaErrorDomain);
+                // NSFileReadInapplicableStringEncodingError = 261
+                let code: NSInteger = 261;
+                let err: id =
+                    msg_class![env; NSError errorWithDomain:domain code:code userInfo:nil];
+                env.mem.write(error, err);
+            }
             release(env, this);
             return nil;
         }
@@ -1743,7 +1756,12 @@ pub const CLASSES: ClassExports = objc_classes! {
                        error:(MutPtr<id>)error { // NSError**
     let data: id = msg_class![env; NSData dataWithContentsOfURL:url];
     if data == nil {
-        assert!(error.is_null()); // TODO: error handling
+        if !error.is_null() {
+            let domain = get_static_str(env, super::ns_error::NSCocoaErrorDomain);
+            let code: NSInteger = super::ns_error::NSFileReadNoSuchFileError;
+            let err: id = msg_class![env; NSError errorWithDomain:domain code:code userInfo:nil];
+            env.mem.write(error, err);
+        }
         release(env, this);
         return nil;
     }

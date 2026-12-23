@@ -105,13 +105,35 @@ fn freeaddrinfo(env: &mut Environment, addrinfo: MutPtr<addrinfo>) {
 }
 
 fn gethostbyname(env: &mut Environment, name: ConstPtr<u8>) -> MutPtr<hostent> {
-    log!(
-        "TODO: gethostbyname({:?} \"{}\") => NULL",
-        name,
-        env.mem.cstr_at_utf8(name).unwrap()
-    );
-    // TODO: set h_errno
-    Ptr::null()
+    set_h_errno(env, H_ERRNO_SUCCESS);
+    let hostname = if name.is_null() {
+        "localhost".to_owned()
+    } else {
+        env.mem.cstr_at_utf8(name).unwrap_or_default().to_owned()
+    };
+    let addresses =
+        resolve_host_addresses(&hostname, env.options.network_access).unwrap_or_default();
+    let Some(ipv4) = addresses.into_iter().find_map(|addr| match addr {
+        IpAddr::V4(v4) => Some(v4),
+        IpAddr::V6(_) => None,
+    }) else {
+        log_dbg!(
+            "gethostbyname({:?} \"{}\") => NULL (HOST_NOT_FOUND)",
+            name,
+            hostname
+        );
+        set_h_errno(env, H_ERRNO_HOST_NOT_FOUND);
+        return Ptr::null();
+    };
+    if env.libc_state.netdb.dummy_hostent_ptr != 0 {
+        let old: MutPtr<u8> = MutPtr::from_bits(env.libc_state.netdb.dummy_hostent_ptr);
+        env.mem.free(old.cast());
+    }
+    let octets = ipv4.octets();
+    let ptr = alloc_hostent(env, &octets, AF_INET, &hostname);
+    env.libc_state.netdb.dummy_hostent_ptr = ptr;
+    log_dbg!("gethostbyname(\"{}\") => {} ({:#x})", hostname, ipv4, ptr);
+    MutPtr::from_bits(ptr)
 }
 
 fn gethostent(_env: &mut Environment) -> MutPtr<hostent> {

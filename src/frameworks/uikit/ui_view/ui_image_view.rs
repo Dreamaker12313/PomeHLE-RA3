@@ -8,7 +8,7 @@
 use crate::frameworks::core_graphics::cg_image::CGImageRef;
 use crate::frameworks::core_graphics::{CGPoint, CGRect, CGSize};
 use crate::frameworks::foundation::ns_string::get_static_str;
-use crate::frameworks::foundation::NSTimeInterval;
+use crate::frameworks::foundation::{NSInteger, NSTimeInterval};
 use crate::objc::{
     id, impl_HostObject_with_superclass, msg, msg_super, nil, objc_classes, release, retain,
     todo_objc_setter, ClassExports, NSZonePtr,
@@ -22,6 +22,9 @@ struct UIImageViewHostObject {
     /// `UIImage*`
     highlighted_image: id,
     highlighted: bool,
+    animation_duration: NSTimeInterval,
+    animation_repeat_count: NSInteger,
+    animating: bool,
 }
 impl_HostObject_with_superclass!(UIImageViewHostObject);
 
@@ -61,7 +64,7 @@ pub const CLASSES: ClassExports = objc_classes! {
         superclass: _,
         image,
         highlighted_image,
-        highlighted: _,
+        ..
     } = env.objc.borrow(this);
     release(env, image);
     release(env, highlighted_image);
@@ -116,8 +119,22 @@ pub const CLASSES: ClassExports = objc_classes! {
     () = msg![env; this setImage:first_image];
 }
 
+- (NSTimeInterval)animationDuration {
+    env.objc.borrow::<UIImageViewHostObject>(this).animation_duration
+}
+
 - (())setAnimationDuration:(NSTimeInterval)duration {
+    env.objc.borrow_mut::<UIImageViewHostObject>(this).animation_duration = duration;
     todo_objc_setter!(this, duration);
+}
+
+- (NSInteger)animationRepeatCount {
+    env.objc.borrow::<UIImageViewHostObject>(this).animation_repeat_count
+}
+
+- (())setAnimationRepeatCount:(NSInteger)repeat_count {
+    env.objc.borrow_mut::<UIImageViewHostObject>(this).animation_repeat_count = repeat_count;
+    todo_objc_setter!(this, repeat_count);
 }
 
 - (bool)isHighlighted {
@@ -142,11 +159,17 @@ pub const CLASSES: ClassExports = objc_classes! {
     update_image_contents(env, this);
 }
 
+- (bool)isAnimating {
+    env.objc.borrow::<UIImageViewHostObject>(this).animating
+}
+
 - (())startAnimating {
+    env.objc.borrow_mut::<UIImageViewHostObject>(this).animating = true;
     log!("TODO: [(UIImageView*) {:?} startAnimating]", this);
 }
 
 - (())stopAnimating {
+    env.objc.borrow_mut::<UIImageViewHostObject>(this).animating = false;
     log!("TODO: [(UIImageView*) {:?} stopAnimating]", this);
 }
 

@@ -10,7 +10,7 @@
 
 use super::cf_allocator::{kCFAllocatorDefault, CFAllocatorRef};
 use super::CFIndex;
-use crate::dyld::{export_c_func, FunctionExports};
+use crate::dyld::{export_c_func, ConstantExports, FunctionExports, HostConstant};
 use crate::frameworks::core_foundation::cf_string::{
     kCFStringEncodingASCII, kCFStringEncodingUTF8, CFStringEncoding, CFStringRef,
 };
@@ -940,6 +940,23 @@ const FILE_LAST_MODIFICATION_TIME: &str = "kCFURLFileLastModificationTime";
 const FILE_LENGTH: &str = "kCFURLFileLength";
 
 const FILE_POSIX_MODE: &str = "kCFURLFilePOSIXMode";
+
+pub const CONSTANTS: ConstantExports = &[
+    ("_kCFURLFileExists", HostConstant::NSString(FILE_EXISTS)),
+    (
+        "_kCFURLFileDirectoryContents",
+        HostConstant::NSString(FILE_DIRECTORY_CONTENTS),
+    ),
+    ("_kCFURLFileLength", HostConstant::NSString(FILE_LENGTH)),
+    (
+        "_kCFURLFileLastModificationTime",
+        HostConstant::NSString(FILE_LAST_MODIFICATION_TIME),
+    ),
+    (
+        "_kCFURLFilePOSIXMode",
+        HostConstant::NSString(FILE_POSIX_MODE),
+    ),
+];
 
 pub const kCFURLComponentFragment: CFURLComponentType = 12;
 

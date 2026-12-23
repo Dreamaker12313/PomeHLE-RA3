@@ -100,9 +100,11 @@ pub const O_NOCTTY: OpenFlag = 0x20000;
 /// File control command flags.
 /// This alias is for readability, POSIX just uses `int`.
 pub type FileControlCommand = i32;
-const F_GETFD: FileControlCommand = 1;
 const F_DUPFD: FileControlCommand = 0;
+const F_GETFD: FileControlCommand = 1;
 const F_SETFD: FileControlCommand = 2;
+const F_GETFL: FileControlCommand = 3;
+const F_SETFL: FileControlCommand = 4;
 const F_GETLK: FileControlCommand = 7;
 const F_SETLK: FileControlCommand = 8;
 const F_RDADVISE: FileControlCommand = 44;
@@ -1122,6 +1124,29 @@ fn fcntl(
             }
             let file = env.libc_state.posix_io.file_for_fd(fd).unwrap();
             file.flags = flags;
+        }
+        F_GETFL => {
+            if is_socket(env, fd) {
+                return O_RDWR;
+            }
+            if let Some(file) = env.libc_state.posix_io.file_for_fd(fd) {
+                return file.flags;
+            }
+            set_errno(env, EBADF);
+            return -1;
+        }
+        F_SETFL => {
+            let flags: i32 = args.start().next(env);
+            if is_socket(env, fd) {
+                log_dbg!("TODO: fcntl({} (socket), F_SETFL, {:#x}) => 0", fd, flags);
+                return 0;
+            }
+            if let Some(file) = env.libc_state.posix_io.file_for_fd(fd) {
+                file.flags = flags;
+                return 0;
+            }
+            set_errno(env, EBADF);
+            return -1;
         }
         F_GETLK => {
             let lock_ptr: MutPtr<flock> = args.start().next(env);

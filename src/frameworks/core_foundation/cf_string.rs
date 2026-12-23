@@ -128,10 +128,15 @@ fn CFStringCreateWithCharacters(
 
 pub type CFStringEncoding = u32;
 pub const kCFStringEncodingMacRoman: CFStringEncoding = 0;
+pub const kCFStringEncodingDOSJapanese: CFStringEncoding = 0x0420;
+pub const kCFStringEncodingDOSChineseSimplif: CFStringEncoding = 0x0421;
+pub const kCFStringEncodingDOSKorean: CFStringEncoding = 0x0422;
+pub const kCFStringEncodingWindowsLatin1: CFStringEncoding = 0x0500;
 pub const kCFStringEncodingASCII: CFStringEncoding = 0x600;
 pub const kCFStringEncodingGB_18030_2000: CFStringEncoding = 0x0632;
 pub const kCFStringEncodingEUC_CN: CFStringEncoding = 0x0930;
 pub const kCFStringEncodingEUC_KR: CFStringEncoding = 0x0940;
+pub const kCFStringEncodingShiftJIS: CFStringEncoding = 0x0A01;
 pub const kCFStringEncodingUTF8: CFStringEncoding = 0x8000100;
 pub const kCFStringEncodingUnicode: CFStringEncoding = 0x100;
 pub const kCFStringEncodingUTF16: CFStringEncoding = kCFStringEncodingUnicode;
@@ -143,10 +148,15 @@ fn CFStringIsEncodingAvailable(_env: &mut Environment, encoding: CFStringEncodin
     matches!(
         encoding,
         kCFStringEncodingMacRoman
+            | kCFStringEncodingDOSJapanese
+            | kCFStringEncodingDOSChineseSimplif
+            | kCFStringEncodingDOSKorean
+            | kCFStringEncodingWindowsLatin1
             | kCFStringEncodingASCII
             | kCFStringEncodingGB_18030_2000
             | kCFStringEncodingEUC_CN
             | kCFStringEncodingEUC_KR
+            | kCFStringEncodingShiftJIS
             | kCFStringEncodingUTF8
             | kCFStringEncodingUTF16
             | kCFStringEncodingUTF16BE
@@ -252,10 +262,16 @@ pub fn CFStringConvertEncodingToNSStringEncoding(
 ) -> ns_string::NSStringEncoding {
     match encoding {
         kCFStringEncodingMacRoman => ns_string::NSMacOSRomanStringEncoding,
+        kCFStringEncodingDOSJapanese | kCFStringEncodingShiftJIS => {
+            ns_string::NSShiftJISStringEncoding
+        }
+        kCFStringEncodingDOSChineseSimplif | kCFStringEncodingEUC_CN => {
+            ns_string::NSEUCCNStringEncoding
+        }
+        kCFStringEncodingDOSKorean | kCFStringEncodingEUC_KR => ns_string::NSEUCKRStringEncoding,
+        kCFStringEncodingWindowsLatin1 => ns_string::NSWindowsCP1252StringEncoding,
         kCFStringEncodingASCII => ns_string::NSASCIIStringEncoding,
         kCFStringEncodingGB_18030_2000 => ns_string::NSGB18030StringEncoding,
-        kCFStringEncodingEUC_CN => ns_string::NSEUCCNStringEncoding,
-        kCFStringEncodingEUC_KR => ns_string::NSEUCKRStringEncoding,
         kCFStringEncodingUTF8 => ns_string::NSUTF8StringEncoding,
         kCFStringEncodingUTF16 => ns_string::NSUTF16StringEncoding,
         kCFStringEncodingUTF16BE => ns_string::NSUTF16BigEndianStringEncoding,
@@ -270,6 +286,8 @@ fn CFStringConvertNSStringEncodingToEncoding(
 ) -> CFStringEncoding {
     match encoding {
         ns_string::NSMacOSRomanStringEncoding => kCFStringEncodingMacRoman,
+        ns_string::NSShiftJISStringEncoding => kCFStringEncodingShiftJIS,
+        ns_string::NSWindowsCP1252StringEncoding => kCFStringEncodingWindowsLatin1,
         ns_string::NSASCIIStringEncoding => kCFStringEncodingASCII,
         ns_string::NSGB18030StringEncoding => kCFStringEncodingGB_18030_2000,
         ns_string::NSEUCCNStringEncoding => kCFStringEncodingEUC_CN,

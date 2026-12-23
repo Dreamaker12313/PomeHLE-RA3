@@ -24,7 +24,9 @@
 use crate::dyld::{export_c_func, FunctionExports};
 use crate::libc::errno::EAFNOSUPPORT;
 use crate::libc::errno::ENOTCONN;
-use crate::libc::errno::{set_errno, EBADF, ECONNRESET, EINVAL, EPROTONOSUPPORT};
+use crate::libc::errno::{
+    set_errno, EBADF, ECONNREFUSED, ECONNRESET, EINVAL, ENETUNREACH, EPROTONOSUPPORT,
+};
 use crate::libc::posix_io::POLLERR;
 use crate::libc::posix_io::POLLHUP;
 use crate::libc::posix_io::POLLIN;
@@ -60,6 +62,7 @@ const SO_DEBUG: i32 = 0x1;
 const SO_REUSEADDR: i32 = 0x4;
 const SO_BROADCAST: i32 = 0x20;
 const SO_ERROR: i32 = 0x1007;
+const SO_NOSIGPIPE: i32 = 0x1022;
 
 #[allow(non_camel_case_types)]
 pub type sa_family_t = u8;
@@ -207,20 +210,25 @@ fn socket(env: &mut Environment, domain: i32, type_: i32, protocol: i32) -> File
     // TODO: handle errno properly
     set_errno(env, 0);
 
-    if !env.options.network_access {
+    // On real iOS (even in Airplane Mode), `socket()` always succeeds and
+    // returns a local descriptor; network access is gated when actual host I/O
+    // (`bind`, `connect`, `sendto`) is attempted.
+    if domain != AF_INET {
         log_dbg!(
-            "Network access is disabled, socket({}, {}, {}) => -1",
+            "Unsupported socket domain: socket({}, {}, {}) => -1",
             domain,
             type_,
             protocol
         );
+        set_errno(env, EAFNOSUPPORT);
+        return -1;
+    }
+    if (type_ != SOCK_STREAM && type_ != SOCK_DGRAM)
+        || (protocol != IPPROTO_TCP && protocol != IPPROTO_UDP && protocol != 0)
+    {
         set_errno(env, EPROTONOSUPPORT);
         return -1;
     }
-
-    assert_eq!(domain, AF_INET);
-    assert!(type_ == SOCK_STREAM || type_ == SOCK_DGRAM);
-    assert!(protocol == IPPROTO_TCP || protocol == IPPROTO_UDP || protocol == 0);
 
     let fd = find_or_create_socket(env);
     assert!(!State::get(env).sockets.contains_key(&fd));
@@ -315,21 +323,32 @@ fn setsockopt(
 
     assert!(type_ == SOCK_STREAM || type_ == SOCK_DGRAM);
 
-    assert_eq!(level, SOL_SOCKET);
-    // TODO: SO_REUSEADDR is not supported in std::net (and not so portable)
-    assert!(option_name == SO_REUSEADDR || option_name == SO_BROADCAST);
+    if level == SOL_SOCKET
+        && matches!(option_name, SO_REUSEADDR | SO_BROADCAST | SO_NOSIGPIPE)
+        && option_len == guest_size_of::<i32>()
+    {
+        let tmp: ConstPtr<i32> = option_value.cast();
+        let val = env.mem.read(tmp);
+        let options = &mut State::get_mut(env)
+            .sockets
+            .get_mut(&socket)
+            .unwrap()
+            .options;
+        if val != 0 {
+            options.insert(option_name);
+        } else {
+            options.remove(&option_name);
+        }
+        return 0;
+    }
 
-    assert_eq!(option_len, guest_size_of::<i32>());
-    let tmp: ConstPtr<i32> = option_value.cast();
-    assert_eq!(env.mem.read(tmp), 1);
-
-    let options = &mut State::get_mut(env)
-        .sockets
-        .get_mut(&socket)
-        .unwrap()
-        .options;
-    options.insert(option_name);
-
+    log_dbg!(
+        "Warning: ignoring unhandled setsockopt({}, level={:#x}, opt={:#x}, len={})",
+        socket,
+        level,
+        option_name,
+        option_len
+    );
     0 // Success
 }
 
@@ -375,6 +394,12 @@ fn bind(
 ) -> i32 {
     // TODO: handle errno properly
     set_errno(env, 0);
+
+    if !env.options.network_access {
+        log_dbg!("Network access is disabled, bind({}) => -1", socket);
+        set_errno(env, ENETUNREACH);
+        return -1;
+    }
 
     let Some(socket_host_object) = State::get(env).sockets.get(&socket) else {
         set_errno(env, EBADF);
@@ -487,13 +512,30 @@ fn connect(
     let socket_address = sockaddr_val.to_sockaddr_v4();
     log_dbg!("connect: socket address {:?}", socket_address);
 
+    if !env.options.network_access {
+        log_dbg!("Network access is disabled, connect({}) => -1", socket);
+        set_errno(env, ENETUNREACH);
+        return -1;
+    }
+
     assert!(State::get(env)
         .sockets
         .get(&socket)
         .unwrap()
         .tcp_stream
         .is_none());
-    let host_stream = TcpStream::connect(socket_address).unwrap();
+    let host_stream = match TcpStream::connect(socket_address) {
+        Ok(stream) => stream,
+        Err(err) => {
+            log_dbg!("connect({}, {:?}) failed: {}", socket, socket_address, err);
+            let code = match err.kind() {
+                io::ErrorKind::ConnectionRefused => ECONNREFUSED,
+                _ => ENETUNREACH,
+            };
+            set_errno(env, code);
+            return -1;
+        }
+    };
     // We set host socket as non-blocking in order to have
     // more control of how and when it's used
     host_stream.set_nonblocking(true).unwrap();
@@ -1073,6 +1115,11 @@ fn sendto(
     dest_address: MutPtr<sockaddr>,
     dest_address_len: socklen_t,
 ) -> i32 {
+    if !env.options.network_access {
+        log_dbg!("Network access is disabled, sendto({}) => -1", socket);
+        set_errno(env, ENETUNREACH);
+        return -1;
+    }
     // TODO: handle errno properly
     set_errno(env, 0);
 

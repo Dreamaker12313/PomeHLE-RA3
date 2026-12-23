@@ -209,6 +209,19 @@ pub const CLASSES: ClassExports = objc_classes! {
     nil
 }
 
++ (id)pathForResource:(id)name // NSString*
+               ofType:(id)extension // NSString*
+          inDirectory:(id)bundle_path { // NSString*
+    if bundle_path == nil {
+        return nil;
+    }
+    let bundle: id = msg![env; this bundleWithPath:bundle_path];
+    if bundle == nil {
+        return nil;
+    }
+    msg![env; bundle pathForResource:name ofType:extension]
+}
+
 - (id)initWithPath:(id)path { // NSString*
     // Only directories can be bundles.
     let mut is_dir = false;

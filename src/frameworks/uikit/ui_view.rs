@@ -686,6 +686,20 @@ pub const CLASSES: ClassExports = objc_classes! {
     env.objc.borrow::<UIViewHostObject>(this).superview
 }
 
+- (bool)isDescendantOfView:(id)view {
+    if view == nil {
+        return false;
+    }
+    let mut current = this;
+    while current != nil {
+        if current == view {
+            return true;
+        }
+        current = msg![env; current superview];
+    }
+    false
+}
+
 - (id)window {
     // Looks up window in the superview hierarchy
     // TODO: cache the result somehow?
