@@ -6,11 +6,12 @@ This is **PomeHLE**, an unofficial fork of [touchHLE](https://github.com/touchHL
 
 - Follow the [multi-agent development protocol](dev-docs/agent-workflow.md).
   The agent answering the user leads the work and independently reviews the
-  result. Prefer CodeBuddy for delegated work when available.
-- Assign routine Git work to CodeBuddy CLI when available, including required
-  checks and user-authorized commits and pushes. The lead specifies the files
-  and destination branch, then independently verifies the commit and remote
-  result. Do not push without the user's authorization.
+  result.
+- The user pre-authorizes committing and pushing completed, verified changes
+  without asking for confirmation first. Always run required checks before
+  committing/pushing, keep unrelated WIP changes unstaged, independently verify
+  the commit and remote result, and never run destructive Git operations
+  (e.g. force-push or hard reset) without explicit authorization.
 - Give each worker an explicit task ID, scope and acceptance criteria.
   Record evidence, decisions and pending tasks in the
   [game compatibility log](dev-docs/game-compatibility.md).
