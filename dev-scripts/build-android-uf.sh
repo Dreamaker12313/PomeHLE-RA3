@@ -52,5 +52,22 @@ VERSION="$(cd "$ROOT" && cargo run -q --package PomeHLE_version)"
 # The launcher's update check looks for this name (see checkForUpdate).
 OUT="$ROOT/PomeHLE_${VERSION}_Android_AArch64.apk"
 cp app/build/outputs/apk/release/app-release.apk "$OUT"
+
+# AGP omits V1/V2 signatures when minSdk >= 28 and V3 is enabled; explicitly
+# sign with V1 + V2 + V3 via apksigner so OEM installers and sideloading tools
+# that check V1/V2 signatures accept the APK without requiring re-signing.
+APKSIGNER="$(find "${ANDROID_HOME:-$HOME/Library/Android/sdk}/build-tools" -name apksigner 2>/dev/null | sort -V | tail -n 1)"
+if [ -n "$APKSIGNER" ]; then
+    "$APKSIGNER" sign \
+        --v1-signing-enabled true \
+        --v2-signing-enabled true \
+        --v3-signing-enabled true \
+        --ks "$KEYSTORE" \
+        --ks-key-alias "$KEY_ALIAS" \
+        --ks-pass env:POMEHLE_KEYSTORE_PASSWORD \
+        --key-pass env:POMEHLE_KEYSTORE_PASSWORD \
+        "$OUT"
+fi
+
 echo
 echo "Built $OUT"
