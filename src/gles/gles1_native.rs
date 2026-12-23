@@ -12,6 +12,7 @@ use super::gles_generic::GLES;
 use super::util::{pad_paletted_data, try_decode_pvrtc, PalettedTextureFormat};
 use super::GLESContext;
 use crate::window::{GLContext, GLVersion, Window};
+use std::collections::HashMap;
 use std::ffi::{CStr, CString};
 use std::marker::PhantomData;
 use std::sync::OnceLock;
@@ -55,11 +56,58 @@ struct MsaaResolveState {
     resolve_texture_size: Option<(GLsizei, GLsizei)>,
 }
 
+/// Per-context tracking of renderbuffer bindings and allocated storage.
+///
+/// Desktop/x86 Android emulators (e.g. MuMu, LDPlayer, Android Emulator) often
+/// translate OpenGL ES 1.1 `OES_framebuffer_object` calls with quirks that real
+/// mobile GPUs do not exhibit:
+/// - rejecting `GL_DEPTH_COMPONENT16_OES` or `GL_RGBA8_OES` in
+///   `glRenderbufferStorageOES`,
+/// - returning `0` from `glGetRenderbufferParameterivOES` for width/height, or
+/// - rejecting specific color+depth format pairs in
+///   `glCheckFramebufferStatusOES`.
+///
+/// Tracking each renderbuffer's last allocated `(width, height, format)`
+/// lets us supply safe format fallbacks, rescue broken size queries, and log
+/// exact FBO status diagnostics if a framebuffer is still incomplete.
+#[derive(Default)]
+struct RenderbufferTracking {
+    bound: GLuint,
+    storage: HashMap<GLuint, (GLsizei, GLsizei, GLenum)>,
+}
+
+const GL_DEPTH_COMPONENT16_OES: GLenum = 0x81A5;
+const GL_DEPTH_COMPONENT24_OES: GLenum = 0x81A6;
+const GL_DEPTH24_STENCIL8_OES: GLenum = 0x88F0;
+const GL_RGBA8_OES: GLenum = 0x8058;
+const GL_RGB8_OES: GLenum = 0x8051;
+const GL_RGBA4_OES: GLenum = 0x8056;
+const GL_RGB5_A1_OES: GLenum = 0x8057;
+const GL_RGB565_OES: GLenum = 0x8D62;
+const GL_MAX_RENDERBUFFER_SIZE_OES: GLenum = 0x84E8;
+
+/// Ordered fallback internal formats within the same attachment class when a
+/// host OpenGL ES 1.1 driver rejects the requested `glRenderbufferStorageOES`
+/// format or reports an incompatible FBO attachment combination.
+fn renderbuffer_format_fallbacks(internalformat: GLenum) -> &'static [GLenum] {
+    match internalformat {
+        GL_DEPTH_COMPONENT16_OES => &[GL_DEPTH_COMPONENT24_OES, GL_DEPTH24_STENCIL8_OES],
+        GL_DEPTH_COMPONENT24_OES => &[GL_DEPTH_COMPONENT16_OES, GL_DEPTH24_STENCIL8_OES],
+        GL_DEPTH24_STENCIL8_OES => &[GL_DEPTH_COMPONENT24_OES, GL_DEPTH_COMPONENT16_OES],
+        GL_RGBA8_OES => &[GL_RGBA4_OES, GL_RGB5_A1_OES, GL_RGB565_OES],
+        GL_RGB8_OES => &[GL_RGB565_OES, GL_RGBA4_OES],
+        GL_RGB565_OES => &[GL_RGBA8_OES, GL_RGBA4_OES],
+        GL_RGBA4_OES => &[GL_RGBA8_OES, GL_RGB5_A1_OES, GL_RGB565_OES],
+        _ => &[],
+    }
+}
+
 pub struct GLES1NativeContext {
     gl_ctx: GLContext,
     is_loaded: bool,
     arrays: ArrayTracking,
     msaa: MsaaResolveState,
+    renderbuffers: RenderbufferTracking,
     /// Whether the underlying OpenGL ES 1.1 driver advertises
     /// `GL_IMG_texture_compression_pvrtc`. Apps shipped for iPhone OS use
     /// PVRTC textures pervasively (Apple's recommended compression format on
@@ -191,6 +239,7 @@ impl GLESContext for GLES1NativeContext {
             is_loaded: false,
             arrays: Default::default(),
             msaa: Default::default(),
+            renderbuffers: Default::default(),
             pvrtc_native: false,
             pvrtc_native_checked: false,
             discard_ext: false,
@@ -206,6 +255,7 @@ impl GLESContext for GLES1NativeContext {
             return Box::new(GLES1Native {
                 arrays: &mut self.arrays,
                 msaa: &mut self.msaa,
+                renderbuffers: &mut self.renderbuffers,
                 _gl_lifetime: PhantomData,
                 pending_synthetic_error: std::cell::Cell::new(gles11::NO_ERROR),
                 pvrtc_native: self.pvrtc_native,
@@ -243,6 +293,7 @@ impl GLESContext for GLES1NativeContext {
         Box::new(GLES1Native {
             arrays: &mut self.arrays,
             msaa: &mut self.msaa,
+            renderbuffers: &mut self.renderbuffers,
             _gl_lifetime: PhantomData,
             pending_synthetic_error: std::cell::Cell::new(gles11::NO_ERROR),
             pvrtc_native: self.pvrtc_native,
@@ -259,6 +310,7 @@ impl GLESContext for GLES1NativeContext {
             return Box::new(GLES1Native {
                 arrays: &mut self.arrays,
                 msaa: &mut self.msaa,
+                renderbuffers: &mut self.renderbuffers,
                 _gl_lifetime: PhantomData,
                 pending_synthetic_error: std::cell::Cell::new(gles11::NO_ERROR),
                 pvrtc_native: self.pvrtc_native,
@@ -280,6 +332,7 @@ impl GLESContext for GLES1NativeContext {
         Box::new(GLES1Native {
             arrays: &mut self.arrays,
             msaa: &mut self.msaa,
+            renderbuffers: &mut self.renderbuffers,
             _gl_lifetime: PhantomData,
             pending_synthetic_error: std::cell::Cell::new(gles11::NO_ERROR),
             pvrtc_native: self.pvrtc_native,
@@ -325,6 +378,7 @@ unsafe fn host_extension_present(name: &str) -> bool {
 pub struct GLES1Native<'gl_ctx> {
     arrays: &'gl_ctx mut ArrayTracking,
     msaa: &'gl_ctx mut MsaaResolveState,
+    renderbuffers: &'gl_ctx mut RenderbufferTracking,
     _gl_lifetime: PhantomData<&'gl_ctx ()>,
     /// Synthetic error queue for OpenGL ES 2.0 entry points that are not
     /// supported on a native ES 1.1 driver. When a guest app calls a
@@ -1456,6 +1510,9 @@ impl GLES for GLES1Native<'_> {
         }
     }
     unsafe fn BindRenderbufferOES(&mut self, target: GLenum, renderbuffer: GLuint) {
+        if target == gles11::RENDERBUFFER_OES {
+            self.renderbuffers.bound = renderbuffer;
+        }
         gles11::BindRenderbufferOES(target, renderbuffer)
     }
     unsafe fn RenderbufferStorageOES(
@@ -1465,7 +1522,58 @@ impl GLES for GLES1Native<'_> {
         width: GLsizei,
         height: GLsizei,
     ) {
-        gles11::RenderbufferStorageOES(target, internalformat, width, height)
+        let prev_err = gles11::GetError();
+        if prev_err != gles11::NO_ERROR && self.pending_synthetic_error.get() == gles11::NO_ERROR {
+            self.pending_synthetic_error.set(prev_err);
+        }
+        gles11::RenderbufferStorageOES(target, internalformat, width, height);
+        let err = gles11::GetError();
+        if err == gles11::NO_ERROR {
+            if target == gles11::RENDERBUFFER_OES && self.renderbuffers.bound != 0 {
+                self.renderbuffers
+                    .storage
+                    .insert(self.renderbuffers.bound, (width, height, internalformat));
+            }
+            return;
+        }
+
+        for &fallback in renderbuffer_format_fallbacks(internalformat) {
+            gles11::RenderbufferStorageOES(target, fallback, width, height);
+            if gles11::GetError() == gles11::NO_ERROR {
+                log!(
+                    "GLES1Native: RenderbufferStorageOES(format={:#x}, {}x{}) failed with {:#x}; \
+                     fell back to {:#x}",
+                    internalformat,
+                    width,
+                    height,
+                    err,
+                    fallback
+                );
+                if target == gles11::RENDERBUFFER_OES && self.renderbuffers.bound != 0 {
+                    self.renderbuffers
+                        .storage
+                        .insert(self.renderbuffers.bound, (width, height, fallback));
+                }
+                return;
+            }
+        }
+
+        let mut max_rb_size: GLint = 0;
+        gles11::GetIntegerv(GL_MAX_RENDERBUFFER_SIZE_OES, &mut max_rb_size);
+        let _ = gles11::GetError();
+        log!(
+            "GLES1Native: RenderbufferStorageOES(target={:#x}, format={:#x}, {}x{}) failed with \
+             {:#x} (max_rb_size={})",
+            target,
+            internalformat,
+            width,
+            height,
+            err,
+            max_rb_size
+        );
+        if self.pending_synthetic_error.get() == gles11::NO_ERROR {
+            self.pending_synthetic_error.set(err);
+        }
     }
     unsafe fn FramebufferRenderbufferOES(
         &mut self,
@@ -1501,10 +1609,133 @@ impl GLES for GLES1Native<'_> {
         pname: GLenum,
         params: *mut GLint,
     ) {
-        gles11::GetRenderbufferParameterivOES(target, pname, params)
+        gles11::GetRenderbufferParameterivOES(target, pname, params);
+        if target == gles11::RENDERBUFFER_OES && !params.is_null() {
+            let value = *params;
+            if value <= 0
+                && matches!(
+                    pname,
+                    gles11::RENDERBUFFER_WIDTH_OES | gles11::RENDERBUFFER_HEIGHT_OES
+                )
+            {
+                if let Some(&(w, h, _)) = self.renderbuffers.storage.get(&self.renderbuffers.bound)
+                {
+                    let tracked = if pname == gles11::RENDERBUFFER_WIDTH_OES {
+                        w
+                    } else {
+                        h
+                    };
+                    if tracked > 0 {
+                        log!(
+                            "GLES1Native: GetRenderbufferParameterivOES(rb={}, pname={:#x}) \
+                             returned {}; substituting tracked size {}",
+                            self.renderbuffers.bound,
+                            pname,
+                            value,
+                            tracked
+                        );
+                        *params = tracked;
+                    }
+                }
+            }
+        }
     }
     unsafe fn CheckFramebufferStatusOES(&mut self, target: GLenum) -> GLenum {
-        gles11::CheckFramebufferStatusOES(target)
+        let mut status = gles11::CheckFramebufferStatusOES(target);
+        if status == gles11::FRAMEBUFFER_COMPLETE_OES {
+            return status;
+        }
+
+        // Some GLES 1.1 emulator drivers accept individual renderbuffer
+        // formats but fail FBO completeness when color and depth formats don't
+        // pair (e.g. RGBA8 + DEPTH_COMPONENT16). Try alternate depth formats
+        // before reporting the FBO as incomplete.
+        let mut depth_type: GLint = 0;
+        let mut depth_rb: GLint = 0;
+        gles11::GetFramebufferAttachmentParameterivOES(
+            target,
+            gles11::DEPTH_ATTACHMENT_OES,
+            gles11::FRAMEBUFFER_ATTACHMENT_OBJECT_TYPE_OES,
+            &mut depth_type,
+        );
+        if depth_type as GLenum == gles11::RENDERBUFFER_OES {
+            gles11::GetFramebufferAttachmentParameterivOES(
+                target,
+                gles11::DEPTH_ATTACHMENT_OES,
+                gles11::FRAMEBUFFER_ATTACHMENT_OBJECT_NAME_OES,
+                &mut depth_rb,
+            );
+        }
+        let _ = gles11::GetError();
+
+        if depth_rb > 0 {
+            let depth_rb_u = depth_rb as GLuint;
+            if let Some(&(w, h, orig_fmt)) = self.renderbuffers.storage.get(&depth_rb_u) {
+                let fallbacks = renderbuffer_format_fallbacks(orig_fmt);
+                if !fallbacks.is_empty() {
+                    let prev_rb = self.renderbuffers.bound;
+                    gles11::BindRenderbufferOES(gles11::RENDERBUFFER_OES, depth_rb_u);
+                    let mut rescued = false;
+                    for &alt_fmt in fallbacks {
+                        gles11::RenderbufferStorageOES(gles11::RENDERBUFFER_OES, alt_fmt, w, h);
+                        if gles11::GetError() == gles11::NO_ERROR {
+                            let new_status = gles11::CheckFramebufferStatusOES(target);
+                            if new_status == gles11::FRAMEBUFFER_COMPLETE_OES {
+                                log!(
+                                    "GLES1Native: CheckFramebufferStatusOES({:#x}) was {:#x}; \
+                                     rescued FBO by switching depth rb {} ({}x{}) from {:#x} to {:#x}",
+                                    target,
+                                    status,
+                                    depth_rb_u,
+                                    w,
+                                    h,
+                                    orig_fmt,
+                                    alt_fmt
+                                );
+                                self.renderbuffers
+                                    .storage
+                                    .insert(depth_rb_u, (w, h, alt_fmt));
+                                status = new_status;
+                                rescued = true;
+                                break;
+                            }
+                        }
+                    }
+                    if !rescued {
+                        gles11::RenderbufferStorageOES(gles11::RENDERBUFFER_OES, orig_fmt, w, h);
+                        let _ = gles11::GetError();
+                    }
+                    gles11::BindRenderbufferOES(gles11::RENDERBUFFER_OES, prev_rb);
+                }
+            }
+        }
+
+        if status != gles11::FRAMEBUFFER_COMPLETE_OES {
+            let mut color_rb: GLint = 0;
+            gles11::GetFramebufferAttachmentParameterivOES(
+                target,
+                gles11::COLOR_ATTACHMENT0_OES,
+                gles11::FRAMEBUFFER_ATTACHMENT_OBJECT_NAME_OES,
+                &mut color_rb,
+            );
+            let mut max_rb_size: GLint = 0;
+            gles11::GetIntegerv(GL_MAX_RENDERBUFFER_SIZE_OES, &mut max_rb_size);
+            let _ = gles11::GetError();
+            let color_info = self.renderbuffers.storage.get(&(color_rb as GLuint));
+            let depth_info = self.renderbuffers.storage.get(&(depth_rb as GLuint));
+            log!(
+                "GLES1Native: CheckFramebufferStatusOES({:#x}) returned {:#x} \
+                 (color_rb={} {:?}, depth_rb={} {:?}, max_rb_size={})",
+                target,
+                status,
+                color_rb,
+                color_info,
+                depth_rb,
+                depth_info,
+                max_rb_size
+            );
+        }
+        status
     }
     unsafe fn DeleteFramebuffersOES(&mut self, n: GLsizei, framebuffers: *const GLuint) {
         if n > 0 && !framebuffers.is_null() {
@@ -1821,6 +2052,15 @@ impl GLES for GLES1Native<'_> {
         gles11::BindFramebufferOES(gles11::FRAMEBUFFER_OES, old_fbo as GLuint);
     }
     unsafe fn DeleteRenderbuffersOES(&mut self, n: GLsizei, renderbuffers: *const GLuint) {
+        if n > 0 && !renderbuffers.is_null() {
+            let slice = std::slice::from_raw_parts(renderbuffers, n as usize);
+            for &rb in slice {
+                self.renderbuffers.storage.remove(&rb);
+                if self.renderbuffers.bound == rb {
+                    self.renderbuffers.bound = 0;
+                }
+            }
+        }
         gles11::DeleteRenderbuffersOES(n, renderbuffers)
     }
     unsafe fn GenerateMipmapOES(&mut self, target: GLenum) {
@@ -2609,5 +2849,22 @@ mod tests {
         // Invalid or non-finite mode values are still forwarded untouched.
         assert_eq!(fog_mode_for_fogf(gles11::FOG_MODE, 0.0), None);
         assert_eq!(fog_mode_for_fogf(gles11::FOG_MODE, f32::NAN), None);
+    }
+
+    #[test]
+    fn renderbuffer_format_fallbacks_stay_within_attachment_class() {
+        assert_eq!(
+            renderbuffer_format_fallbacks(GL_DEPTH_COMPONENT16_OES),
+            &[GL_DEPTH_COMPONENT24_OES, GL_DEPTH24_STENCIL8_OES]
+        );
+        assert_eq!(
+            renderbuffer_format_fallbacks(GL_DEPTH_COMPONENT24_OES),
+            &[GL_DEPTH_COMPONENT16_OES, GL_DEPTH24_STENCIL8_OES]
+        );
+        assert_eq!(
+            renderbuffer_format_fallbacks(GL_RGBA8_OES),
+            &[GL_RGBA4_OES, GL_RGB5_A1_OES, GL_RGB565_OES]
+        );
+        assert!(renderbuffer_format_fallbacks(0xDEAD).is_empty());
     }
 }
