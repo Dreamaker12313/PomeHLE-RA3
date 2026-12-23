@@ -771,9 +771,14 @@ impl Mem {
 
     /// Free an allocation made with one of the `alloc` methods in `heap`.
     pub fn free_in_heap(&mut self, heap: Option<&mut HeapAllocator>, ptr: MutVoidPtr) {
+        let zero_memory_on_free = self.zero_memory_on_free;
         let (vm, heap) = self.allocators_mut(heap);
         let is_vm_allocation = heap.is_vm_allocation(ptr.to_bits());
-        let size = heap.free(vm, ptr.to_bits());
+        let size = if zero_memory_on_free {
+            heap.free(vm, ptr.to_bits())
+        } else {
+            heap.free_deferred(vm, ptr.to_bits())
+        };
 
         if is_vm_allocation && !self.preserve_large_freed_memory {
             // VM allocations are always 0 initialized.
@@ -1054,5 +1059,37 @@ mod allocation_tests {
         let zero = mem.try_valloc(0).unwrap();
         assert!(zero.to_bits().is_multiple_of(PAGE_SIZE));
         assert_eq!(mem.malloc_size(zero.cast_const()), PAGE_SIZE);
+    }
+
+    #[test]
+    fn deferred_reuse_preserves_recently_freed_small_chunks_when_zero_on_alloc() {
+        let mut mem = Mem::new();
+        mem.set_null_segment_size(PAGE_SIZE);
+        mem.zero_memory_on_free = false;
+
+        let payload = b"Effect/Explosion_01";
+        let freed = mem.alloc(payload.len() as GuestUSize);
+        mem.bytes_at_mut(freed.cast(), payload.len() as GuestUSize)
+            .copy_from_slice(payload);
+        mem.free(freed);
+
+        // Allocate and overwrite several same-sized chunks; the FIFO
+        // quarantine must prevent immediate LIFO reuse of `freed` so its
+        // bytes remain intact for short-lived use-after-free reads.
+        let mut live = Vec::new();
+        for _ in 0..32 {
+            let next = mem.alloc(payload.len() as GuestUSize);
+            assert_ne!(next, freed);
+            mem.bytes_at_mut(next.cast(), payload.len() as GuestUSize)
+                .fill(0xAA);
+            live.push(next);
+        }
+        assert_eq!(
+            mem.bytes_at(freed.cast_const().cast(), payload.len() as GuestUSize),
+            payload
+        );
+        for ptr in live {
+            mem.free(ptr);
+        }
     }
 }

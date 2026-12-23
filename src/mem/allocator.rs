@@ -4,7 +4,7 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/.
  */
 use super::{GuestUSize, VAddr, PAGE_SIZE};
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, VecDeque};
 use std::num::NonZeroU32;
 
 /// iPhone OS's allocator always aligns to 16 bytes at minimum, and this
@@ -455,6 +455,12 @@ pub struct HeapAllocator {
     // These are chunks that are managed by an external allocator
     external_chunks: ChunkMap,
     backing_chunks: Vec<Chunk>,
+    /// FIFO quarantine of recently freed small chunks when deferred reuse is
+    /// requested (used for games with `zero_memory_on_free = false`, such as
+    /// Dead Rising Mobile, where the game reads a freed string after a few
+    /// intervening small allocations).
+    quarantine: VecDeque<Chunk>,
+    quarantine_bytes: GuestUSize,
 }
 
 impl HeapAllocator {
@@ -466,6 +472,13 @@ impl HeapAllocator {
     /// to the vm allocator. This is set to 15 KiB according to:
     /// <https://www.cocoawithlove.com/2010/05/look-at-how-malloc-works-on-mac.html>
     pub const HEAP_ALLOCATION_THRESHOLD: GuestUSize = (15 * 1024) - 1;
+
+    /// Maximum total bytes held in `quarantine` before releasing the oldest
+    /// chunks back into `unused_chunks`.
+    const QUARANTINE_MAX_BYTES: GuestUSize = 512 * 1024;
+
+    /// Maximum number of chunks held in `quarantine`.
+    const QUARANTINE_MAX_CHUNKS: usize = 2048;
 
     pub fn new(vm: &mut VMAllocator, size: GuestUSize) -> HeapAllocator {
         Self::try_new(vm, size).expect("Failed to allocate heap space")
@@ -486,6 +499,8 @@ impl HeapAllocator {
             unused_chunks,
             external_chunks: Default::default(),
             backing_chunks,
+            quarantine: VecDeque::new(),
+            quarantine_bytes: 0,
         })
     }
 
@@ -499,8 +514,12 @@ impl HeapAllocator {
             alloc
         } else {
             let alloc = self.unused_chunks.allocate(size).or_else(|| {
-                self.grow(vm)?;
-                self.unused_chunks.allocate(size)
+                if self.grow(vm).is_some() {
+                    self.unused_chunks.allocate(size)
+                } else {
+                    self.drain_quarantine_all();
+                    self.unused_chunks.allocate(size)
+                }
             })?;
             self.used_chunks.insert(alloc);
             alloc
@@ -537,8 +556,12 @@ impl HeapAllocator {
                 .unused_chunks
                 .allocate_aligned(size, alignment)
                 .or_else(|| {
-                    self.grow(vm)?;
-                    self.unused_chunks.allocate_aligned(size, alignment)
+                    if self.grow(vm).is_some() {
+                        self.unused_chunks.allocate_aligned(size, alignment)
+                    } else {
+                        self.drain_quarantine_all();
+                        self.unused_chunks.allocate_aligned(size, alignment)
+                    }
                 });
             if let Some(alloc) = alloc {
                 self.used_chunks.insert(alloc);
@@ -578,6 +601,17 @@ impl HeapAllocator {
     /// Returns the size of the freed chunk so it can be zeroed if desired
     #[must_use]
     pub fn free(&mut self, vm: &mut VMAllocator, base: VAddr) -> GuestUSize {
+        self.free_inner(vm, base, false)
+    }
+
+    /// Free a chunk while deferring its reuse via a bounded FIFO quarantine so
+    /// immediate subsequent allocations do not overwrite recently-freed memory.
+    #[must_use]
+    pub fn free_deferred(&mut self, vm: &mut VMAllocator, base: VAddr) -> GuestUSize {
+        self.free_inner(vm, base, true)
+    }
+
+    fn free_inner(&mut self, vm: &mut VMAllocator, base: VAddr, defer_reuse: bool) -> GuestUSize {
         if let Some(freed) = self.external_chunks.remove_with_base(base) {
             vm.deallocate(freed.base, freed.size.get());
             return freed.size.get();
@@ -588,6 +622,24 @@ impl HeapAllocator {
             return 0;
         };
 
+        if defer_reuse {
+            self.quarantine.push_back(freed);
+            self.quarantine_bytes = self.quarantine_bytes.saturating_add(freed.size.get());
+            while self.quarantine_bytes > Self::QUARANTINE_MAX_BYTES
+                || self.quarantine.len() > Self::QUARANTINE_MAX_CHUNKS
+            {
+                let oldest = self.quarantine.pop_front().unwrap();
+                self.quarantine_bytes -= oldest.size.get();
+                self.release_to_unused(oldest);
+            }
+        } else {
+            self.release_to_unused(freed);
+        }
+
+        freed.size.get()
+    }
+
+    fn release_to_unused(&mut self, freed: Chunk) {
         let mut combined = freed;
         if let Some(right) = self.unused_chunks.remove_with_base(freed.last_byte() + 1) {
             combined = combined.merge(right);
@@ -596,8 +648,13 @@ impl HeapAllocator {
             combined = combined.merge(left);
         }
         self.unused_chunks.insert(combined);
+    }
 
-        freed.size.get()
+    fn drain_quarantine_all(&mut self) {
+        while let Some(oldest) = self.quarantine.pop_front() {
+            self.quarantine_bytes -= oldest.size.get();
+            self.release_to_unused(oldest);
+        }
     }
 
     /// Consume the allocator returning an iterator over the managed
