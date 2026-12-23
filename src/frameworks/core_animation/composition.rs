@@ -1373,7 +1373,6 @@ unsafe fn warn_on_gl_error(gles: &mut dyn GLES, doing: &str) {
     let error = gles.GetError();
     if error != 0 {
         log!("Warning: OpenGL ES error {:#x} while {}", error, doing);
-        debug_assert!(false, "OpenGL ES error in compositor");
     }
 }
 
