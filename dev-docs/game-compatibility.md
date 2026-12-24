@@ -106,6 +106,13 @@ L3 主菜单，L4 进入实际游戏，L5 核心玩法基本正常，L6 稳定�
   0x9a54307f 指向它；同时加入 1.7.0 的 1MB 中文字体 0xba1b9546 作为回退。
   ja/zh 路径的 HUD 变小、血条错位是因为 CJK 路径套用了 iPhone 1.7.0 的 UI 布局；
   改回 1.8.0 原生 en 路径（iPad 布局），保留中文表挂在 en 表下，默认语言设 en。
+- 文本移植第四轮：en 路径下中文仍全空白（en 用拉丁字体 0xad0d3a81，无 CJK 字形），
+  且 in-game 的 HUD/血条/触控错位在 en/ja/zh 都存在：1.8.20 的 CJK 路径 in-game UI
+  是 iPhone 1.7.0 尺寸，放在 iPad 画面上就是 HUD 变小、血条/触控错位。改用 iPhone 模式：
+  Info.plist UIDeviceFamily=[1]，把 1.8.0 数据同时作为 data_iphone.vfs，并把 1.7.0 的
+  19 个 iPhone/日文额外资源（中文表、1MB 中文字体 0xba1b9546、1MB 0x710990c、32KB
+  字体、4MB 日文纹理等）全部合并进 VFS；默认 zh-Hans。这样 CJK UI 与 iPhone 320x480
+  匹配，文字用 0xba1b9546 字体。待验证 1.8.20 iPhone 模式是否接受 iPad 数据。
 
 ## 剩余游戏适配批次 B01
 
