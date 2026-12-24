@@ -55,9 +55,17 @@ android {
                 applicationIdSuffix = branding.lowercase()
             }
         }
-        resValue("string", "app_name", "PomeHLE")
-        buildConfigField("String", "APP_NAME", "\"PomeHLE\"")
+        // RA3 branding is a single-game build dedicated to Command & Conquer:
+        // Red Alert (iPhone). See DEDICATED_BUNDLE below and the launcher.
+        val dedicatedName = if (branding == "RA3") "红警3模拟器" else "PomeHLE"
+        resValue("string", "app_name", dedicatedName)
+        buildConfigField("String", "APP_NAME", "\"$dedicatedName\"")
         buildConfigField("int", "APP_ICON", "R.mipmap.ic_launcher")
+        buildConfigField(
+            "String",
+            "DEDICATED_BUNDLE",
+            if (branding == "RA3") "\"com.ea.candcra.row\"" else "\"\"",
+        )
         versionName = getPomeHLEVersionName()
 
         minSdk = 29 // Android 10

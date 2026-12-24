@@ -275,7 +275,6 @@ public:
     // false lets dynarmic run register get/set elimination and DCE, which is a
     // significant speedup for interpreter-heavy guest code.
     user_config.check_halt_on_memory_access = false;
-    user_config.check_halt_on_memory_fallback = true;
     user_config.enable_cycle_counting = true;
     user_config.tpidr_el0 = &tpidr_el0;
     user_config.tpidrro_el0 = &tpidrro_el0;

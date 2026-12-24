@@ -249,10 +249,61 @@ impl BundleData {
         FsNode::from_host_dir(&self.0, false)
     }
 
+    /// Directory of the unpacked app bundle on the host filesystem.
+    pub(super) fn host_path(&self) -> &Path {
+        &self.0
+    }
+
     pub fn read_plist(&mut self) -> Result<Vec<u8>, String> {
         std::fs::read(self.0.join("Info.plist"))
             .map_err(|e| format!("Could not read Info.plist from the app bundle directory: {e}"))
     }
+}
+
+/// Name of the optional directory inside an app bundle that carries app data
+/// to install into the sandbox before the app first runs. It is used by
+/// PomeHLE-specific repacks of games that need a bundled preference file or
+/// store state (e.g. Red Alert's "Empire of the Rising Sun" unlock).
+pub(super) const PATCH_DIR_NAME: &str = "PomeHLE_patch";
+
+/// Copy bundled app data from the IPA into the sandbox directory. The IPA's
+/// app bundle may contain a [PATCH_DIR_NAME] directory with `Documents` and/or
+/// `Library` subdirectories; their contents are copied over the sandbox
+/// before the guest filesystem is created, so the app sees them on its first
+/// run. Files in the patch replace same-named files in the sandbox.
+pub(super) fn seed_app_data_from_bundle(app_bundle: &BundleData, sandbox_dir: &Path) {
+    let patch_dir = app_bundle.host_path().join(PATCH_DIR_NAME);
+    if !patch_dir.is_dir() {
+        return;
+    }
+    for dir in ["Documents", "Library"] {
+        let source = patch_dir.join(dir);
+        if !source.is_dir() {
+            continue;
+        }
+        if let Err(e) = copy_tree_over(&source, &sandbox_dir.join(dir)) {
+            log!(
+                "Warning: could not apply bundled app data from {}: {}",
+                source.display(),
+                e
+            );
+        }
+    }
+}
+
+fn copy_tree_over(source: &Path, destination: &Path) -> std::io::Result<()> {
+    std::fs::create_dir_all(destination)?;
+    for entry in std::fs::read_dir(source)? {
+        let entry = entry?;
+        let file_type = entry.file_type()?;
+        let target = destination.join(entry.file_name());
+        if file_type.is_dir() {
+            copy_tree_over(&entry.path(), &target)?;
+        } else if file_type.is_file() {
+            std::fs::copy(entry.path(), &target)?;
+        }
+    }
+    Ok(())
 }
 
 /// One known GTA archive contains an extra byte in effect 7438, shifting all

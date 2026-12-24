@@ -54,6 +54,28 @@ L3 主菜单，L4 进入实际游戏，L5 核心玩法基本正常，L6 稳定�
   为零。游戏 AudioQueue 自身的断流重启只写调试日志，仍需在杂音
   出现时区分音乐和音效，并核对队列重启与实际送出的音频样本。
 
+## 红警 1.7.0 旭日帝国补丁与 RA3 专用构建（2026-12-24）
+
+- 用户提供 1.7.0 中文 IPA 与「破解旭日帝国补丁」zip。补丁含
+  `storeState.bin`（应放 Documents）和 `com.ea.candcra.row.plist`
+  （应放 Library/Preferences），原说明要求安装后手工上传。
+- 新增 IPA 内嵌应用数据机制：app bundle 中的
+  `PomeHLE_patch/{Documents,Library}` 会在 `Fs::new` 构建客户机文件系统
+  前覆盖复制到沙盒。合并后的 IPA 将两个补丁文件放在
+  `Payload/Red Alert.app/PomeHLE_patch/`。
+- 新增 `POMEHLE_BRANDING=RA3` 专用构建：包名
+  `org.pomehle.android.ra3`、应用名「红警3模拟器」，启动器只列出
+  `com.ea.candcra.row`，并跳过上游更新检查。
+- 默认选项给 `com.ea.candcra.row` 加上 `--preferred-languages=zh-Hans`，
+  非中文系统也使用简体中文。
+- 修正干净检出无法编译：`vendor/dynarmic` 固定的提交没有
+  `check_halt_on_memory_fallback` 字段，移除这个赋值。
+- 验证：合并 IPA 1002 个条目，`com.ea.candcra.row` / 1.7.0，
+  `data.vfs` 103,553,477 字节，zip 完整性检查通过。
+  用 NDK r28c 构建 arm64-v8a，`libPomeHLE.so`/`libSDL2.so` LOAD 对齐
+  16 KiB；APK 包名、应用名、V1+V2+V3 签名均已核验。
+  未在设备上导入/点按验证。
+
 ## 剩余游戏适配批次 B01
 
 2026-12-03。目标 L6 以上。基线使用华为 SUP-AL90a 上的独立测试版

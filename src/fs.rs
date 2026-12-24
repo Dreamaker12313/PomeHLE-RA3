@@ -736,6 +736,16 @@ impl Fs {
             }
         }
 
+        if !read_only_mode {
+            // An IPA repack may carry app data (e.g. an unlock patch) inside
+            // the app bundle; copy it into the sandbox before the guest
+            // filesystem is built so the app sees it on its first run.
+            let sandbox_dir = paths::user_data_base_path()
+                .join(paths::SANDBOX_DIR)
+                .join(bundle_id);
+            bundle::seed_app_data_from_bundle(&app_bundle, &sandbox_dir);
+        }
+
         // Some Free Software libraries are bundled with PomeHLE.
         use paths::DYLIBS_DIR;
         let mut usr_lib = FsNode::dir()

@@ -300,7 +300,11 @@ public class LauncherActivity extends Activity {
         wallpaper = loadWallpaper();
         buildUi();
         rescan();
-        checkForUpdate();
+        if (BuildConfig.DEDICATED_BUNDLE.isEmpty()) {
+            // A dedicated build (e.g. for Red Alert) shouldn't advertise or
+            // download another fork's releases.
+            checkForUpdate();
+        }
     }
 
     @Override
@@ -380,6 +384,11 @@ public class LauncherActivity extends Activity {
                 app.poster = Posters.cached(postersDir, app.bundleId, app.name);
                 loadLibraryInfo(app);
                 found.add(app);
+            }
+            if (!BuildConfig.DEDICATED_BUNDLE.isEmpty()) {
+                // A dedicated (single-game) build only shows the game it was
+                // made for; other imported apps stay hidden.
+                found.removeIf(app -> !BuildConfig.DEDICATED_BUNDLE.equals(app.bundleId));
             }
             runOnUiThread(() -> {
                 if (isDestroyed()) {
