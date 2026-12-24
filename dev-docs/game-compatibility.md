@@ -61,7 +61,7 @@ L3 主菜单，L4 进入实际游戏，L5 核心玩法基本正常，L6 稳定�
   （应放 Library/Preferences），原说明要求安装后手工上传。
 - 新增 IPA 内嵌应用数据机制：app bundle 中的
   `PomeHLE_patch/{Documents,Library}` 会在 `Fs::new` 构建客户机文件系统
-  前覆盖复制到沙盒。合并后的 IPA 将两个补丁文件放在
+  前把缺失的文件复制到沙盒（不覆盖游戏后续写入的状态）。合并后的 IPA 将两个补丁文件放在
   `Payload/Red Alert.app/PomeHLE_patch/`。
 - 新增 `POMEHLE_BRANDING=RA3` 专用构建：包名
   `org.pomehle.android.ra3`、应用名「红警3模拟器」，启动器只列出

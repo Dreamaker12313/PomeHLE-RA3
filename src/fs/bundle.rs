@@ -270,7 +270,8 @@ pub(super) const PATCH_DIR_NAME: &str = "PomeHLE_patch";
 /// app bundle may contain a [PATCH_DIR_NAME] directory with `Documents` and/or
 /// `Library` subdirectories; their contents are copied over the sandbox
 /// before the guest filesystem is created, so the app sees them on its first
-/// run. Files in the patch replace same-named files in the sandbox.
+/// run. Only missing files are copied, so state the app itself writes later is
+/// preserved across launches.
 pub(super) fn seed_app_data_from_bundle(app_bundle: &BundleData, sandbox_dir: &Path) {
     let patch_dir = app_bundle.host_path().join(PATCH_DIR_NAME);
     if !patch_dir.is_dir() {
@@ -299,7 +300,7 @@ fn copy_tree_over(source: &Path, destination: &Path) -> std::io::Result<()> {
         let target = destination.join(entry.file_name());
         if file_type.is_dir() {
             copy_tree_over(&entry.path(), &target)?;
-        } else if file_type.is_file() {
+        } else if file_type.is_file() && !target.exists() {
             std::fs::copy(entry.path(), &target)?;
         }
     }
