@@ -105,7 +105,7 @@ com.polarbit.waveblazer: --landscape-left
 # Command & Conquer: Red Alert
 # Force Simplified Chinese: the 1.7.0 build keeps its Chinese text in data.vfs
 # rather than in .lproj directories (see src/frameworks/foundation/ns_locale.rs).
-com.ea.candcra.row: --landscape-left --preferred-languages=zh-Hans
+com.ea.candcra.row: --landscape-left --preferred-languages=zh-Hans --device-profile=iPhone4,1
 
 # Red Alert iPad (decrypted 1.8.20) running the 1.7.0 Simplified Chinese data
 # (hybrid repack; the language fix in ns_locale.rs recognizes it too).

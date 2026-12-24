@@ -1787,3 +1787,7 @@ SUP-AL90a（Android 12）重新构建安装后，冷启动到主菜单点击 New
 - 性能：ARM64 堆分配器改 `PtrMap` + best-fit `BTreeSet` 并新增不零化分配路径（`_calloc` 保持零化）；`_strcmp`/`_strlen`/`_memcmp` 用 `Mem64::page_tail` 页内切片；调度循环按计数节流时钟查询并用 `OnceLock` 缓存环境变量。macOS 本地世界加载 5m31s→约 85s，in-game 34–36→约 55 fps。
 - 华为 SUP-AL90a（Android 12，Maleoon 920A）实测 `PomeHLE_arm64fx_test6_Android_AArch64.apk`（75,594,313 B，SHA-256 `6b5750c5…574e72`，独立包名 `org.pomehle.android.arm64fx`）：冷启动约 48s 到标题；进入已有世界约 90s，约 25 fps，RSS 1.8→2.6 G；3:2 居中两侧黑边。验证左摇杆移动（相机/世界平移）、攻击史莱姆（`Slime: 16/24` 与伤害数字）、玩家死亡文本 `You were slain…` 与自动重生满血、写入 `Hero.plr`/`Hero.plr.bak`/`OldSaves/`、模拟器暂停菜单中文渲染与继续游戏、切后台后恢复。曾因 adb tar 解包目录属主为 shell(2000) 导致游戏写 `OldSaves/` 抛 `UnauthorizedAccessException` 黑屏，`chmod -R 777` 后消失（正常启动器场景无此问题）；另清除了 `._*` AppleDouble 乱码存档条目。
 - 未验证：真机音频；另一品牌 Android 机；每帧 5 条 unrecognized selector 的桩化；正式包整合。证据：`dev-docs/arm64-evidence/arm64-s26-*`、`dev-docs/arm64.md` §26。未提交、未推送。
+- 最终 APK 默认给 com.ea.candcra.row 加 --device-profile=iPhone4,1（iPhone 4S，2x Retina
+  640x960）。1.7.0 自带 Default@2x.png 和 2x 中文字体/纹理；默认 auto 会选 iPhone1,1
+  320x480（1x），画面糊。2x Retina 是 1.7.0 中文目前最好的画质；1.8.0 iPad 的 1024x768
+  资源 + 1.7.0 中文混用会触发 iPhone 尺寸的 CJK 局内布局（HUD/血条/触控错位），不采用。
