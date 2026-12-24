@@ -388,7 +388,8 @@ public class LauncherActivity extends Activity {
             if (!BuildConfig.DEDICATED_BUNDLE.isEmpty()) {
                 // A dedicated (single-game) build only shows the game it was
                 // made for; other imported apps stay hidden.
-                found.removeIf(app -> !BuildConfig.DEDICATED_BUNDLE.equals(app.bundleId));
+                found.removeIf(app -> !BuildConfig.DEDICATED_BUNDLE.equals(app.bundleId)
+                    && !BuildConfig.DEDICATED_BUNDLE_ALT.equals(app.bundleId));
             }
             runOnUiThread(() -> {
                 if (isDestroyed()) {

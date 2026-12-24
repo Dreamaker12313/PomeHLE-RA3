@@ -107,6 +107,10 @@ com.polarbit.waveblazer: --landscape-left
 # rather than in .lproj directories (see src/frameworks/foundation/ns_locale.rs).
 com.ea.candcra.row: --landscape-left --preferred-languages=zh-Hans
 
+# Red Alert iPad (decrypted 1.8.20) running the 1.7.0 Simplified Chinese data
+# (hybrid repack; the language fix in ns_locale.rs recognizes it too).
+com.ea.candcra.ipad.inc: --landscape-left --preferred-languages=zh-Hans
+
 # Defender chronicles
 # (force composition fixes black boxes on Android Adreno GPUs)
 com.chillingo.defenderchronicles: --landscape-left --force-composition

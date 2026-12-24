@@ -66,6 +66,11 @@ android {
             "DEDICATED_BUNDLE",
             if (branding == "RA3") "\"com.ea.candcra.row\"" else "\"\"",
         )
+        buildConfigField(
+            "String",
+            "DEDICATED_BUNDLE_ALT",
+            if (branding == "RA3") "\"com.ea.candcra.ipad.inc\"" else "\"\"",
+        )
         versionName = getPomeHLEVersionName()
 
         minSdk = 29 // Android 10

@@ -76,6 +76,17 @@ L3 主菜单，L4 进入实际游戏，L5 核心玩法基本正常，L6 稳定�
   16 KiB；APK 包名、应用名、V1+V2+V3 签名均已核验。
   未在设备上导入/点按验证。
 
+- 后续发现用户这份 `红色警戒3（Original） 1.7.0.ipa` 的可执行文件是
+  FairPlay 加密的（armv6/armv7 两个切片 `cryptid=1`，加密区 1,097,728 字节，
+  熵 8.0），PomeHLE 会报 “The executable is encrypted”。补丁 zip 不包含可执行文件。
+- 混合方案（待实机验证）：用同目录 1.8.0 IPA 的解密可执行文件（bundle
+  `com.ea.candcra.ipad.inc`，1.8.20，iPad）配 1.7.0 的中文数据：
+  iPhone 模式新增 `data_iphone.vfs`，iPad 模式替换 `data_ipad.vfs`
+  （都是 103,553,477 字节）。`ns_locale.rs` 识别 ipad.inc/1.8.20 的该数据并
+  允许 zh-Hans；专用构建同时允许 `com.ea.candcra.row` 与
+  `com.ea.candcra.ipad.inc`；默认选项给后者加 `--preferred-languages=zh-Hans`。
+  1.8.0 是越狱版，本身已带旭日帝国。
+
 ## 剩余游戏适配批次 B01
 
 2026-12-03。目标 L6 以上。基线使用华为 SUP-AL90a 上的独立测试版

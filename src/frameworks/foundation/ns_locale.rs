@@ -119,14 +119,22 @@ pub(crate) fn lproj_names_for_language(code: &str) -> Vec<String> {
 
 /// The verified Red Alert iPhone build reads `zh-Hans` from `AppleLanguages`.
 /// Its Chinese game text lives in `data.vfs` outside the `.lproj` directories.
+/// A hybrid repack also places the 1.7.0 Chinese data next to the decrypted
+/// 1.8.20 iPad executable (the latter reads `data_iphone.vfs` or `data_ipad.vfs`).
 fn red_alert_has_simplified_chinese(env: &Environment) -> bool {
-    if env.bundle.bundle_identifier() != "com.ea.candcra.row"
-        || env.bundle.bundle_version() != "1.7.0"
-    {
-        return false;
-    }
-    let archive = env.bundle.bundle_path().join("data.vfs");
-    env.fs.is_file(&archive) && env.fs.size(&archive) == Ok(103_553_477)
+    let bundle_path = env.bundle.bundle_path();
+    let data_files: &[&str] = match (
+        env.bundle.bundle_identifier(),
+        env.bundle.bundle_version(),
+    ) {
+        ("com.ea.candcra.row", "1.7.0") => &["data.vfs"],
+        ("com.ea.candcra.ipad.inc", "1.8.20") => &["data_iphone.vfs", "data_ipad.vfs"],
+        _ => return false,
+    };
+    data_files.iter().any(|name| {
+        let archive = bundle_path.join(name);
+        env.fs.is_file(&archive) && env.fs.size(&archive) == Ok(103_553_477)
+    })
 }
 
 /// Keep only the system languages the app is localized for, as most apps
