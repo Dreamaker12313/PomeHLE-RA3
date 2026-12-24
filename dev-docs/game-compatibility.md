@@ -127,6 +127,13 @@ L3 主菜单，L4 进入实际游戏，L5 核心玩法基本正常，L6 稳定�
   条目 offset+size 超出 VFS）。v7 用 1.8.0 的 df0_0 作为 VFS 主数据包，保留 1.7.0 的
   iPhone UI、中文表、字体和全部额外资源 + 1.8.0 三个额外条目；1.8.20 iPhone 模式，
   MTX 应回到 10001。待验证。
+- 文本移植第七轮：v7 仍 abort，完整日志显示 open("/df0_0") 连续失败 7 次后
+  abort（PC 0x374cec70，src/libc/stdlib.rs:805）：1.8.20 的 iPhone 代码路径直接打开
+  /df0_0（1.8.0 的主数据包，84,301,848 字节），它不在 sandbox 根目录。v8 把 1.8.0 的
+  df0_0 放进 IPA 的 Red Alert.app/PomeHLE_patch/df0_0，并改
+  seed_app_data_from_bundle 把 PomeHLE_patch 根级文件也复制到 sandbox 根（原来只
+  复制 Documents/Library）。这样 guest 的 /df0_0 存在；VFS 用回 v6 的 1.7.0 iPhone
+  数据 + 883 表 + 1.8.0 三个额外条目。需要新 APK 才有根级种子逻辑。
 
 ## 剩余游戏适配批次 B01
 
