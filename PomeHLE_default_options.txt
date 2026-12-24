@@ -109,7 +109,7 @@ com.ea.candcra.row: --landscape-left --preferred-languages=zh-Hans
 
 # Red Alert iPad (decrypted 1.8.20) running the 1.7.0 Simplified Chinese data
 # (hybrid repack; the language fix in ns_locale.rs recognizes it too).
-com.ea.candcra.ipad.inc: --landscape-left --preferred-languages=ja
+com.ea.candcra.ipad.inc: --landscape-left --preferred-languages=en
 
 # Defender chronicles
 # (force composition fixes black boxes on Android Adreno GPUs)
