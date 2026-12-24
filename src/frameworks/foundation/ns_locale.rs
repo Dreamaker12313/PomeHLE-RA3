@@ -123,6 +123,11 @@ pub(crate) fn lproj_names_for_language(code: &str) -> Vec<String> {
 /// 1.8.20 iPad executable (the latter reads `data_iphone.vfs` or `data_ipad.vfs`).
 fn red_alert_has_simplified_chinese(env: &Environment) -> bool {
     let bundle_path = env.bundle.bundle_path();
+    // A repack may add a Simplified Chinese localization table to an
+    // otherwise English Red Alert build; the marker opts into zh-Hans.
+    if env.fs.is_file(&bundle_path.join("PomeHLE_zh")) {
+        return true;
+    }
     let data_files: &[&str] = match (
         env.bundle.bundle_identifier(),
         env.bundle.bundle_version(),
