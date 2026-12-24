@@ -140,6 +140,11 @@ L3 主菜单，L4 进入实际游戏，L5 核心玩法基本正常，L6 稳定�
   bundle/df0_0)，只读），即 guest /df0_0。PomeHLE_patch 根级种子逻辑回退为只复制
   Documents/Library。VFS 仍为 data_iphone17（1.7.0 iPhone UI + 883 表 + 1.8.0 三个
   额外条目）。需要新 APK。
+- 第九轮：v9 的日志仍 open("/df0_0") 失败（可能是 v8 APK 与 v9 IPA 混用；v8 APK
+  只有 sandbox 根种子，v9 IPA 没有 PomeHLE_patch/df0_0）。v10 APK 把 app 标签改为
+  “红警3模拟器 v10”、versionCode=2，并在 Fs::new 挂载 /df0_0 时打印
+  “Exposing app bundle df0_0 at /df0_0”（缺 df0_0 时打印 Warning），便于确认装入的
+  APK 与 IPA。v10 IPA 显示名 Red Alert 中文版 v10，bundle 内保留 1.8.0 的 df0_0。
 
 ## 剩余游戏适配批次 B01
 
