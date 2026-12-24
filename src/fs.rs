@@ -812,6 +812,13 @@ impl Fs {
 
         let mut app_dir_children = BTreeMap::new();
         let bundle_node = app_bundle.into_fs_node();
+        // Red Alert 1.8's iPhone code path opens `/df0_0` directly (the 1.8.0
+        // main data pack). The pack lives in the app bundle; expose that bundle
+        // file at the guest root so the open succeeds without patching the app.
+        let bundle_df0 = match &bundle_node {
+            FsNode::Directory { children, .. } => children.get("df0_0").cloned(),
+            _ => None,
+        };
         let legacy_gods_bundle = (bundle_id == "com.wiyun.thegods").then(|| bundle_node.clone());
         app_dir_children.insert(bundle_dir_name, bundle_node);
         for (dir, host_path) in directories.iter().zip(host_path_directories.iter()) {
@@ -836,9 +843,12 @@ impl Fs {
         if let Some(bundle) = legacy_gods_bundle {
             mobile = mobile.with_child("UDKGame.app", bundle);
         }
-        let root = FsNode::dir()
+        let mut root = FsNode::dir()
             .with_child("var", FsNode::dir().with_child("mobile", mobile))
             .with_child("usr", FsNode::dir().with_child("lib", usr_lib));
+        if let Some(df0_node) = bundle_df0 {
+            root = root.with_child("df0_0", df0_node);
+        }
 
         log_dbg!("Initial filesystem layout: {:#?}", root);
 

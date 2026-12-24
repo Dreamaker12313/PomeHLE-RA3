@@ -134,6 +134,12 @@ L3 主菜单，L4 进入实际游戏，L5 核心玩法基本正常，L6 稳定�
   seed_app_data_from_bundle 把 PomeHLE_patch 根级文件也复制到 sandbox 根（原来只
   复制 Documents/Library）。这样 guest 的 /df0_0 存在；VFS 用回 v6 的 1.7.0 iPhone
   数据 + 883 表 + 1.8.0 三个额外条目。需要新 APK 才有根级种子逻辑。
+- 第八轮：v8 的根级种子放入的是 sandbox 根（宿主的 PomeHLE_sandbox/<bundle>/df0_0），
+  但 guest 的 "/" 是虚拟 rootfs（/var、/usr 等），不是 sandbox 根；guest /df0_0 仍不存在。
+  v9 改为在 Fs::new 的 root 上加入 bundle 的 df0_0 节点（FileLocation::Path(
+  bundle/df0_0)，只读），即 guest /df0_0。PomeHLE_patch 根级种子逻辑回退为只复制
+  Documents/Library。VFS 仍为 data_iphone17（1.7.0 iPhone UI + 883 表 + 1.8.0 三个
+  额外条目）。需要新 APK。
 
 ## 剩余游戏适配批次 B01
 
