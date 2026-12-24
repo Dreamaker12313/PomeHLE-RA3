@@ -849,8 +849,6 @@ impl Fs {
         if let Some(df0_node) = bundle_df0 {
             root = root.with_child("df0_0", df0_node);
             log!("Exposing app bundle df0_0 at /df0_0");
-        } else {
-            log!("Warning: app bundle has no df0_0; Red Alert 1.8 iPhone mode needs /df0_0");
         }
 
         log_dbg!("Initial filesystem layout: {:#?}", root);

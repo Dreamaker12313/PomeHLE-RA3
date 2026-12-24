@@ -145,6 +145,15 @@ L3 主菜单，L4 进入实际游戏，L5 核心玩法基本正常，L6 稳定�
   “红警3模拟器 v10”、versionCode=2，并在 Fs::new 挂载 /df0_0 时打印
   “Exposing app bundle df0_0 at /df0_0”（缺 df0_0 时打印 Warning），便于确认装入的
   APK 与 IPA。v10 IPA 显示名 Red Alert 中文版 v10，bundle 内保留 1.8.0 的 df0_0。
+- 最终（突破）：用户提供的 Red_Alert_v1.7.0_os30.ipa 是解密版：fat 两个切片
+  (armv6/armv7) 的 LC_ENCRYPTION_INFO cryptid=0，bundle com.ea.candcra.row 1.7.0，
+  data.vfs 103,553,477 字节（与语言识别条件一致）。最终 1.7.0 IPA = 这个解密版 +
+  PomeHLE_patch/Documents/storeState.bin + PomeHLE_patch/Library/Preferences/
+  com.ea.candcra.row.plist（旭日帝国补丁）+ PomeHLE_zh 标记，显示名
+  “Red Alert 中文版 1.7.0”。最终 APK versionCode=3、app 标签“红警3模拟器”，
+  保留 PomeHLE_patch 的 Documents/Library 种子、row 的 zh-Hans/landscape 默认和
+  语言识别。1.8 的 iPhone 混合实验不再需要；/df0_0 根节点只对带 df0_0 的 1.8 bundle
+  生效，对 1.7.0 无影响。
 
 ## 剩余游戏适配批次 B01
 
