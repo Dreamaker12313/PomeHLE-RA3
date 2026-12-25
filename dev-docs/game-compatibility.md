@@ -1791,3 +1791,8 @@ SUP-AL90a（Android 12）重新构建安装后，冷启动到主菜单点击 New
   640x960）。1.7.0 自带 Default@2x.png 和 2x 中文字体/纹理；默认 auto 会选 iPhone1,1
   320x480（1x），画面糊。2x Retina 是 1.7.0 中文目前最好的画质；1.8.0 iPad 的 1024x768
   资源 + 1.7.0 中文混用会触发 iPhone 尺寸的 CJK 局内布局（HUD/血条/触控错位），不采用。
+- 直装版：APK 的 assets 里加入最终 1.7.0 IPA（RedAlert17.ipa）；LauncherActivity
+  首启自动把 IPA 解包到 PomeHLE_apps 并启动；已存在 com.ea.candcra.row 时直接启动。
+  默认设置：QuickOptions filter=hq；全局 deviceProfile=iPhone4,1；row 默认
+  --landscape-left --preferred-languages=zh-Hans --device-profile=iPhone4,1 --filter=hq；
+  每次启动 launcher 强制应用（直装版专用）。versionCode 5、app 标签“红警3模拟器”。

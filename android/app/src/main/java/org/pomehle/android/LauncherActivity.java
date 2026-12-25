@@ -120,6 +120,10 @@ public class LauncherActivity extends Activity {
     /// Must match NOT_SEEKABLE_ERROR in src/fs/bundle.rs.
     private static final String UNPACK_NOT_SEEKABLE = "not seekable";
     private static final String APPS_DIR = "PomeHLE_apps";
+    /// Straight-install Red Alert build: the game IPA bundled in the APK's assets.
+    private static final String BUNDLED_IPA_ASSET = "RedAlert17.ipa";
+    private static final String BUNDLED_APP_BUNDLE = "com.ea.candcra.row";
+    private static final String BUNDLED_APP_DIR = "Red Alert.app";
     private static final String LOG_FILE = "PomeHLE_log.txt";
     private static final String[] WALLPAPER_FILES = {
         "PomeHLE_wallpaper.png", "PomeHLE_wallpaper.jpg", "PomeHLE_wallpaper.jpeg",
@@ -242,6 +246,8 @@ public class LauncherActivity extends Activity {
     private TextView sortChipLabel;
     private String searchQuery = "";
     private boolean loading = true;
+    private boolean pendingAutoLaunch;
+    private boolean bundledImportStarted;
     private QuickOptions quickOptions;
     private Dialog settingsDialog;
     private Bitmap wallpaper;
@@ -292,6 +298,14 @@ public class LauncherActivity extends Activity {
             searchQuery = savedInstanceState.getString("searchQuery", "");
         }
         quickOptions = QuickOptions.load(getBaseDir());
+        if (BUNDLED_APP_BUNDLE.equals(BuildConfig.DEDICATED_BUNDLE)) {
+            // Straight-install Red Alert build: best defaults out of the box.
+            quickOptions.filter = QuickOptions.FILTER.length - 1; // hq
+            quickOptions.save(getBaseDir());
+            getSharedPreferences(PREFS, MODE_PRIVATE).edit()
+                .putString(PREF_DEVICE_PROFILE, "iPhone4,1").apply();
+            pendingAutoLaunch = true;
+        }
         if (savedInstanceState == null && playFromShortcut(intent)) {
             // Leaving the game goes back to the home screen it came from.
             finish();
@@ -401,6 +415,22 @@ public class LauncherActivity extends Activity {
                 refreshLibrary();
                 Log.i(TAG, "Library ready, apps=" + found.size());
                 fetchPosters();
+                if (pendingAutoLaunch) {
+                    App target = null;
+                    for (App app : found) {
+                        if (BUNDLED_APP_BUNDLE.equals(app.bundleId)) {
+                            target = app;
+                            break;
+                        }
+                    }
+                    if (target != null) {
+                        pendingAutoLaunch = false;
+                        launch(target);
+                    } else if (!bundledImportStarted) {
+                        bundledImportStarted = true;
+                        startBundledImport();
+                    }
+                }
             });
         });
     }
@@ -2205,7 +2235,7 @@ public class LauncherActivity extends Activity {
         int scaleHack = 0; // 0: default, otherwise the --scale-hack= value
         int orientation = 0;
         int aspect = 0;
-        int filter = 1; // sharp is the default on Android (see src/options.rs)
+        int filter = 3; // hq: best for the straight-install Red Alert build
         boolean keepScreenOn = true;
         boolean tiltControls = true;
         boolean network = false;
@@ -2286,6 +2316,46 @@ public class LauncherActivity extends Activity {
     }
 
     // ---- Importing ----
+
+    /// Straight-install Red Alert build: unpack the game IPA bundled in the
+    /// APK's assets into PomeHLE_apps, then rescan. The scan's UI callback
+    /// starts the game once the library entry is there.
+    private void startBundledImport() {
+        final File appsDir = getAppsDir();
+        appsDir.mkdirs();
+        final File dest = new File(appsDir, BUNDLED_APP_DIR);
+        loading = true;
+        updateStatus();
+        statusText.setText(R.string.importing);
+        new Thread(() -> {
+            String error = "";
+            File temp = new File(getCacheDir(), "bundled.ipa");
+            try (InputStream in = getAssets().open(BUNDLED_IPA_ASSET);
+                 OutputStream out = new FileOutputStream(temp)) {
+                byte[] buffer = new byte[65536];
+                int count;
+                while ((count = in.read(buffer)) > 0) {
+                    out.write(buffer, 0, count);
+                }
+                try (ParcelFileDescriptor fd = ParcelFileDescriptor.open(
+                        temp, ParcelFileDescriptor.MODE_READ_ONLY)) {
+                    error = unpackWithProgress(fd, dest);
+                }
+            } catch (Exception e) {
+                error = String.valueOf(e);
+                Log.e(TAG, "Couldn't unpack the bundled game", e);
+            } finally {
+                temp.delete();
+            }
+            final String finalError = error;
+            runOnUiThread(() -> {
+                if (!finalError.isEmpty()) {
+                    Toast.makeText(this, finalError, Toast.LENGTH_LONG).show();
+                }
+                rescan();
+            });
+        }).start();
+    }
 
     private void startImport() {
         Intent[] attempts = {pickIntent(Intent.ACTION_OPEN_DOCUMENT),
